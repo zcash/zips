@@ -20,7 +20,7 @@ in ZIP 316. [^zip-0316]
 
 Envelope
 
-: An encrypted message, padded to one of three sizes.
+: An encrypted message, padded to one of four sizes.
 
 Mailbox
 
@@ -191,11 +191,11 @@ $\mathsf{g_d} = \mathsf{DiversifyHash^{Orchard}}(\mathsf{d})$.
 
 ## Envelopes
 
-| Field          | Type           | Description                         |
-|----------------|----------------|-------------------------------------|
-| `version`      | `byte`         | $1$                                 |
-| `ephemeralKey` | `byte[32]`     | $\mathsf{PointBytes}(\mathsf{epk})$ |
-| `ciphertext`   | `byte[N + 16]` | $N$ is 2048, 32768, or 262144       |
+| Field          | Type           | Description                          |
+|----------------|----------------|--------------------------------------|
+| `version`      | `byte`         | $1$                                  |
+| `ephemeralKey` | `byte[32]`     | $\mathsf{PointBytes}(\mathsf{epk})$  |
+| `ciphertext`   | `byte[N + 16]` | $N$ is 2048, 32768, 65536, or 262144 |
 
 The plaintext is:
 
@@ -450,6 +450,9 @@ None yet.
 - Who runs Mailbox Servers and what pays for them; quotas, retention, and
   whether Deposit should carry a payment or proof of work.
 - Whether an opt-in signal is needed after all.
+- Whether $N = 65536$, which holds a proved and signed Orchard PCZT of up to
+  13 actions where $N = 32768$ holds up to 6, should be added alongside
+  $N = 262144$, as above, or replace it.
 - Whether Conversations should add an ephemeral key exchange in their first
   two Envelopes. That would give forward secrecy and shut out a viewing key
   holder who only reads, though not one who answers a first Envelope before
