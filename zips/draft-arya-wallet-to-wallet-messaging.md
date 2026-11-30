@@ -282,7 +282,87 @@ Mailbox Server of a Mailbox ID $\mathsf{id}$ is the entry with the smallest
 $\mathsf{BLAKE2b\text{-}256}(\texttt{"Zcash\_WMsgSrvSel"}, \mathtt{server\_id} \,||\, \mathsf{id})$,
 compared as a byte string.
 
-TODO: specify the Server List; see [Open issues](#open-issues).
+### Server List [server-list]
+
+A Server List is a body and a set of signatures. The body is:
+
+| Field        | Type      | Description                                    |
+|--------------|-----------|------------------------------------------------|
+| magic        | `byte[5]` | `"ZWSL"` followed by $[1]$                     |
+| `version`    | `u64`     | Increases with every list published            |
+| `issued_at`  | `u32`     | Time of issue                                  |
+| `expires_at` | `u32`     | Time from which the list is not accepted       |
+| `network`    | `byte`    | $0$ for Mainnet, $1$ for Testnet               |
+| `n`          | `u16`     | Number of entries, $1$ to $1024$               |
+| entries      | `byte[]`  | $n$ entries, in increasing order of `server_id` |
+
+and each entry is:
+
+| Field                 | Type                  | Description                                          |
+|-----------------------|-----------------------|------------------------------------------------------|
+| `server_id`           | `byte[32]`            | See below                                            |
+| `operator_pubkey`     | `byte[32]`            | Ed25519 [^RFC8032] public key of the operator        |
+| `registration_height` | `u32`                 | See below                                            |
+| `n_addresses`         | `byte`                | $1$ to $8$                                           |
+| addresses             | `byte[]`              | $\mathtt{n\_addresses}$ addresses, see below         |
+| `size_classes`        | `byte`                | Bit $i$: accepts Envelopes with the $i$-th value of $N$ |
+| `retention_days`      | `u16`                 | At least $7$                                         |
+| `contact_len`         | `byte`                |                                                      |
+| `contact`             | `byte[contact_len]`   | UTF-8, for display only                              |
+
+and each address is:
+
+| Field         | Type                | Description                         |
+|---------------|---------------------|-------------------------------------|
+| `network_id`  | `byte`              | Identifies the Routing Binding      |
+| `address_len` | `u16`               | Length of `address`                 |
+| `address`     | `byte[address_len]` | As specified by the Routing Binding |
+
+The addresses of an entry are in increasing order of `network_id`, and of
+`address` for equal `network_id`, with no duplicates. `size_classes` MUST be
+nonzero with no unknown bits set. A wallet MUST reject a body that violates
+any rule in this section, including order, ranges, unknown values other
+than `network_id`, or trailing bytes, so that every list has exactly one
+encoding. It ignores addresses with a `network_id` it does not implement.
+
+$\hspace{2em}\mathtt{server\_id} = \mathsf{BLAKE2b\text{-}256}(\texttt{"Zcash\_WMsgSrvId\_"}, \mathtt{operator\_pubkey} \,||\, \mathsf{h})$
+
+where $\mathsf{h}$ is the hash of the block at height
+$\mathtt{registration\_height} + 1000$ on `network`, in its internal byte order
+(not the reversed display order). An operator registers by committing to
+`operator_pubkey` and `registration_height` before the block at
+`registration_height` exists. Maintainers MUST verify `server_id` before
+signing a list that contains it, and MUST NOT sign such a list until at
+least 1000 blocks have been mined on top of the block at
+$\mathtt{registration\_height} + 1000$, so that it can no longer be rolled
+back. Wallets with access to the chain MAY verify `server_id`.
+
+A maintainer signs the body $b$ with Ed25519 over
+$\texttt{"Zcash\_WMsgSrvLst"} \,||\, b$. A wallet has a set of maintainer
+keys and a threshold $t$. It MUST accept a list only if:
+
+- at least $t$ distinct keys in its set have a valid signature on the body,
+  verified as specified in RFC 8032 and additionally rejecting non-canonical
+  encodings and small-order points;
+- `network` is its network, `issued_at` is at most one hour after its
+  clock, and its clock is before `expires_at`; and
+- `version` is greater than that of the last list it accepted, or equal to
+  it with an identical body.
+
+A wallet MUST keep using the last list it accepted when it cannot obtain an
+acceptable one, even after that list expires; it SHOULD then tell the user
+that the list in use has expired. It SHOULD obtain lists over the anonymity
+network only.
+
+When a wallet accepts a list with a greater `version`, it MUST deposit
+according to the new list. For 7 days after a list is replaced, the wallet
+MUST also fetch each mailbox from the server that list selects, if that
+server differs from the current one. This applies to every list replaced in
+the last 7 days, not only the most recent. A wallet keeps its `after` value
+per Mailbox ID and per server, and MUST NOT use the `after` value of one
+server in a Fetch to another, since `seq` is given per server. A server that
+is removed SHOULD keep answering Fetch for 7 days after the list that removes
+it.
 
 ## Conversations
 
@@ -398,6 +478,30 @@ address its own mailbox. In exchange, senders cannot tell whether a recipient
 reads messages, wallets have to agree on a Server List, and fetching has to
 be authorized by a key the wallet already has.
 
+**Why derive `server_id`?** Contact Mailbox IDs can be computed from public
+addresses. If operators chose their own `server_id`, one could pick it in
+about $n+1$ attempts to be selected for an address it wants to observe or
+censor. Deriving it from a block hash that did not exist when the operator
+committed leaves only expensive options: registering many keys in public, or
+a miner grinding block hashes. The 1000-block delay equals the maximum
+rollback depth of current node implementations, so the operator's commitment
+is final before the hash exists, and maintainers wait until the hash itself
+is final before signing.
+
+**Why a fixed binary encoding for the Server List?** Each list has one
+encoding, so signatures are checked over the received bytes and no
+canonicalization is needed.
+
+**Why independent maintainer signatures with a threshold?** No single
+maintainer can change the list, absent maintainers do not block it, signers
+are visible, and no interactive protocol is needed.
+
+**Why an overlap window?** Server selection is rendezvous hashing, so a
+change moves only the mailboxes of the servers added or removed (about
+$1/(n+1)$ of them per added server). Fetching from every recent assignment
+for the minimum retention period catches Envelopes from senders that have
+not yet updated their list.
+
 **Why is a Mailbox ID a pair of points?** It lets a server verify knowledge
 of $\mathsf{ivk}$ without having been told anything by the recipient, and
 without the fetcher revealing its Receiver. Under the Decisional
@@ -443,10 +547,16 @@ None yet.
 
 # Open issues [open-issues]
 
-- The Server List: encoding, maintenance, distribution, authentication,
-  handling of changes, and whether one network is mandatory to implement. If
-  operators could choose their `server_id`, one could choose it so as to be
-  selected for a particular address.
+- The Server List: who the maintainers are, how wallets obtain their keys
+  and the list, and whether one network is mandatory to implement.
+- Deriving `server_id` stops an operator from grinding one identity, not from
+  registering many. With $n$ servers, an operator with about $n+1$ admitted
+  identities expects one of them to be selected for a chosen Contact Mailbox;
+  with few servers that is a handful of registrations. Rate limiting of
+  registrations by maintainers is the only defense specified. Options include
+  a registration bond per identity; one server per operator, verified by
+  maintainers; or selection salted per epoch for Contact Mailboxes, at the
+  cost that every Contact Mailbox assignment moves every epoch.
 - Who runs Mailbox Servers and what pays for them; quotas, retention, and
   whether Deposit should carry a payment or proof of work.
 - Whether an opt-in signal is needed after all.
@@ -504,6 +614,8 @@ networks. Items marked TBD have to be resolved before either is normative.
 # References
 
 [^BCP14]: [Information on BCP 14 — "RFC 2119: Key words for use in RFCs to Indicate Requirement Levels" and "RFC 8174: Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words"](https://www.rfc-editor.org/info/bcp14)
+
+[^RFC8032]: [RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)](https://www.rfc-editor.org/rfc/rfc8032.html)
 
 [^protocol-orchardkeycomponents]: [Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.2.3: Orchard Key Components](protocol/protocol.pdf#orchardkeycomponents)
 
