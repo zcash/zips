@@ -95,8 +95,9 @@ the mixnet, not wallet-to-wallet messages.
 # Privacy Implications
 
 **Incoming viewing key holders.** Whoever holds an account's Orchard incoming
-viewing key can read and fetch every Envelope ever sent to its addresses, and
-by fetching can cause the server to delete them. It can also derive the
+viewing key can read and fetch every Envelope sent to its addresses that a
+server still holds, and, where the recipient has opted into deletion on
+fetch, by fetching can cause the server to delete them. It can also derive the
 secret of every Conversation started with those addresses, and so read,
 fetch, and send Envelopes in them, in both directions. There is no forward
 secrecy. Envelopes can reveal more than notes do: a PCZT shows a transaction
@@ -313,9 +314,17 @@ Either wallet MAY forget a Conversation at any time; the other is not told.
 
 The server gives each deposited Envelope a nonzero `seq` greater than any it
 has ever given under that Mailbox ID. Fetch returns, in order, the Envelopes with
-`seq` greater than `after`, up to a size of the server's choosing, and allows
-the server to delete those with `seq` up to `after`. The server MAY also
-discard Envelopes after a retention period of its choosing.
+`seq` greater than `after`, up to a size of the server's choosing.
+
+The server MAY discard Envelopes after a retention period of its choosing,
+and MUST NOT delete them before it ends, except where the recipient has opted
+into deletion on fetch. In that case a Fetch allows the server to delete the
+Envelopes with `seq` up to `after` that it has held for at least a minimum
+age of its choosing, which SHOULD be at least 24 hours. How a recipient opts
+in is TBD; see [Open issues](#open-issues).
+
+The server MUST NOT keep per-wallet fetch state: a Fetch MUST NOT change the
+result of a later Fetch, other than by such deletion.
 
 `sig` is a RedPallas signature [^protocol-reddsa] with generator $G$ in place
 of the fixed one, signing key $a$, and validating key $P$, over `server_id`
@@ -374,6 +383,13 @@ A wallet that answers an Envelope with a `fast_reply` MAY, before
 - Wallets SHOULD fetch each mailbox on its own randomized schedule,
   independent of user actions and of their other mailboxes, and SHOULD set
   `after` to the last `seq` they received, or to $0$.
+- Wallets MUST keep `after` for each Mailbox ID as local state, per device
+  and per server, and MUST NOT use the `after` of one server in a Fetch to
+  another, since `seq` is given per server. Devices, or members of a FROST
+  group, that share an incoming viewing key SHOULD each fetch with their own
+  `after`, and SHOULD NOT opt into deletion on fetch; if they do, a device
+  that does not fetch within the server's minimum age misses Envelopes that
+  another device has fetched.
 - Wallets SHOULD delay Acks, and deposits that are not part of an interactive
   exchange, by a random amount, in particular relative to a related on-chain
   broadcast. They SHOULD send an Ack only when `ack_requested` is set.
@@ -422,6 +438,15 @@ cost a returning wallet one fetch per missed epoch and Conversation.
 delay between reading an Envelope and its disappearance, which the sender in
 a Conversation can observe.
 
+**Why do wallets keep the fetch position?** Several devices, or the members
+of a FROST group, may hold one incoming viewing key, and a server cannot tell
+them apart. If any holder's Fetch caused deletion, or the server kept a
+position per Mailbox ID, the first to fetch would hide Envelopes from the
+others, and a position kept by the server would also link a wallet's
+fetches. With the position in each request, and deletion only by opt-in and
+after a minimum age, every device receives every Envelope within the
+retention period.
+
 **Why separate routing from mailboxes?** A party that stores messages for a
 wallet's address and also sees the wallet's IP address, as a Nym gateway
 named in an address would, can link the two. Here the server that stores
@@ -456,6 +481,9 @@ None yet.
   the wallet does. First Envelopes cannot be protected without publishing a
   separate messaging key, for which an address has no place.
 - Whether Fetch needs a way to skip large Envelopes.
+- How a recipient opts into deletion on fetch, for example with a flag in
+  Fetch covered by `sig`, and whether servers advertise their retention
+  period and minimum age.
 - Sapling-only recipients.
 - Payload types for FROST round messages, with their authentication, and for
   off-chain note delivery.
