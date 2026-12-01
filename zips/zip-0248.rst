@@ -127,11 +127,15 @@ Privacy Implications
 ====================
 
 This change alters the encoding of transactions, but does not alter the
-information content of the transaction. As such, the only implication of this
-change is that the use of this transaction format acts as a 1-bit distinguisher
-that reveals that the wallet that generated the transaction has been updated to
-be aware of the new format. This information leakage is unavoidable for any
-transaction format change.
+information content of the transaction that has an effect on consensus. The
+use of this transaction format acts as a 1-bit distinguisher that reveals that
+the wallet that generated the transaction has been updated to be aware of the
+new format. This information leakage is unavoidable for any transaction format
+change.
+
+A transaction with no transparent inputs does not encode a lock time in this
+format. In previous formats, the lock time of such a transaction had no effect,
+but wallets that chose different values for it could be distinguished.
 
 In the future, this change may reduce the amount of information leakage, since
 transactions created using the proposed TLV format will include bundles only
@@ -444,8 +448,6 @@ Transaction Format
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
 | 4                           |``nConsensusBranchId``        |``uint32``                                      |Consensus branch ID (nonzero).                                       |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
-| 4                           |``lock_time``                 |``uint32``                                      |Unix-epoch UTC time or block height, encoded as in Bitcoin.          |
-+-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
 | 4                           |``nExpiryHeight``             |``uint32``                                      |A block height in the range {1 .. 499999999} after which             |
 |                             |                              |                                                |the transaction will expire, or 0 to disable expiry. [#zip-0203]_    |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
@@ -498,6 +500,12 @@ A transaction contains two kinds of information:
 * Constraints on when the state change may be enacted. Pool-specific constraints
   are encoded within the corresponding effecting or authorizing bundles, while
   pool-agnostic constraints are encoded within the Common Transaction Fields.
+
+The lock time is an example of a pool-specific constraint. It has an effect
+only through transparent inputs, and so it is encoded in the transparent
+bundle's effecting data, as described in `Rationale for the transparent lock
+time`_. The expiry height applies to every non-coinbase transaction, whichever
+bundles it contains, and so it remains a Common Transaction Field.
 
 There are no current proposals for pool-agnostic constraints that would require
 extensible Common Transaction Fields. Making them extensible without a concrete
@@ -665,6 +673,23 @@ follows:
 
 Counts are nonnegative integers and flags are bits. If a bundle is absent,
 its counts and flags are zero.
+
+Transaction lock time
+`````````````````````
+
+The consensus rules inherited from Bitcoin refer to a transaction's
+$\mathtt{lock\_time}$ in two places: the rule that a transaction must be final
+in order to be included in a block, and the evaluation of
+``OP_CHECKLOCKTIMEVERIFY`` [#bip-0065]_. For a v7 transaction,
+$\mathtt{lock\_time}$ is the ``lock_time`` field of the transparent bundle's
+effecting data if that field is present, and 0 otherwise.
+
+Under those rules, a transaction is final at every block height and time if
+its $\mathtt{lock\_time}$ is 0, or if every one of its transparent inputs has
+``nSequence = 0xFFFFFFFF``. ``OP_CHECKLOCKTIMEVERIFY`` is evaluated only when
+validating a transparent input. A transaction with no transparent inputs is
+therefore final whatever its lock time is, and taking $\mathtt{lock\_time}$ to
+be 0 when the field is absent gives the same result for every rule.
 
 
 Changes to the Protocol Specification
@@ -1171,12 +1196,11 @@ A BLAKE2b-256 hash of the following values::
    T.1a: version             (4-byte little-endian version identifier including overwintered flag)
    T.1b: nVersionGroupId    (4-byte little-endian version group identifier)
    T.1c: nConsensusBranchId (4-byte little-endian consensus branch id)
-   T.1d: lock_time           (4-byte little-endian nLockTime value)
-   T.1e: nExpiryHeight       (4-byte little-endian block height)
+   T.1d: nExpiryHeight       (4-byte little-endian block height)
 
 The personalization field of this hash is set to::
 
-  "ZTxIdHeadersHash"
+  "ZTxIdHeadersH_v7"
 
 T.2: value_pool_deltas_digest
 '''''''''''''''''''''''''''''
@@ -1609,6 +1633,11 @@ being spent and the transparent outputs being created.
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
 |``varies``                   |``tx_out``                |``TransparentOutput[tx_out_count]``       |Transparent outputs.                                                 |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+|``4``                        |``lock_time``             |``uint32``                                |Unix-epoch UTC time or block height, encoded as in Bitcoin.          |
++-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+
+* The field ``lock_time`` is present if and only if $\mathtt{tx\_in\_count} > 0$.
+  Its effect on consensus is specified in `Transaction lock time`_.
 
 TransparentInputEffecting
 .........................
@@ -1635,6 +1664,33 @@ TransparentOutput
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 |``scriptPubKeyLen``          |``scriptPubKey``          |``byte[scriptPubKeyLen]``               |The script that must be satisfied to spend this output.              |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+
+Rationale for the transparent lock time
+.......................................
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+Previous transaction formats encoded ``lock_time`` among the fields common to
+every transaction. The lock time has no effect on a transaction that has no
+transparent inputs: such a transaction is final whatever its lock time is, and
+``OP_CHECKLOCKTIMEVERIFY`` is evaluated only in validating a transparent input.
+In a transaction with no transparent inputs, the field was therefore
+meaningless, but it was still committed to by the transaction identifier and
+signatures, and it still had to be chosen.
+
+Encoding the lock time in the transparent bundle keeps it alongside the
+``nSequence`` fields, which determine whether it applies. Making the field
+absent when there are no transparent inputs gives such a transaction no lock
+time to choose, so wallets cannot be distinguished by the value they choose
+for it. This follows the same pattern as ``anchorSapling``, which is present
+only when there are Sapling spends.
+
+.. raw:: html
+
+   </details>
 
 Transparent Authorizing Data
 ''''''''''''''''''''''''''''
@@ -1698,10 +1754,11 @@ effects digest is a BLAKE2b-256 hash of the following values::
    T.3.0a: prevouts_digest  (32-byte hash)
    T.3.0b: sequence_digest  (32-byte hash)
    T.3.0c: outputs_digest   (32-byte hash)
+   T.3.0d: lock_time        (4-byte little-endian, present iff tx_in_count > 0)
 
 The personalization field of this hash is set to::
 
-  "ZTxIdTranspaHash"
+  "ZTxIdTranspaH_v7"
 
 If there are no transparent inputs or outputs, there is no transparent
 effecting bundle and no entry for it in ``effects_bundles_digest``.
@@ -2520,13 +2577,16 @@ lets a bundle be re-anchored to a more recent root without changing the
 transaction identifier, while the proofs still bind to the anchor actually
 used.
 
-Bundle digests retain the input formats and personalizations of ZIP 229
-[#zip-0229]_ wherever the committed data is unchanged. Effects roots have
-different personalizations because value balances are committed separately
-in the value pool delta map. Authorizing digests have different
-personalizations because signatures include ``sighashInfo`` and anchors
-precede the proofs and signatures. Orchard and Ironwood use distinct
-personalizations to separate commitments for their respective pools.
+Digests retain the input formats and personalizations of ZIP 229
+[#zip-0229]_ wherever the committed data is unchanged. The header digest and
+the transparent effects digest have different personalizations because the lock
+time is committed in the transparent effects digest instead of the header
+digest. Shielded effects roots have different personalizations because value
+balances are committed separately in the value pool delta map. Authorizing
+digests have different personalizations because signatures include
+``sighashInfo`` and anchors precede the proofs and signatures. Orchard and
+Ironwood use distinct personalizations to separate commitments for their
+respective pools.
 
 The coinbase bundle also gives the coinbase metadata a place of its own. In
 previous transaction versions that metadata was encoded as the ``scriptSig`` of
@@ -2572,6 +2632,7 @@ References
 ==========
 
 .. [#BCP14] `Information on BCP 14 — "RFC 2119: Key words for use in RFCs to Indicate Requirement Levels" and "RFC 8174: Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words <https://www.rfc-editor.org/info/bcp14>`_
+.. [#bip-0065] `BIP 65: OP_CHECKLOCKTIMEVERIFY <https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki>`_
 .. [#protocol] `Zcash Protocol Specification, Version 2025.6.3 [NU6.1] or later <protocol/protocol.pdf>`_
 .. [#protocol-blockchain] `Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 3.3: The Block Chain <protocol/protocol.pdf#blockchain>`_
 .. [#protocol-blockheader] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Block Header Encoding and Consensus <protocol/protocol.pdf#blockheader>`_
