@@ -154,8 +154,8 @@ Some signed data can still reveal information about the signing time:
 
 * The fee, if the conventional fee for a transaction of that shape changes
   between signing and broadcast.
-* The lock time, if the signer derives it from the block height at signing
-  time.
+* The lock time of a transaction with transparent inputs, if the signer
+  derives it from the block height at signing time.
 * The transaction version and the bundle variants, which reflect the choices
   available at signing time.
 
@@ -344,7 +344,6 @@ A BLAKE2b-256 hash of the following values:
 ```
 V1.2a.i:   version          (4-byte little-endian version identifier including overwintered flag)
 V1.2a.ii:  nVersionGroupId  (4-byte little-endian version group identifier)
-V1.2a.iii: lock_time        (4-byte little-endian nLockTime value)
 ```
 
 The personalization field of this hash is set to:
@@ -409,8 +408,9 @@ participant.
 * A signer SHOULD use the same sighash variant for every signature that it
   makes for a transaction.
 
-* A signer that uses variant 1 SHOULD sign only transactions with
-  `lock_time = 0`, unless the purpose of the transaction requires a lock time.
+* A signer that uses variant 1 SHOULD NOT sign a transaction whose transparent
+  bundle has a nonzero `lock_time`, unless the purpose of the transaction
+  requires a lock time.
 
 * A signer that asks a user to confirm the details of a transaction before it
   makes a variant 1 signature SHOULD tell the user that the signature does not
@@ -757,7 +757,9 @@ notes, and then see both payments mined.
 * The transaction version and the version group ID, because they determine
   how every other field is interpreted.
 * The lock time, because a signer chooses it on purpose. Unlike the expiry
-  height, its usual value, zero, is independent of the signing time.
+  height, its usual value, zero, is independent of the signing time. ZIP 248
+  encodes the lock time in the effecting data of the transparent bundle, so
+  `effects_bundles_digest` commits to it. [^zip-0248]
 * The value pool delta map, and so the fee, because the fee is an effect of
   the transaction. A party that completes the transaction cannot change what
   the signer pays.
@@ -773,7 +775,7 @@ for variant 0.
 
 `effects_sig_digest` is computed once per transaction, from the value pool
 delta digest and the effects bundles digest that the transaction identifier
-also uses. `header_sig_digest` has a 12-byte input and `effects_sig_digest`
+also uses. `header_sig_digest` has an 8-byte input and `effects_sig_digest`
 has a 96-byte input, so each needs one compression. Both have their own
 personalization strings because they hash different data from the
 corresponding digests of the transaction identifier.
