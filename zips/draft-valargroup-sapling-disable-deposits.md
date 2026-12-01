@@ -60,8 +60,8 @@ The Sapling shielded protocol is not quantum recoverable: an adversary able to
 compute discrete logarithms, for example with a quantum computer, could steal
 funds held in the *Sapling pool*. ZIP 2005 expects Sapling funds to be
 migrated to the *Ironwood pool* instead [^zip-2005]. Ironwood notes are quantum
-recoverable, and formal verification shows that undetectable counterfeiting
-bugs do not exist in Ironwood. [^Ironwood-book] [^ironwood-verification]
+recoverable, and formal verification provides evidence against undetectable
+counterfeiting bugs existing in Ironwood. [^Ironwood-book] [^ironwood-verification]
 Ironwood and later Tachyon [^tachyon] are steps toward a fully post-quantum
 shielded pool soon after.
 
