@@ -23,16 +23,16 @@ Discussions-To: &lt;<a href="https://github.com/zcash/zips/pull/1163">https://gi
 Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://github.com/zcash/zips/pull/1156</a>&gt;</pre>
         <section id="terminology"><h2><span class="section-heading">Terminology</span><span class="section-anchor"> <a rel="bookmark" href="#terminology"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
             <p>The key words "MUST", "MUST NOT", "SHOULD", and "MAY" in this document are to be interpreted as described in BCP 14 <a id="footnote-reference-1" class="footnote_reference" href="#bcp14">1</a> when, and only when, they appear in all capitals.</p>
-            <p>The character § is used when referring to sections of the Zcash Protocol Specification. <a id="footnote-reference-2" class="footnote_reference" href="#protocol">2</a></p>
-            <p>The terms "Mainnet" and "Testnet" are to be interpreted as described in § 3.12 ‘Mainnet and Testnet’. <a id="footnote-reference-3" class="footnote_reference" href="#protocol-networks">7</a></p>
-            <p>The term "full validator" in this document is to be interpreted as defined in § 3.3 ‘The Block Chain’. <a id="footnote-reference-4" class="footnote_reference" href="#protocol-blockchain">3</a></p>
-            <p>The terms "Orchard protocol", "<em>Orchard pool</em>", and "<em>Ironwood pool</em>" are to be interpreted as described in ZIP 229. <a id="footnote-reference-5" class="footnote_reference" href="#zip-0229">19</a> Following the convention in the Zcash Protocol Specification, <em>slanted text</em> refers to pool names, to distinguish them from shielded protocols.</p>
+            <p>The character § is used when referring to sections of the Zcash Protocol Specification. <a id="footnote-reference-2" class="footnote_reference" href="#protocol">3</a></p>
+            <p>The terms "Mainnet" and "Testnet" are to be interpreted as described in § 3.12 ‘Mainnet and Testnet’. <a id="footnote-reference-3" class="footnote_reference" href="#protocol-networks">8</a></p>
+            <p>The term "full validator" in this document is to be interpreted as defined in § 3.3 ‘The Block Chain’. <a id="footnote-reference-4" class="footnote_reference" href="#protocol-blockchain">4</a></p>
+            <p>The terms "Orchard protocol", "<em>Orchard pool</em>", and "<em>Ironwood pool</em>" are to be interpreted as described in ZIP 229. <a id="footnote-reference-5" class="footnote_reference" href="#zip-0229">20</a> Following the convention in the Zcash Protocol Specification, <em>slanted text</em> refers to pool names, to distinguish them from shielded protocols.</p>
             <p>The functions
                 <span class="math">\(\mathsf{TransactionFees}(\mathsf{height})\kern-0.03em\textsf{,}\)</span>
                 <span class="math">\(\mathsf{NSMFeeContribution}(\mathsf{height})\kern-0.03em\textsf{,}\)</span>
              and
                 <span class="math">\(\mathsf{MinerFees}(\mathsf{height})\)</span>
-             are to be interpreted as defined in ZIP 235. <a id="footnote-reference-6" class="footnote_reference" href="#zip-0235">21</a></p>
+             are to be interpreted as defined in ZIP 235. <a id="footnote-reference-6" class="footnote_reference" href="#zip-0235">22</a></p>
             <p>The terms below are to be interpreted as follows:</p>
             <dl>
                 <dt>v7 transaction format</dt>
@@ -58,7 +58,8 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
             <p>After this change to transaction encoding, wallets and other third parties will not be required to update their transaction parsers in advance of a network upgrade for the introduction of many (and perhaps most) types of new protocol features. This will enable the Zcash ecosystem to make smaller and more incremental network upgrades without breaking existing wallets.</p>
         </section>
         <section id="privacy-implications"><h2><span class="section-heading">Privacy Implications</span><span class="section-anchor"> <a rel="bookmark" href="#privacy-implications"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
-            <p>This change alters the encoding of transactions, but does not alter the information content of the transaction. As such, the only implication of this change is that the use of this transaction format acts as a 1-bit distinguisher that reveals that the wallet that generated the transaction has been updated to be aware of the new format. This information leakage is unavoidable for any transaction format change.</p>
+            <p>This change alters the encoding of transactions, but does not alter the information content of the transaction that has an effect on consensus. The use of this transaction format acts as a 1-bit distinguisher that reveals that the wallet that generated the transaction has been updated to be aware of the new format. This information leakage is unavoidable for any transaction format change.</p>
+            <p>A transaction with no transparent inputs does not encode a lock time in this format. In previous formats, the lock time of such a transaction had no effect, but wallets that chose different values for it could be distinguished.</p>
             <p>In the future, this change may reduce the amount of information leakage, since transactions created using the proposed TLV format will include bundles only for those protocols for which the transaction modifies chain state. For example, if this transaction format change is deployed in NU8 and a hypothetical NU9 defines a bundle type for TZE components, it will not be possible for a chain observer to distinguish whether or not the wallet that produced an Orchard-only transaction is one that has been updated to understand the TZE component. Under prior practices for changing the transaction format, this would have been distinguishable.</p>
             <p>In summary, this proposal provides a net improvement in user privacy in addition to its other benefits.</p>
         </section>
@@ -78,7 +79,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
         </section>
         <section id="specification"><h2><span class="section-heading">Specification</span><span class="section-anchor"> <a rel="bookmark" href="#specification"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
             <section id="protocol-bundles"><h3><span class="section-heading">Protocol Bundles</span><span class="section-anchor"> <a rel="bookmark" href="#protocol-bundles"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
-                <p>This ZIP refines and codifies the concept of "protocol bundles" that emerged from the implementation of the ZIP 225 <a id="footnote-reference-7" class="footnote_reference" href="#zip-0225">18</a> transaction format. It makes bundles first-class objects and defines a registry of bundle type and variant identifiers. Within the period that a given transaction format version is used on the Zcash network, the semantics of the bundle associated with a given <code>(bundleType, bundleVariant)</code> pair are fixed.</p>
+                <p>This ZIP refines and codifies the concept of "protocol bundles" that emerged from the implementation of the ZIP 225 <a id="footnote-reference-7" class="footnote_reference" href="#zip-0225">19</a> transaction format. It makes bundles first-class objects and defines a registry of bundle type and variant identifiers. Within the period that a given transaction format version is used on the Zcash network, the semantics of the bundle associated with a given <code>(bundleType, bundleVariant)</code> pair are fixed.</p>
                 <p>A <strong>protocol bundle</strong> is a self-contained component of a transaction that implements a specific piece of protocol functionality. Each bundle is identified by a <code>(bundleType, bundleVariant)</code> pair, where:</p>
                 <ul>
                     <li>The <strong>bundle type</strong> identifies the protocol or value pool that the bundle operates on (e.g., Transparent, Sapling, Orchard).</li>
@@ -396,15 +397,9 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                         </tr>
                         <tr>
                             <td>4</td>
-                            <td><code>lock_time</code></td>
-                            <td><code>uint32</code></td>
-                            <td>Unix-epoch UTC time or block height, encoded as in Bitcoin.</td>
-                        </tr>
-                        <tr>
-                            <td>4</td>
                             <td><code>nExpiryHeight</code></td>
                             <td><code>uint32</code></td>
-                            <td>A block height in the range {1 .. 499999999} after which the transaction will expire, or 0 to disable expiry. <a id="footnote-reference-8" class="footnote_reference" href="#zip-0203">16</a></td>
+                            <td>A block height in the range {1 .. 499999999} after which the transaction will expire, or 0 to disable expiry. <a id="footnote-reference-8" class="footnote_reference" href="#zip-0203">17</a></td>
                         </tr>
                         <tr>
                             <td colspan="4"><strong>Transaction transparent value pool balance map</strong></td>
@@ -462,6 +457,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                         <li>Changes enacted on global chain state. These belong in effecting bundles, including changes that move no value (such as the potential key rotation bundle in ZIP 270). Together with the value pool delta and authorizing data maps, these provide extensibility for the kinds of future changes currently envisaged.</li>
                         <li>Constraints on when the state change may be enacted. Pool-specific constraints are encoded within the corresponding effecting or authorizing bundles, while pool-agnostic constraints are encoded within the Common Transaction Fields.</li>
                     </ul>
+                    <p>The lock time is an example of a pool-specific constraint. It has an effect only through transparent inputs, and so it is encoded in the transparent bundle's effecting data, as described in <a href="#rationale-for-the-transparent-lock-time">Rationale for the transparent lock time</a>. The expiry height applies to every non-coinbase transaction, whichever bundles it contains, and so it remains a Common Transaction Field.</p>
                     <p>There are no current proposals for pool-agnostic constraints that would require extensible Common Transaction Fields. Making them extensible without a concrete use would also require choosing commitment rules for fields whose semantics are not yet known. The Common Transaction Fields are therefore kept fixed rather than adding speculative flexibility. If future ZIPs require additions or modifications to the Common Transaction Fields, a new transaction version can introduce them while retaining compatibility with this ZIP's bundle registry (by explicitly importing those bundle definitions into its bundle registry).</p>
                 </details></section>
             </section>
@@ -559,7 +555,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     <span class="math">\(\mathsf{FeeBundleId} = 5\)</span>
                  as defined in the table above.</p>
                 <section id="shielded-balancing-values"><h4><span class="section-heading">Shielded balancing values</span><span class="section-anchor"> <a rel="bookmark" href="#shielded-balancing-values"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>The logical Sapling, Orchard, and Ironwood balancing values are signed integers measured in zatoshis, as defined in the 'Balance and Binding Signature' sections of the protocol specification. <a id="footnote-reference-9" class="footnote_reference" href="#protocol-saplingbalance">8</a> <a id="footnote-reference-10" class="footnote_reference" href="#protocol-orchardbalance">9</a> They are obtained from the v7 encoding as follows:</p>
+                    <p>The logical Sapling, Orchard, and Ironwood balancing values are signed integers measured in zatoshis, as defined in the 'Balance and Binding Signature' sections of the protocol specification. <a id="footnote-reference-9" class="footnote_reference" href="#protocol-saplingbalance">9</a> <a id="footnote-reference-10" class="footnote_reference" href="#protocol-orchardbalance">10</a> They are obtained from the v7 encoding as follows:</p>
                     <div class="math">\(\begin{aligned}
 \mathsf{v}^{\textit{SaplingPoolBalance}} &amp;= \mathsf{mValuePoolDeltas}[\mathsf{SaplingBundleId}] \\
 \mathsf{v}^{\textit{OrchardPoolBalance}} &amp;= \mathsf{mValuePoolDeltas}[\mathsf{OrchardBundleId}] \\
@@ -568,7 +564,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     <p>Each balancing value has the sign convention defined for its pool: a positive value takes net value from the corresponding chain value pool and adds it to the transparent transaction value pool; a negative value does the reverse.</p>
                 </section>
                 <section id="coinbase-accounting-values"><h4><span class="section-heading">Coinbase accounting values</span><span class="section-anchor"> <a rel="bookmark" href="#coinbase-accounting-values"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>For a v7 coinbase transaction, the transparent outputs used in the total output value definition in § 7.1.2 'Transaction Consensus Rules' are the entries in <code>tx_out</code> of its transparent bundle, or the empty sequence if that bundle is absent. <a id="footnote-reference-11" class="footnote_reference" href="#protocol-txnconsensus">11</a> The shielded balancing values in that definition are obtained as specified above. The coinbase bundle's <code>blockSubsidy</code> and <code>lockboxValue</code> fields equal the protocol-defined block subsidy and
+                    <p>For a v7 coinbase transaction, the transparent outputs used in the total output value definition in § 7.1.2 'Transaction Consensus Rules' are the entries in <code>tx_out</code> of its transparent bundle, or the empty sequence if that bundle is absent. <a id="footnote-reference-11" class="footnote_reference" href="#protocol-txnconsensus">12</a> The shielded balancing values in that definition are obtained as specified above. The coinbase bundle's <code>blockSubsidy</code> and <code>lockboxValue</code> fields equal the protocol-defined block subsidy and
                         <span class="math">\(\mathsf{totalDeferredOutput}(\mathsf{height})\kern-0.03em\textsf{,}\)</span>
                      respectively, as required by the <a href="#cross-bundle-and-chain-context-rules">Cross-bundle and chain-context rules</a>.</p>
                 </section>
@@ -602,6 +598,18 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     </ul>
                     <p>Counts are nonnegative integers and flags are bits. If a bundle is absent, its counts and flags are zero.</p>
                 </section>
+                <section id="transaction-lock-time"><h4><span class="section-heading">Transaction lock time</span><span class="section-anchor"> <a rel="bookmark" href="#transaction-lock-time"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
+                    <p>The consensus rules inherited from Bitcoin refer to a transaction's
+                        <span class="math">\(\mathtt{lock\_time}\)</span>
+                     in two places: the rule that a transaction must be final in order to be included in a block, and the evaluation of <code>OP_CHECKLOCKTIMEVERIFY</code> <a id="footnote-reference-12" class="footnote_reference" href="#bip-0065">2</a>. For a v7 transaction,
+                        <span class="math">\(\mathtt{lock\_time}\)</span>
+                     is the <code>lock_time</code> field of the transparent bundle's effecting data if that field is present, and 0 otherwise.</p>
+                    <p>Under those rules, a transaction is final at every block height and time if its
+                        <span class="math">\(\mathtt{lock\_time}\)</span>
+                     is 0, or if every one of its transparent inputs has <code>nSequence = 0xFFFFFFFF</code>. <code>OP_CHECKLOCKTIMEVERIFY</code> is evaluated only when validating a transparent input. A transaction with no transparent inputs is therefore final whatever its lock time is, and taking
+                        <span class="math">\(\mathtt{lock\_time}\)</span>
+                     to be 0 when the field is absent gives the same result for every rule.</p>
+                </section>
             </section>
             <section id="changes-to-the-protocol-specification"><h3><span class="section-heading">Changes to the Protocol Specification</span><span class="section-anchor"> <a rel="bookmark" href="#changes-to-the-protocol-specification"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
                 <section id="consensus-rules"><h4><span class="section-heading">Consensus Rules</span><span class="section-anchor"> <a rel="bookmark" href="#consensus-rules"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
@@ -621,7 +629,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                             <li>A coinbase transaction MUST NOT spend any transparent output. If a transparent bundle is present in a coinbase transaction, its effecting data MUST have <code>tx_in_count = 0</code>.</li>
                             <li>For coinbase transactions, the <code>nSpendsSapling</code> field of the Sapling bundle's effecting data MUST be 0.</li>
                             <li>For coinbase transactions, the <code>enableSpends</code> bit of the <code>flagsOrchard</code> field of every Orchard protocol bundle MUST be 0.</li>
-                            <li>In an Orchard bundle, the <code>enableCrossAddress</code> bit of <code>flagsOrchard</code> MUST be 0; that is, transfers into the <em>Orchard pool</em> are restricted to the protocol-level address of the action's spend. <a id="footnote-reference-12" class="footnote_reference" href="#zip-2006">27</a> The bit is unrestricted in an Ironwood bundle.</li>
+                            <li>In an Orchard bundle, the <code>enableCrossAddress</code> bit of <code>flagsOrchard</code> MUST be 0; that is, transfers into the <em>Orchard pool</em> are restricted to the protocol-level address of the action's spend. <a id="footnote-reference-13" class="footnote_reference" href="#zip-2006">28</a> The bit is unrestricted in an Ironwood bundle.</li>
                         </ul>
                     </section>
                     <section id="cross-bundle-and-chain-context-rules"><h5><span class="section-heading">Cross-bundle and chain-context rules</span><span class="section-anchor"> <a rel="bookmark" href="#cross-bundle-and-chain-context-rules"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
@@ -638,14 +646,14 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                                     <li>for a v7 transaction, the negation of
                                         <span class="math">\(\mathsf{mValuePoolDeltas}[\mathsf{FeeBundleId}]\kern-0.03em\textsf{;}\)</span>
                                     </li>
-                                    <li>for a pre-v7 transaction, the implicit fee defined in § 3.4 'Transactions and Treestates'. <a id="footnote-reference-13" class="footnote_reference" href="#protocol-transactions">5</a></li>
+                                    <li>for a pre-v7 transaction, the implicit fee defined in § 3.4 'Transactions and Treestates'. <a id="footnote-reference-14" class="footnote_reference" href="#protocol-transactions">6</a></li>
                                 </ul>
                                 <p>For a v7 coinbase transaction, its fee bundle value MUST equal this sum. In a block containing only v7 transactions, this is equivalent to requiring the sum of fee bundle values to equal zero.</p>
                             </li>
                             <li>Exactly one transaction in a block MUST be a coinbase transaction, and it MUST be the first transaction in the block.</li>
                             <li>The <code>blockHeight</code> field of the coinbase bundle's effecting data MUST equal the height of the block containing the transaction.</li>
-                            <li>The <code>blockSubsidy</code> field of the coinbase bundle's effecting data MUST equal the block subsidy for that block, as defined in § 7.8 'Block Subsidy and Founders' Reward'. <a id="footnote-reference-14" class="footnote_reference" href="#protocol-subsidies">14</a></li>
-                            <li>The <code>lockboxValue</code> field of the coinbase bundle's effecting data MUST equal the total value that the funding streams for that block deposit into the deferred pool, as defined in § 7.10 'Payment of Funding Streams, Deferred Lockbox, and Lockbox Disbursement'. <a id="footnote-reference-15" class="footnote_reference" href="#protocol-fundingstreams">15</a></li>
+                            <li>The <code>blockSubsidy</code> field of the coinbase bundle's effecting data MUST equal the block subsidy for that block, as defined in § 7.8 'Block Subsidy and Founders' Reward'. <a id="footnote-reference-15" class="footnote_reference" href="#protocol-subsidies">15</a></li>
+                            <li>The <code>lockboxValue</code> field of the coinbase bundle's effecting data MUST equal the total value that the funding streams for that block deposit into the deferred pool, as defined in § 7.10 'Payment of Funding Streams, Deferred Lockbox, and Lockbox Disbursement'. <a id="footnote-reference-16" class="footnote_reference" href="#protocol-fundingstreams">16</a></li>
                             <li>The value of
                                 <span class="math">\(\mathsf{mValuePoolDeltas}[\mathsf{CoinbaseBundleId}]\)</span>
                              MUST equal the block subsidy less the lockbox deposit and
@@ -656,10 +664,10 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                             </li>
                             <li>For every transaction, the sum of all value pool delta values MUST equal 0.
                                 <div class="math">\(\sum_{\mathsf{d} \in \mathsf{mValuePoolDeltas}} \mathsf{d.value} = 0\)</div>
-                                <p>For v7 transactions, this rule replaces the remaining-value treatment of the transparent transaction value pool in § 3.4 'Transactions and Treestates', including the implicit transaction fee. <a id="footnote-reference-16" class="footnote_reference" href="#protocol-transactions">5</a> It does not change the balance or implicit-fee rules for pre-v7 transactions.</p>
+                                <p>For v7 transactions, this rule replaces the remaining-value treatment of the transparent transaction value pool in § 3.4 'Transactions and Treestates', including the implicit transaction fee. <a id="footnote-reference-17" class="footnote_reference" href="#protocol-transactions">6</a> It does not change the balance or implicit-fee rules for pre-v7 transactions.</p>
                             </li>
                         </ul>
-                        <p>In § 7.1.2 'Transaction Consensus Rules', <a id="footnote-reference-17" class="footnote_reference" href="#protocol-txnconsensus">11</a> change:</p>
+                        <p>In § 7.1.2 'Transaction Consensus Rules', <a id="footnote-reference-18" class="footnote_reference" href="#protocol-txnconsensus">12</a> change:</p>
                         <blockquote>
                             <p>[NU6.3 onward] If
                                 <span class="math">\(\mathsf{effectiveVersion} \geq 6\)</span>
@@ -740,13 +748,13 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                                 </li>
                                 <li>
                                     <span class="math">\(\mathsf{zip233\_amount} &gt; 0\kern-0.03em\textsf{,}\)</span>
-                                 as defined in ZIP 233. <a id="footnote-reference-18" class="footnote_reference" href="#zip-0233">20</a></li>
+                                 as defined in ZIP 233. <a id="footnote-reference-19" class="footnote_reference" href="#zip-0233">21</a></li>
                             </ul>
                         </blockquote>
                     </section>
                 </section>
                 <section id="signature-hash-references"><h4><span class="section-heading">Signature hash references</span><span class="section-anchor"> <a rel="bookmark" href="#signature-hash-references"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>In § 4.10 'SIGHASH Transaction Hashing', <a id="footnote-reference-19" class="footnote_reference" href="#protocol-sighash">12</a> change:</p>
+                    <p>In § 4.10 'SIGHASH Transaction Hashing', <a id="footnote-reference-20" class="footnote_reference" href="#protocol-sighash">13</a> change:</p>
                     <blockquote>
                         <p>The means of authorization differs between transparent inputs, inputs to Sprout JoinSplit transfers, and Sapling Spend transfers or Orchard Action transfers, but for a given transaction version the same SIGHASH transaction hash algorithm is used.</p>
                     </blockquote>
@@ -762,7 +770,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     <blockquote>
                         <p>The SIGHASH algorithms used for v7 transactions are defined in ZIP 248.</p>
                     </blockquote>
-                    <p>In § 4.13 'Balance and Binding Signature (Sapling)', <a id="footnote-reference-20" class="footnote_reference" href="#protocol-saplingbalance">8</a> change:</p>
+                    <p>In § 4.13 'Balance and Binding Signature (Sapling)', <a id="footnote-reference-21" class="footnote_reference" href="#protocol-saplingbalance">9</a> change:</p>
                     <blockquote>
                         <p>Let
                             <span class="math">\(\mathsf{SigHash}\)</span>
@@ -781,7 +789,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                             <span class="math">\(\mathsf{SigHash}\)</span>
                          be the digest selected by the binding signature's <code>sighashInfo</code>, as specified in <a href="zip-0248#sapling-sighash-algorithms">ZIP 248, 'Sapling Sighash Algorithms'</a>.</p>
                     </blockquote>
-                    <p>In § 4.14 'Balance and Binding Signature (Orchard)', <a id="footnote-reference-21" class="footnote_reference" href="#protocol-orchardbalance">9</a> change:</p>
+                    <p>In § 4.14 'Balance and Binding Signature (Orchard)', <a id="footnote-reference-22" class="footnote_reference" href="#protocol-orchardbalance">10</a> change:</p>
                     <blockquote>
                         <p>Let
                             <span class="math">\(\mathsf{SigHash}\)</span>
@@ -800,7 +808,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                             <span class="math">\(\mathsf{SigHash}\)</span>
                          be the digest selected by the <code>sighashInfo</code> of the binding signature for this bundle, as specified in <a href="zip-0248#orchard-protocol-sighash-algorithms">ZIP 248, 'Orchard Protocol Sighash Algorithms'</a>.</p>
                     </blockquote>
-                    <p>In § 4.15 'Spend Authorization Signature (Sapling and Orchard)', <a id="footnote-reference-22" class="footnote_reference" href="#protocol-spendauthsig">13</a> change:</p>
+                    <p>In § 4.15 'Spend Authorization Signature (Sapling and Orchard)', <a id="footnote-reference-23" class="footnote_reference" href="#protocol-spendauthsig">14</a> change:</p>
                     <blockquote>
                         <p>Let
                             <span class="math">\(\mathsf{SigHash}\)</span>
@@ -821,7 +829,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     </blockquote>
                 </section>
                 <section id="coinbase-identification-and-metadata"><h4><span class="section-heading">Coinbase identification and metadata</span><span class="section-anchor"> <a rel="bookmark" href="#coinbase-identification-and-metadata"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>In § 3.11 'Coinbase Transactions', <a id="footnote-reference-23" class="footnote_reference" href="#protocol-coinbasetransactions">6</a> change:</p>
+                    <p>In § 3.11 'Coinbase Transactions', <a id="footnote-reference-24" class="footnote_reference" href="#protocol-coinbasetransactions">7</a> change:</p>
                     <blockquote>
                         <p>A transaction that has a single transparent input with a null <code>prevout</code> field, is called a coinbase transaction.</p>
                     </blockquote>
@@ -829,7 +837,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     <blockquote>
                         <p>A pre-v7 transaction that has a single transparent input with a null <code>prevout</code> field is called a coinbase transaction. A v7 transaction is a coinbase transaction if and only if its <code>mEffectBundles</code> map contains an entry with <code>bundleType = CoinbaseBundleId</code>.</p>
                     </blockquote>
-                    <p>In § 7.1.2 'Transaction Consensus Rules', <a id="footnote-reference-24" class="footnote_reference" href="#protocol-txnconsensus">11</a> change the paragraph starting with:</p>
+                    <p>In § 7.1.2 'Transaction Consensus Rules', <a id="footnote-reference-25" class="footnote_reference" href="#protocol-txnconsensus">12</a> change the paragraph starting with:</p>
                     <blockquote>
                         <p>A coinbase transaction for a block at block height greater than 0</p>
                     </blockquote>
@@ -852,7 +860,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     </blockquote>
                 </section>
                 <section id="shielded-balance-encoding"><h4><span class="section-heading">Shielded balance encoding</span><span class="section-anchor"> <a rel="bookmark" href="#shielded-balance-encoding"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>In § 4.13 'Balance and Binding Signature (Sapling)', <a id="footnote-reference-25" class="footnote_reference" href="#protocol-saplingbalance">8</a> change:</p>
+                    <p>In § 4.13 'Balance and Binding Signature (Sapling)', <a id="footnote-reference-26" class="footnote_reference" href="#protocol-saplingbalance">9</a> change:</p>
                     <blockquote>
                         <p>
                             <span class="math">\(\mathsf{v}^{\textit{SaplingPoolBalance}}\)</span>
@@ -875,7 +883,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                             <span class="math">\(\mathsf{v}^{\textit{SaplingPoolBalance}}\)</span>
                          is obtained as specified in <a href="zip-0248#shielded-balancing-values">ZIP 248, 'Shielded balancing values'</a>.</p>
                     </blockquote>
-                    <p>In § 4.14 'Balance and Binding Signature (Orchard)', <a id="footnote-reference-26" class="footnote_reference" href="#protocol-orchardbalance">9</a> using
+                    <p>In § 4.14 'Balance and Binding Signature (Orchard)', <a id="footnote-reference-27" class="footnote_reference" href="#protocol-orchardbalance">10</a> using
                         <span class="math">\(\textit{pool}\)</span>
                      as defined there, change:</p>
                     <blockquote>
@@ -900,7 +908,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     </blockquote>
                 </section>
                 <section id="shielded-balance-ranges"><h4><span class="section-heading">Shielded balance ranges</span><span class="section-anchor"> <a rel="bookmark" href="#shielded-balance-ranges"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>In § 7.1.2 'Transaction Consensus Rules', <a id="footnote-reference-27" class="footnote_reference" href="#protocol-txnconsensus">11</a> change:</p>
+                    <p>In § 7.1.2 'Transaction Consensus Rules', <a id="footnote-reference-28" class="footnote_reference" href="#protocol-txnconsensus">12</a> change:</p>
                     <blockquote>
                         <ul>
                             <li>[Sapling onward] <code>valueBalanceSapling</code>, if it exists, MUST be in the range
@@ -940,7 +948,7 @@ Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1156">https://gith
                     </blockquote>
                 </section>
                 <section id="chain-value-pool-balance-definitions"><h4><span class="section-heading">Chain value pool balance definitions</span><span class="section-anchor"> <a rel="bookmark" href="#chain-value-pool-balance-definitions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>In § 4.17 'Chain Value Pool Balances', <a id="footnote-reference-28" class="footnote_reference" href="#protocol-chainvaluepoolbalances">10</a> change:</p>
+                    <p>In § 4.17 'Chain Value Pool Balances', <a id="footnote-reference-29" class="footnote_reference" href="#protocol-chainvaluepoolbalances">11</a> change:</p>
                     <blockquote>
                         <p>As defined in ZIP 209, the Sapling chain value pool balance for a given block chain is the negation of the sum of all <code>valueBalanceSapling</code> values for transactions in the chain.</p>
                     </blockquote>
@@ -1019,17 +1027,16 @@ T.3: effects_bundles_digest    (32-byte hash output)</pre>
                         <p>The personalization field of this hash is set to:</p>
                         <pre>"ZcashTxHash_" || CONSENSUS_BRANCH_ID</pre>
                         <p><code>ZcashTxHash_</code> has 1 underscore character.</p>
-                        <p>As in ZIP 244 <a id="footnote-reference-29" class="footnote_reference" href="#zip-0244">23</a>, CONSENSUS_BRANCH_ID is the 4-byte little-endian encoding of the consensus branch ID for the epoch of the block containing the transaction.</p>
+                        <p>As in ZIP 244 <a id="footnote-reference-30" class="footnote_reference" href="#zip-0244">24</a>, CONSENSUS_BRANCH_ID is the 4-byte little-endian encoding of the consensus branch ID for the epoch of the block containing the transaction.</p>
                     </section>
                     <section id="t-1-header-digest"><h5><span class="section-heading">T.1: header_digest</span><span class="section-anchor"> <a rel="bookmark" href="#t-1-header-digest"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
                         <p>A BLAKE2b-256 hash of the following values:</p>
                         <pre>T.1a: version             (4-byte little-endian version identifier including overwintered flag)
 T.1b: nVersionGroupId    (4-byte little-endian version group identifier)
 T.1c: nConsensusBranchId (4-byte little-endian consensus branch id)
-T.1d: lock_time           (4-byte little-endian nLockTime value)
-T.1e: nExpiryHeight       (4-byte little-endian block height)</pre>
+T.1d: nExpiryHeight       (4-byte little-endian block height)</pre>
                         <p>The personalization field of this hash is set to:</p>
-                        <pre>"ZTxIdHeadersHash"</pre>
+                        <pre>"ZTxIdHeadersH_v7"</pre>
                     </section>
                     <section id="t-2-value-pool-deltas-digest"><h5><span class="section-heading">T.2: value_pool_deltas_digest</span><span class="section-anchor"> <a rel="bookmark" href="#t-2-value-pool-deltas-digest"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
                         <p>A BLAKE2b-256 hash of the concatenated encodings of all entries in <code>mValuePoolDeltas</code>, in transaction order. For each entry, the following values are concatenated:</p>
@@ -1059,7 +1066,7 @@ T.3c: bundle_effects_digest (32-byte hash output)</pre>
                     </details></section>
                 </section>
                 <section id="variant-0-signature-digest"><h4><span class="section-heading">Variant 0 Signature Digest</span><span class="section-anchor"> <a rel="bookmark" href="#variant-0-signature-digest"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
-                    <p>A new per-input transaction digest algorithm is defined that constructs a hash that may be signed by a transaction creator to commit to the effects of the transaction. This follows closely the algorithm from ZIP 244 <a id="footnote-reference-30" class="footnote_reference" href="#zip-0244">23</a>.</p>
+                    <p>A new per-input transaction digest algorithm is defined that constructs a hash that may be signed by a transaction creator to commit to the effects of the transaction. This follows closely the algorithm from ZIP 244 <a id="footnote-reference-31" class="footnote_reference" href="#zip-0244">24</a>.</p>
                     <p>The digest algorithm used for a given signature is determined by the <code>sighashVariant</code> from the signer's <code>sighashInfo</code>, as specified in the <a href="#sighash-variants">Sighash Variants</a> section. For sighash variant 0 (the only variant currently defined for v7 transactions), the digest algorithm is as specified below. Future network upgrades may define additional sighash algorithm variants with divergent behavior.</p>
                     <p>All variant 0 signatures commit to the complete transaction effects, using the same commitment as the transaction identifier, and to the amounts and script public keys of all transparent inputs. These transaction-wide commitments are separate from the bundle-defined context of the signature being made:</p>
                     <pre>signature_digest
@@ -1094,7 +1101,7 @@ S.7: signature_context         (bundle-defined byte string)</pre>
                             <li>For v5 and v6, both the TxId and the sighash were tree commitments to the transaction data, with the sighash digest algorithm reusing as many of the inner commitments computed by the TxId digest as possible, but substituting in different digests where signature-relevant data was included or omitted.</li>
                         </ul>
                         <p>All of these variants diverged from the TxId digest because of how the transparent sighash kinds carried over from Bitcoin were defined. Due to a combination of subtleties around the interpretation of the sighash kinds for transparent-only wallets being ported from Bitcoin, and the lack of equivalent information exposed by the shielded actions, the sighash kinds were not adapted to include equivalent logic on the shielded pools. Instead, they always acted as if the shielded components of a transaction were defined with <code>SIGHASH_ALL</code>. As a consequence, the sighash kinds are only effective in transparent-only transactions.</p>
-                        <p>When transaction ID malleability was addressed for v5 transactions in ZIP 244 <a id="footnote-reference-31" class="footnote_reference" href="#zip-0244">23</a>, the TxId and sighash digest algorithms were defined such that if you were signing a transaction that contained no transparent information, you just signed the TxId. In addition to being more efficient (as TxIds are usually computed at parsing time and cached), it is clear that this has the property one expects for a signature that is committing to all of the effecting data in a transaction.</p>
+                        <p>When transaction ID malleability was addressed for v5 transactions in ZIP 244 <a id="footnote-reference-32" class="footnote_reference" href="#zip-0244">24</a>, the TxId and sighash digest algorithms were defined such that if you were signing a transaction that contained no transparent information, you just signed the TxId. In addition to being more efficient (as TxIds are usually computed at parsing time and cached), it is clear that this has the property one expects for a signature that is committing to all of the effecting data in a transaction.</p>
                         <p>For this ZIP's variant 0 digest, we instead commit directly to the TxId in a wrapping digest; the additional signature-specific information that previously was committed in-situ with the effecting data is instead committed beside the TxId. This has the same overall binding property, while improving the efficiency for all shielded signatures as well as <code>SIGHASH_ALL</code> transparent signatures.</p>
                         <p>This simplicity and efficiency is only possible by dropping support for non <code>SIGHASH_ALL</code> transparent signatures from variant 0. This is justified for several reasons:</p>
                         <ul>
@@ -1106,13 +1113,13 @@ S.7: signature_context         (bundle-defined byte string)</pre>
                             </li>
                             <li>TODO collect data about observed usage of non <code>SIGHASH_ALL</code> sighash kinds.</li>
                         </ul>
-                        <p>The additional transaction-wide amount and script commitments preserve the hardware-wallet protections of ZIP 244. <a id="footnote-reference-32" class="footnote_reference" href="#zip-0244">23</a> The explicit fee defined in ZIP 2002 <a id="footnote-reference-33" class="footnote_reference" href="#zip-2002">26</a> allows a signer to display the committed fee without reconstructing it from input amounts. However, in a transaction with inputs from multiple parties, the signer must also be able to identify which inputs belong to it and their values. Committing to every input's amount and script public key prevents a host from obtaining signatures in separate sessions using inconsistent descriptions of the other inputs, even when those descriptions have the same total input value. All signers commit to these digests, including shielded signers. Their positional correspondence with the transparent inputs binds them to the previous-output references already committed to by the transaction identifier; they need not be adjacent to those references in the hash tree.</p>
+                        <p>The additional transaction-wide amount and script commitments preserve the hardware-wallet protections of ZIP 244. <a id="footnote-reference-33" class="footnote_reference" href="#zip-0244">24</a> The explicit fee defined in ZIP 2002 <a id="footnote-reference-34" class="footnote_reference" href="#zip-2002">27</a> allows a signer to display the committed fee without reconstructing it from input amounts. However, in a transaction with inputs from multiple parties, the signer must also be able to identify which inputs belong to it and their values. Committing to every input's amount and script public key prevents a host from obtaining signatures in separate sessions using inconsistent descriptions of the other inputs, even when those descriptions have the same total input value. All signers commit to these digests, including shielded signers. Their positional correspondence with the transparent inputs binds them to the previous-output references already committed to by the transaction identifier; they need not be adjacent to those references in the hash tree.</p>
                         <p>Each spend signature's context includes the zero-based index of the input being signed within its bundle's effecting-data array. This binds the signature to that position, even when another input uses the same authorization key. The bundle type and variant distinguish indices belonging to different bundles. Shielded binding signatures have an empty context, distinct from every spend-signature context.</p>
                         <p>The index is encoded as a fixed two-byte unsigned little-endian integer. The Sapling spend and Orchard protocol action counts are already constrained by consensus to be less than
                             <span class="math">\(2^{16}\kern-0.03em\textsf{.}\)</span>
-                         <a id="footnote-reference-34" class="footnote_reference" href="#protocol-txnconsensus">11</a> Each transparent input's effecting data occupies 40 bytes, so the 2,000,000-byte block size limit also bounds its index below
+                         <a id="footnote-reference-35" class="footnote_reference" href="#protocol-txnconsensus">12</a> Each transparent input's effecting data occupies 40 bytes, so the 2,000,000-byte block size limit also bounds its index below
                             <span class="math">\(2^{16}\kern-0.03em\textsf{.}\)</span>
-                         <a id="footnote-reference-35" class="footnote_reference" href="#protocol-blockheader">4</a> No additional count limit is needed.</p>
+                         <a id="footnote-reference-36" class="footnote_reference" href="#protocol-blockheader">5</a> No additional count limit is needed.</p>
                         <p>The transaction identifier and the two aggregate input digests can each be computed once per transaction and reused for every signature. The aggregate input digests require the referenced UTXO data, but their computation does not require changing or recomputing the transaction identifier. Implementations can also clone a BLAKE2b state containing the common prefix before appending the signature context, and can reuse the completed digest for multiple signatures authorizing the same input.</p>
                         <p>BLAKE2b processes 128-byte blocks. With the currently defined one-byte bundle type and variant encodings, the prefix through <code>bundleVariant</code> is 99 bytes. A shielded spend signature has a two-byte context, giving a 101-byte preimage; a shielded binding signature's empty context gives a 99-byte preimage. Both fit in one block. For a transparent input with a script public key of
                             <span class="math">\(L\)</span>
@@ -1221,8 +1228,19 @@ A.1c: bundle_auth_digest  (32-byte hash output)</pre>
                                     <td><code>TransparentOutput[tx_out_count]</code></td>
                                     <td>Transparent outputs.</td>
                                 </tr>
+                                <tr>
+                                    <td><code>4</code></td>
+                                    <td><code>lock_time</code></td>
+                                    <td><code>uint32</code></td>
+                                    <td>Unix-epoch UTC time or block height, encoded as in Bitcoin.</td>
+                                </tr>
                             </tbody>
                         </table>
+                        <ul>
+                            <li>The field <code>lock_time</code> is present if and only if
+                                <span class="math">\(\mathtt{tx\_in\_count} &gt; 0\kern-0.03em\textsf{.}\)</span>
+                             Its effect on consensus is specified in <a href="#transaction-lock-time">Transaction lock time</a>.</li>
+                        </ul>
                         <section id="transparentinputeffecting"><h6><span class="section-heading">TransparentInputEffecting</span><span class="section-anchor"> <a rel="bookmark" href="#transparentinputeffecting"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h6>
                             <table>
                                 <thead>
@@ -1287,6 +1305,12 @@ A.1c: bundle_auth_digest  (32-byte hash output)</pre>
                                 </tbody>
                             </table>
                         </section>
+                        <section id="rationale-for-the-transparent-lock-time"><h6><span class="section-heading">Rationale for the transparent lock time</span><span class="section-anchor"> <a rel="bookmark" href="#rationale-for-the-transparent-lock-time"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h6>
+                        <details>
+<summary>Click to show/hide</summary>
+                            <p>Previous transaction formats encoded <code>lock_time</code> among the fields common to every transaction. The lock time has no effect on a transaction that has no transparent inputs: such a transaction is final whatever its lock time is, and <code>OP_CHECKLOCKTIMEVERIFY</code> is evaluated only in validating a transparent input. In a transaction with no transparent inputs, the field was therefore meaningless, but it was still committed to by the transaction identifier and signatures, and it still had to be chosen.</p>
+                            <p>Encoding the lock time in the transparent bundle keeps it alongside the <code>nSequence</code> fields, which determine whether it applies. Making the field absent when there are no transparent inputs gives such a transaction no lock time to choose, so wallets cannot be distinguished by the value they choose for it. This follows the same pattern as <code>anchorSapling</code>, which is present only when there are Sapling spends.</p>
+                        </details></section>
                     </section>
                     <section id="transparent-authorizing-data"><h5><span class="section-heading">Transparent Authorizing Data</span><span class="section-anchor"> <a rel="bookmark" href="#transparent-authorizing-data"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
                         <p>The authorizing data for the transparent bundle contains the scripts that authorize spending of the referenced transparent inputs.</p>
@@ -1375,9 +1399,10 @@ A.1c: bundle_auth_digest  (32-byte hash output)</pre>
                             <p>In the case that transparent inputs or outputs are present, the transparent effects digest is a BLAKE2b-256 hash of the following values:</p>
                             <pre>T.3.0a: prevouts_digest  (32-byte hash)
 T.3.0b: sequence_digest  (32-byte hash)
-T.3.0c: outputs_digest   (32-byte hash)</pre>
+T.3.0c: outputs_digest   (32-byte hash)
+T.3.0d: lock_time        (4-byte little-endian, present iff tx_in_count &gt; 0)</pre>
                             <p>The personalization field of this hash is set to:</p>
-                            <pre>"ZTxIdTranspaHash"</pre>
+                            <pre>"ZTxIdTranspaH_v7"</pre>
                             <p>If there are no transparent inputs or outputs, there is no transparent effecting bundle and no entry for it in <code>effects_bundles_digest</code>.</p>
                             <section id="t-3-0a-prevouts-digest"><h7><span class="section-heading">T.3.0a: prevouts_digest</span><span class="section-anchor"> <a rel="bookmark" href="#t-3-0a-prevouts-digest"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h7>
                                 <p>A BLAKE2b-256 hash of the field encoding of all <code>(prevout_hash, prevout_index)</code> pairs from the transparent effecting data.</p>
@@ -1439,7 +1464,7 @@ A.1.0b: scriptSig              (field encoding bytes, with compactSize length pr
                 </section>
                 <section id="coinbase-bundle"><h4><span class="section-heading">Coinbase Bundle</span><span class="section-anchor"> <a rel="bookmark" href="#coinbase-bundle"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
                     <p>A v7 transaction is a <em>coinbase transaction</em> if and only if <code>mEffectBundles</code> contains an entry with <code>bundleType = 1</code>. The coinbase bundle replaces the otherwise-unspendable transparent input that identified a coinbase transaction in previous transaction versions, and carries the block height that that input was required to encode.</p>
-                    <p>The block subsidy is the whole of the new issuance for the block, which consensus splits between the miner, the funding streams that pay to an address, and the funding streams that deposit into the deferred pool (the "lockbox") <a id="footnote-reference-36" class="footnote_reference" href="#zip-2001">25</a>. Only the part that is not deposited into the lockbox is paid out by this transaction. The full fees collected from the other transactions in the block are contributed separately, as the value pool delta of the fee bundle. The coinbase bundle's value pool delta is the block subsidy less the lockbox deposit and the fee contribution removed from circulation under ZIP 235. <a id="footnote-reference-37" class="footnote_reference" href="#zip-0235">21</a> It can therefore be positive, zero, or negative. Together with the gross fee delta, it leaves the subsidy less the lockbox deposit plus
+                    <p>The block subsidy is the whole of the new issuance for the block, which consensus splits between the miner, the funding streams that pay to an address, and the funding streams that deposit into the deferred pool (the "lockbox") <a id="footnote-reference-37" class="footnote_reference" href="#zip-2001">26</a>. Only the part that is not deposited into the lockbox is paid out by this transaction. The full fees collected from the other transactions in the block are contributed separately, as the value pool delta of the fee bundle. The coinbase bundle's value pool delta is the block subsidy less the lockbox deposit and the fee contribution removed from circulation under ZIP 235. <a id="footnote-reference-38" class="footnote_reference" href="#zip-0235">22</a> It can therefore be positive, zero, or negative. Together with the gross fee delta, it leaves the subsidy less the lockbox deposit plus
                         <span class="math">\(\mathsf{MinerFees}(\mathsf{height})\)</span>
                      available to the output bundles.</p>
                     <p>The bundle's own effecting data carries <code>blockSubsidy</code> and <code>lockboxValue</code>, so that these amounts are recoverable from the transaction. The fee contribution is derived from the gross fee delta using ZIP 235's calculation.</p>
@@ -1506,7 +1531,9 @@ A.1.0b: scriptSig              (field encoding bytes, with compactSize length pr
                             </tbody>
                         </table>
                         <ul>
-                            <li><code>blockHeight</code> MUST be in the range {1 .. 499999999}.</li>
+                            <li><code>blockHeight</code> MUST be in the range
+                                <span class="math">\(\{1 .. 2^{32} - 1\}\kern-0.03em\textsf{.}\)</span>
+                            </li>
                             <li><code>lockboxValue</code> MUST be in the range {0 .. <code>blockSubsidy</code>}.</li>
                             <li><code>coinbaseDataLen</code> MUST be at most 94.</li>
                             <li>The field <code>pollDigest</code> is present if and only if
@@ -1514,7 +1541,7 @@ A.1.0b: scriptSig              (field encoding bytes, with compactSize length pr
                             </li>
                             <li>The <code>signalCode</code> fields of the entries of <code>vMinerSignals</code> MUST be in strictly ascending order. Thus <code>nMinerSignals</code> is at most 256.</li>
                         </ul>
-                        <p>Consensus assigns no meaning to <code>vMinerSignals</code> or <code>pollDigest</code> beyond the rules above. Their use to poll miners is specified in the Miner Sentiment Polling draft ZIP <a id="footnote-reference-38" class="footnote_reference" href="#draft-marek-miner-sentiment-polling">28</a>.</p>
+                        <p>Consensus assigns no meaning to <code>vMinerSignals</code> or <code>pollDigest</code> beyond the rules above. Their use to poll miners is specified in the Miner Sentiment Polling draft ZIP <a id="footnote-reference-39" class="footnote_reference" href="#draft-marek-miner-sentiment-polling">29</a>.</p>
                         <section id="minersignal"><h6><span class="section-heading">MinerSignal</span><span class="section-anchor"> <a rel="bookmark" href="#minersignal"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h6>
                             <table>
                                 <thead>
@@ -1560,7 +1587,7 @@ T.3.1f: pollDigest    (16 bytes, present iff nMinerSignals &gt; 0)</pre>
                 <section id="sapling-bundle"><h4><span class="section-heading">Sapling Bundle</span><span class="section-anchor"> <a rel="bookmark" href="#sapling-bundle"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
                     <p>An entry for this bundle in <code>mEffectBundles</code> MUST contain at least one Sapling Spend or Output description. If both <code>nSpendsSapling</code> and <code>nOutputsSapling</code> would be zero, the bundle MUST be omitted instead.</p>
                     <section id="sapling-effecting-data"><h5><span class="section-heading">Sapling Effecting Data</span><span class="section-anchor"> <a rel="bookmark" href="#sapling-effecting-data"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
-                        <p>The effecting data for the Sapling bundle describes the Sapling spends and outputs. Unlike the v5 transaction format defined in ZIP 225 <a id="footnote-reference-39" class="footnote_reference" href="#zip-0225">18</a>, the value balance is not included here; it appears in <code>mValuePoolDeltas</code> instead.</p>
+                        <p>The effecting data for the Sapling bundle describes the Sapling spends and outputs. Unlike the v5 transaction format defined in ZIP 225 <a id="footnote-reference-40" class="footnote_reference" href="#zip-0225">19</a>, the value balance is not included here; it appears in <code>mValuePoolDeltas</code> instead.</p>
                         <table>
                             <thead>
                                 <tr>
@@ -1631,7 +1658,7 @@ T.3.1f: pollDigest    (16 bytes, present iff nMinerSignals &gt; 0)</pre>
                             </table>
                         </section>
                         <section id="saplingoutput"><h6><span class="section-heading">SaplingOutput</span><span class="section-anchor"> <a rel="bookmark" href="#saplingoutput"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h6>
-                            <p>This is identical to <code>OutputDescriptionV5</code> as defined in ZIP 225 <a id="footnote-reference-40" class="footnote_reference" href="#zip-0225">18</a>.</p>
+                            <p>This is identical to <code>OutputDescriptionV5</code> as defined in ZIP 225 <a id="footnote-reference-41" class="footnote_reference" href="#zip-0225">19</a>.</p>
                             <table>
                                 <thead>
                                     <tr>
@@ -1813,7 +1840,7 @@ T.3.2b.iii: sapling_outputs_noncompact_digest (32-byte hash)</pre>
                                 <pre>BLAKE2b-256("ZTxIdSOutputHash", [])</pre>
                             </section>
                             <section id="t-3-2b-i-sapling-outputs-compact-digest"><h7><span class="section-heading">T.3.2b.i: sapling_outputs_compact_digest</span><span class="section-anchor"> <a rel="bookmark" href="#t-3-2b-i-sapling-outputs-compact-digest"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h7>
-                                <p>A BLAKE2b-256 hash of the subset of Sapling output information included in the ZIP 307 <a id="footnote-reference-41" class="footnote_reference" href="#zip-0307">24</a> <code>CompactBlock</code> format for all Sapling outputs belonging to the transaction. For each output, the following elements are included:</p>
+                                <p>A BLAKE2b-256 hash of the subset of Sapling output information included in the ZIP 307 <a id="footnote-reference-42" class="footnote_reference" href="#zip-0307">25</a> <code>CompactBlock</code> format for all Sapling outputs belonging to the transaction. For each output, the following elements are included:</p>
                                 <pre>T.3.2b.i.1: cmu                  (32 bytes)
 T.3.2b.i.2: ephemeralKey         (32 bytes)
 T.3.2b.i.3: encCiphertext[..52]  (first 52 bytes)</pre>
@@ -1853,9 +1880,9 @@ A.1.2e: bindingSigSapling      (SaplingSignature field encoding)</pre>
                     <p>The Orchard protocol supports two value pools, each with its own note commitment tree, nullifier set, and chain value pool balance. Each is acted upon by its own bundle type: the Orchard bundle, <code>bundleType = 3</code>, acts on the <em>Orchard pool</em>, and the Ironwood bundle, <code>bundleType = 4</code>, acts on the <em>Ironwood pool</em>.</p>
                     <p>An entry for either bundle type in <code>mEffectBundles</code> MUST contain at least one Action description (<code>nActionsOrchard &gt; 0</code> or <code>nActionsIronwood &gt; 0</code>). If there would be no Actions for that bundle type, the bundle MUST be omitted instead.</p>
                     <p>Both bundle types use the encoding defined in this section. Where a field is described below as belonging to the bundle's pool, that pool is the <em>Orchard pool</em> for an Orchard bundle and the <em>Ironwood pool</em> for an Ironwood bundle.</p>
-                    <p>The bits of <code>flagsOrchard</code> have the same meaning for both pools, and so are named without the <code>Orchard</code> suffix they carried in the v5 transaction format, following ZIP 229 <a id="footnote-reference-42" class="footnote_reference" href="#zip-0229">19</a>. Their values are constrained per pool by the <a href="#bundle-local-rules">Bundle-local rules</a>.</p>
+                    <p>The bits of <code>flagsOrchard</code> have the same meaning for both pools, and so are named without the <code>Orchard</code> suffix they carried in the v5 transaction format, following ZIP 229 <a id="footnote-reference-43" class="footnote_reference" href="#zip-0229">20</a>. Their values are constrained per pool by the <a href="#bundle-local-rules">Bundle-local rules</a>.</p>
                     <section id="orchard-protocol-effecting-data"><h5><span class="section-heading">Orchard Protocol Effecting Data</span><span class="section-anchor"> <a rel="bookmark" href="#orchard-protocol-effecting-data"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
-                        <p>The effecting data for an Orchard protocol bundle describes the Orchard actions. Unlike the v5 transaction format defined in ZIP 225 <a id="footnote-reference-43" class="footnote_reference" href="#zip-0225">18</a>, the value balance is not included here; it appears in <code>mValuePoolDeltas</code> instead.</p>
+                        <p>The effecting data for an Orchard protocol bundle describes the Orchard actions. Unlike the v5 transaction format defined in ZIP 225 <a id="footnote-reference-44" class="footnote_reference" href="#zip-0225">19</a>, the value balance is not included here; it appears in <code>mValuePoolDeltas</code> instead.</p>
                         <table>
                             <thead>
                                 <tr>
@@ -1887,7 +1914,7 @@ A.1.2e: bindingSigSapling      (SaplingSignature field encoding)</pre>
                                         <ul>
                                             <li><code>enableSpends</code></li>
                                             <li><code>enableOutputs</code></li>
-                                            <li><code>enableCrossAddress</code> <a id="footnote-reference-44" class="footnote_reference" href="#zip-2006">27</a></li>
+                                            <li><code>enableCrossAddress</code> <a id="footnote-reference-45" class="footnote_reference" href="#zip-2006">28</a></li>
                                             <li>The remaining bits are set to
                                                 <span class="math">\(0\!\)</span>
                                             .</li>
@@ -2150,13 +2177,16 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <p>Effecting data bundles and authorizing data bundles are stored separately in the transaction format so that the authorizing data may be pruned by straightforward truncation of the encoded representation of the transaction.</p>
             <p>Representing the coinbase as a bundle makes the value pool delta balance rule universal. Previously the coinbase transaction was the sole exception: its deltas summed to the negation of the block subsidy rather than to zero, because the subsidy entered the transparent transaction value pool implicitly. With the subsidy carried in the coinbase bundle's value pool delta, every transaction balances to zero, and a wallet can enumerate the value flows of a coinbase transaction using the same rule it applies to any other transaction.</p>
             <p>The input and output requirements prevent trivial transactions (with no inputs or outputs). They allow fee-free transfers within a single shielded pool: such a transaction can satisfy both requirements through its spends and outputs even when it has no value pool delta entries. A zero net delta does not imply that no value moves within a pool.</p>
-            <p>Carrying <code>blockSubsidy</code> and <code>lockboxValue</code> in the effecting data states both components of the issuance in the bundle they belong to, and commits them to the transaction identifier along with the rest of that data. The value pool delta combines their difference with the fee contribution removed from circulation under ZIP 235. Without the explicit fields, a client could see the net delta but not how much was issued or how much went to the lockbox. Deriving them instead is not open to every client: the subsidy is not a function of the block height alone once issuance depends on accumulated chain state, so evaluating the issuance schedule would require a client to track that state. The NSM fee contribution is derivable from the gross fee bundle value already present in the coinbase transaction, so it needs neither an additional coinbase effecting field nor a ZIP 233 entry. ZIP 233 separately provides an explicit bundle for voluntary removal from circulation. <a id="footnote-reference-45" class="footnote_reference" href="#zip-0233">20</a></p>
+            <p>Carrying <code>blockSubsidy</code> and <code>lockboxValue</code> in the effecting data states both components of the issuance in the bundle they belong to, and commits them to the transaction identifier along with the rest of that data. The value pool delta combines their difference with the fee contribution removed from circulation under ZIP 235. Without the explicit fields, a client could see the net delta but not how much was issued or how much went to the lockbox. Deriving them instead is not open to every client: the subsidy is not a function of the block height alone once issuance depends on accumulated chain state, so evaluating the issuance schedule would require a client to track that state. The NSM fee contribution is derivable from the gross fee bundle value already present in the coinbase transaction, so it needs neither an additional coinbase effecting field nor a ZIP 233 entry. ZIP 233 separately provides an explicit bundle for voluntary removal from circulation. <a id="footnote-reference-46" class="footnote_reference" href="#zip-0233">21</a></p>
             <p>The Orchard and Ironwood bundles share one encoding because the <em>Orchard pool</em> and the <em>Ironwood pool</em> are two pools of the same shielded protocol. The action encoding, proving system, authorization, and note encryption are common to both; the pools differ in their note commitment trees, nullifier sets, and chain value pool balances.</p>
             <p>Each pool gets its own bundle type rather than a variant of a single type because a variant is required to affect the same value pool(s) as the type it varies, so that a client encountering an unrecognized variant still knows which pools the bundle touches. Two pools therefore cannot share a bundle type, and separate types also keep the two value pool deltas separable, which a client needs in order to report the two chain value pool balances independently.</p>
             <p>The Sapling and Orchard protocol anchors are authorizing data rather than effecting data. An anchor selects the note commitment tree state that the bundle's proofs are verified against, which is a property of how the spends are authorized rather than of what the transaction does. Placing it there lets a bundle be re-anchored to a more recent root without changing the transaction identifier, while the proofs still bind to the anchor actually used.</p>
-            <p>Bundle digests retain the input formats and personalizations of ZIP 229 <a id="footnote-reference-46" class="footnote_reference" href="#zip-0229">19</a> wherever the committed data is unchanged. Effects roots have different personalizations because value balances are committed separately in the value pool delta map. Authorizing digests have different personalizations because signatures include <code>sighashInfo</code> and anchors precede the proofs and signatures. Orchard and Ironwood use distinct personalizations to separate commitments for their respective pools.</p>
+            <p>Digests retain the input formats and personalizations of ZIP 229 <a id="footnote-reference-47" class="footnote_reference" href="#zip-0229">20</a> wherever the committed data is unchanged. The header digest and the transparent effects digest have different personalizations because the lock time is committed in the transparent effects digest instead of the header digest. Shielded effects roots have different personalizations because value balances are committed separately in the value pool delta map. Authorizing digests have different personalizations because signatures include <code>sighashInfo</code> and anchors precede the proofs and signatures. Orchard and Ironwood use distinct personalizations to separate commitments for their respective pools.</p>
             <p>The coinbase bundle also gives the coinbase metadata a place of its own. In previous transaction versions that metadata was encoded as the <code>scriptSig</code> of a single transparent input whose previous output reference pointed at nothing, so a coinbase transaction had to be recognized by that unspendable reference, and the block height had to be encoded as a script push. The coinbase bundle encodes the height directly, and its presence identifies the transaction. The <code>coinbaseData</code> limit of 94 bytes holds the encoded size of that field to what the previous encoding spent on the same content. A coinbase <code>scriptSig</code> was limited to 100 bytes, of which the leading push of the block height took 5; of the 95 bytes that remained, the <code>compactSize</code> length prefix of <code>coinbaseData</code> now takes one.</p>
             <p>Neither the previous output reference nor the sequence number of the input being replaced is carried over. Both were artifacts of encoding the coinbase metadata as a transparent input: the reference identified no output, and the sequence number had no effect on the validity of a transaction that spends nothing.</p>
+            <p><code>blockHeight</code> has no upper bound below
+                <span class="math">\(2^{32}\kern-0.03em\textsf{.}\)</span>
+             NU5 removed the bound of 499999999 on the <code>nExpiryHeight</code> field of coinbase transactions, which from NU5 is required to equal the block height, so that the bound would not limit the block height. <a id="footnote-reference-48" class="footnote_reference" href="#protocol-txnconsensus">12</a> The same reasoning applies to <code>blockHeight</code>.</p>
             <p>The miner signalling fields give miners a structured way to express sentiment on proposals, separate from <code>coinbaseData</code>. Free-form text in <code>coinbaseData</code> would compete for its 94 bytes with pool identifiers and other miner data, and would have to be found by searching for a textual pattern. A signal is a pair of bytes, so a response to a poll with many options stays small. The 16-byte <code>pollDigest</code> binds the signals to one poll document, so a signal code needs to be unique only within that poll. The fields are committed to by <code>coinbase_effects_digest</code> like the rest of the coinbase bundle, so they cannot be altered without changing the transaction identifier. Requiring strictly ascending signal codes gives each set of signals a single encoding. When there are no signals, <code>pollDigest</code> is omitted, so a miner that does not signal pays one byte for the <code>nMinerSignals</code> count.</p>
         </section>
         <section id="deployment"><h2><span class="section-heading">Deployment</span><span class="section-anchor"> <a rel="bookmark" href="#deployment"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
@@ -2172,10 +2202,18 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
                     </tr>
                 </tbody>
             </table>
-            <table id="protocol" class="footnote">
+            <table id="bip-0065" class="footnote">
                 <tbody>
                     <tr>
                         <th>2</th>
+                        <td><a href="https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki">BIP 65: OP_CHECKLOCKTIMEVERIFY</a></td>
+                    </tr>
+                </tbody>
+            </table>
+            <table id="protocol" class="footnote">
+                <tbody>
+                    <tr>
+                        <th>3</th>
                         <td><a href="protocol/protocol.pdf">Zcash Protocol Specification, Version 2025.6.3 [NU6.1] or later</a></td>
                     </tr>
                 </tbody>
@@ -2183,7 +2221,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-blockchain" class="footnote">
                 <tbody>
                     <tr>
-                        <th>3</th>
+                        <th>4</th>
                         <td><a href="protocol/protocol.pdf#blockchain">Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 3.3: The Block Chain</a></td>
                     </tr>
                 </tbody>
@@ -2191,7 +2229,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-blockheader" class="footnote">
                 <tbody>
                     <tr>
-                        <th>4</th>
+                        <th>5</th>
                         <td><a href="protocol/protocol.pdf#blockheader">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Block Header Encoding and Consensus</a></td>
                     </tr>
                 </tbody>
@@ -2199,7 +2237,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-transactions" class="footnote">
                 <tbody>
                     <tr>
-                        <th>5</th>
+                        <th>6</th>
                         <td><a href="protocol/protocol.pdf#transactions">Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 3.4: Transactions and Treestates</a></td>
                     </tr>
                 </tbody>
@@ -2207,7 +2245,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-coinbasetransactions" class="footnote">
                 <tbody>
                     <tr>
-                        <th>6</th>
+                        <th>7</th>
                         <td><a href="protocol/protocol.pdf#coinbasetransactions">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 3.11: Coinbase Transactions</a></td>
                     </tr>
                 </tbody>
@@ -2215,7 +2253,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-networks" class="footnote">
                 <tbody>
                     <tr>
-                        <th>7</th>
+                        <th>8</th>
                         <td><a href="protocol/protocol.pdf#networks">Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 3.12: Mainnet and Testnet</a></td>
                     </tr>
                 </tbody>
@@ -2223,7 +2261,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-saplingbalance" class="footnote">
                 <tbody>
                     <tr>
-                        <th>8</th>
+                        <th>9</th>
                         <td><a href="protocol/protocol.pdf#saplingbalance">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.13: Balance and Binding Signature (Sapling)</a></td>
                     </tr>
                 </tbody>
@@ -2231,7 +2269,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-orchardbalance" class="footnote">
                 <tbody>
                     <tr>
-                        <th>9</th>
+                        <th>10</th>
                         <td><a href="protocol/protocol.pdf#orchardbalance">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.14: Balance and Binding Signature (Orchard)</a></td>
                     </tr>
                 </tbody>
@@ -2239,7 +2277,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-chainvaluepoolbalances" class="footnote">
                 <tbody>
                     <tr>
-                        <th>10</th>
+                        <th>11</th>
                         <td><a href="protocol/protocol.pdf#chainvaluepoolbalances">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.17: Chain Value Pool Balances</a></td>
                     </tr>
                 </tbody>
@@ -2247,7 +2285,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-txnconsensus" class="footnote">
                 <tbody>
                     <tr>
-                        <th>11</th>
+                        <th>12</th>
                         <td><a href="protocol/protocol.pdf#txnconsensus">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 7.1.2: Transaction Consensus Rules</a></td>
                     </tr>
                 </tbody>
@@ -2255,7 +2293,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-sighash" class="footnote">
                 <tbody>
                     <tr>
-                        <th>12</th>
+                        <th>13</th>
                         <td><a href="protocol/protocol.pdf#sighash">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.10: SIGHASH Transaction Hashing</a></td>
                     </tr>
                 </tbody>
@@ -2263,7 +2301,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-spendauthsig" class="footnote">
                 <tbody>
                     <tr>
-                        <th>13</th>
+                        <th>14</th>
                         <td><a href="protocol/protocol.pdf#spendauthsig">Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.15: Spend Authorization Signature (Sapling and Orchard)</a></td>
                     </tr>
                 </tbody>
@@ -2271,7 +2309,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-subsidies" class="footnote">
                 <tbody>
                     <tr>
-                        <th>14</th>
+                        <th>15</th>
                         <td><a href="protocol/protocol.pdf#subsidies">Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 7.8: Block Subsidy and Founders' Reward</a></td>
                     </tr>
                 </tbody>
@@ -2279,7 +2317,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="protocol-fundingstreams" class="footnote">
                 <tbody>
                     <tr>
-                        <th>15</th>
+                        <th>16</th>
                         <td><a href="protocol/protocol.pdf#fundingstreams">Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 7.10: Payment of Funding Streams, Deferred Lockbox, and Lockbox Disbursement</a></td>
                     </tr>
                 </tbody>
@@ -2287,7 +2325,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0203" class="footnote">
                 <tbody>
                     <tr>
-                        <th>16</th>
+                        <th>17</th>
                         <td><a href="zip-0203">ZIP 203: Transaction Expiry</a></td>
                     </tr>
                 </tbody>
@@ -2295,7 +2333,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0212" class="footnote">
                 <tbody>
                     <tr>
-                        <th>17</th>
+                        <th>18</th>
                         <td><a href="zip-0212">ZIP 212: Allow Recipient to Derive Ephemeral Secret from Note Plaintext</a></td>
                     </tr>
                 </tbody>
@@ -2303,7 +2341,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0225" class="footnote">
                 <tbody>
                     <tr>
-                        <th>18</th>
+                        <th>19</th>
                         <td><a href="zip-0225">ZIP 225: Version 5 Transaction Format</a></td>
                     </tr>
                 </tbody>
@@ -2311,7 +2349,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0229" class="footnote">
                 <tbody>
                     <tr>
-                        <th>19</th>
+                        <th>20</th>
                         <td><a href="zip-0229">ZIP 229: Version 6 Transaction Format</a></td>
                     </tr>
                 </tbody>
@@ -2319,7 +2357,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0233" class="footnote">
                 <tbody>
                     <tr>
-                        <th>20</th>
+                        <th>21</th>
                         <td><a href="zip-0233">ZIP 233: Network Sustainability Mechanism: Removing Funds From Circulation</a></td>
                     </tr>
                 </tbody>
@@ -2327,7 +2365,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0235" class="footnote">
                 <tbody>
                     <tr>
-                        <th>21</th>
+                        <th>22</th>
                         <td><a href="zip-0235">ZIP 235: Remove 60% of Transaction Fees From Circulation</a></td>
                     </tr>
                 </tbody>
@@ -2335,7 +2373,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0239" class="footnote">
                 <tbody>
                     <tr>
-                        <th>22</th>
+                        <th>23</th>
                         <td><a href="zip-0239">ZIP 239: Relay of Version 5 Transactions</a></td>
                     </tr>
                 </tbody>
@@ -2343,7 +2381,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0244" class="footnote">
                 <tbody>
                     <tr>
-                        <th>23</th>
+                        <th>24</th>
                         <td><a href="zip-0244">ZIP 244: Transaction Identifier Non-Malleability</a></td>
                     </tr>
                 </tbody>
@@ -2351,7 +2389,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-0307" class="footnote">
                 <tbody>
                     <tr>
-                        <th>24</th>
+                        <th>25</th>
                         <td><a href="zip-0307">ZIP 307: Light Client Protocol for Payment Detection</a></td>
                     </tr>
                 </tbody>
@@ -2359,7 +2397,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-2001" class="footnote">
                 <tbody>
                     <tr>
-                        <th>25</th>
+                        <th>26</th>
                         <td><a href="zip-2001">ZIP 2001: Lockbox Funding Streams</a></td>
                     </tr>
                 </tbody>
@@ -2367,7 +2405,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-2002" class="footnote">
                 <tbody>
                     <tr>
-                        <th>26</th>
+                        <th>27</th>
                         <td><a href="zip-2002">ZIP 2002: Explicit Fees</a></td>
                     </tr>
                 </tbody>
@@ -2375,7 +2413,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="zip-2006" class="footnote">
                 <tbody>
                     <tr>
-                        <th>27</th>
+                        <th>28</th>
                         <td><a href="zip-2006">ZIP 2006: Restricting Transfers into the Orchard Pool</a></td>
                     </tr>
                 </tbody>
@@ -2383,7 +2421,7 @@ A.1.3d: bindingSigOrchard     (OrchardSignature field encoding)</pre>
             <table id="draft-marek-miner-sentiment-polling" class="footnote">
                 <tbody>
                     <tr>
-                        <th>28</th>
+                        <th>29</th>
                         <td><a href="draft-marek-miner-sentiment-polling">Draft ZIP: Miner Sentiment Polling</a></td>
                     </tr>
                 </tbody>
