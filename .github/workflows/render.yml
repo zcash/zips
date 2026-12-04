@@ -52,15 +52,19 @@ jobs:
       - name: Export Nix store for caching
         if: steps.nix-cache.outputs.cache-hit != 'true'
         run: |
-          # Free up some space before creating the (possibly very large) store tarball.
-          df
-          dpkg-query -Wf '${Installed-Size}\t${Package}\n' | sort -rn 2>/dev/null | head -30
-          docker system prune --all --force || /bin/true
-          sudo apt-get -y remove --purge \
-            '^docker.*' '^microsoft-edge.*' azure-cli '^google-cloud-cli.*' '^google-chrome.*' \
-            firefox java-common '^llvm-.*' '^libllvm.*' '^libclang-.*' '^mysql-.*' powershell snapd
-          sudo apt-get -y autoremove --purge
-          dpkg-query -Wf '${Installed-Size}\t${Package}\n' | sort -rn 2>/dev/null | head -30
-          df
+          # Free up some space before creating the (possibly very large) store tarball,
+          # only if the root filesystem has less than 30 GB available.
+          df -h /
+          avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+          if [ "$avail_kb" -lt 30000000 ]; then
+            dpkg-query -Wf '${Installed-Size}\t${Package}\n' | sort -rn 2>/dev/null | head -30 || /bin/true
+            docker system prune --all --force || /bin/true
+            sudo apt-get -y remove --purge \
+              '^docker.*' '^microsoft-edge.*' azure-cli '^google-cloud-cli.*' '^google-chrome.*' \
+              firefox '^temurin-.*' '^llvm-.*-dev' powershell snapd || /bin/true
+            sudo apt-get -y autoremove --purge || /bin/true
+            dpkg-query -Wf '${Installed-Size}\t${Package}\n' | sort -rn 2>/dev/null | head -30 || /bin/true
+            df -h /
+          fi
           mkdir -p /tmp/nix-closure
           nix-store --export $(nix-store -qR /tmp/dev-profile) > /tmp/nix-closure/store.nar
