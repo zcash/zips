@@ -226,6 +226,7 @@ be deleted.
     <tr> <td class="left">draft-marek-miner-sentiment-polling</td> <td class="left"><a href="zips/draft-marek-miner-sentiment-polling.md">Miner Sentiment Polling</a></td> <td class="left"></td>
     <tr> <td class="left">draft-mcgee-keyholders-organizations</td> <td class="left"><a href="zips/draft-mcgee-keyholders-organizations.md">Update to ZIP 1016 & ZIP 271: Key-Holder Organizations</a></td> <td class="left"><a href="URL TBD">URL TBD</a></td>
     <tr> <td class="left">draft-nuttycom-deferred-broadcast-sighash</td> <td class="left"><a href="zips/draft-nuttycom-deferred-broadcast-sighash.md">Sighash Variant for Deferred Broadcast</a></td> <td class="left"></td>
+    <tr> <td class="left">draft-str4d-nu8-deployment</td> <td class="left"><a href="zips/draft-str4d-nu8-deployment.md">Deployment of the NU8 Network Upgrade</a></td> <td class="left"></td>
     <tr> <td class="left">draft-str4d-orchard-balance-proof</td> <td class="left"><a href="zips/draft-str4d-orchard-balance-proof.md">Air drops, Proof-of-Balance, and Stake-weighted Polling</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1229">zips#1229</a></td>
   </table></embed>
 
