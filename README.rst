@@ -124,6 +124,7 @@ Released ZIPs
     <tr> <td>1014</td> <td class="left"><a href="zips/zip-1014.rst">Establishing a Dev Fund for ECC, ZF, and Major Grants</a></td> <td>Active</td>
     <tr> <td>1015</td> <td class="left"><a href="zips/zip-1015.rst">Block Subsidy Allocation for Non-Direct Development Funding</a></td> <td>Active</td>
     <tr> <td>1016</td> <td class="left"><a href="zips/zip-1016.md">Community and Coinholder Funding Model</a></td> <td>Active</td>
+    <tr> <td>1018</td> <td class="left"><a href="zips/zip-1018.md">Future Dev and Legal Defense Fund Lockbox, and Removal of 50,000 ZEC of ZCG Funds to the Network Sustainability Mechanism</a></td> <td>Proposed</td>
     <tr> <td>2001</td> <td class="left"><a href="zips/zip-2001.rst">Lockbox Funding Streams</a></td> <td>Final</td>
     <tr> <td>2003</td> <td class="left"><a href="zips/zip-2003.rst">Disallow version 4 transactions</a></td> <td>Final</td>
     <tr> <td>2005</td> <td class="left"><a href="zips/zip-2005.md">Ironwood Quantum Recoverability</a></td> <td>Final</td>
@@ -196,7 +197,6 @@ written.
     <tr> <td><span class="reserved">403</span></td> <td class="left"><a class="reserved" href="zips/zip-0403.rst">Verification Behaviour of zcashd</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/404">zips#404</a></td>
     <tr> <td><span class="reserved">416</span></td> <td class="left"><a class="reserved" href="zips/zip-0416.rst">Spending Key Derivation in the `zcashd` wallet</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1175">zips#1175</a></td>
     <tr> <td>1017</td> <td class="left"><a href="zips/zip-1017.md">Winding Down Zcash Community Grants and Removal of ZCG Funds to the Network Sustainability Mechanism</a></td> <td>Draft</td> <td class="left"><a href="https://forum.zcashcommunity.com/t/end-zcg-and-send-its-funds-to-the-nsm/58515">https://forum.zcashcommunity.com/t/end-zcg-and-send-its-funds-to-the-nsm/58515</a></td>
-    <tr> <td>1018</td> <td class="left"><a href="zips/zip-1018.md">Future Dev and Legal Defense Fund Lockbox, and Removal of 50,000 ZEC of ZCG Funds to the Network Sustainability Mechanism</a></td> <td>Draft</td> <td class="left"><a href="https://forum.zcashcommunity.com/t/future-dev-and-legal-defense-fund-zip/58611">https://forum.zcashcommunity.com/t/future-dev-and-legal-defense-fund-zip/58611</a></td>
     <tr> <td>1019</td> <td class="left"><a href="zips/zip-1019.md">Zcash Adoption Pool (ZAP)</a></td> <td>Draft</td> <td class="left"><a href="https://forum.zcashcommunity.com/t/zcash-adoption-pool-zap/58656">https://forum.zcashcommunity.com/t/zcash-adoption-pool-zap/58656</a></td>
     <tr> <td>2002</td> <td class="left"><a href="zips/zip-2002.rst">Explicit Fees</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/803">zips#803</a></td>
     <tr> <td>2004</td> <td class="left"><a href="zips/zip-2004.rst">Remove the dependency of consensus on note encryption</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/917">zips#917</a></td>
@@ -392,7 +392,7 @@ Index of ZIPs
     <tr> <td>1015</td> <td class="left"><a href="zips/zip-1015.rst">Block Subsidy Allocation for Non-Direct Development Funding</a></td> <td>Active</td>
     <tr> <td>1016</td> <td class="left"><a href="zips/zip-1016.md">Community and Coinholder Funding Model</a></td> <td>Active</td>
     <tr> <td>1017</td> <td class="left"><a href="zips/zip-1017.md">Winding Down Zcash Community Grants and Removal of ZCG Funds to the Network Sustainability Mechanism</a></td> <td>Draft</td>
-    <tr> <td>1018</td> <td class="left"><a href="zips/zip-1018.md">Future Dev and Legal Defense Fund Lockbox, and Removal of 50,000 ZEC of ZCG Funds to the Network Sustainability Mechanism</a></td> <td>Draft</td>
+    <tr> <td>1018</td> <td class="left"><a href="zips/zip-1018.md">Future Dev and Legal Defense Fund Lockbox, and Removal of 50,000 ZEC of ZCG Funds to the Network Sustainability Mechanism</a></td> <td>Proposed</td>
     <tr> <td>1019</td> <td class="left"><a href="zips/zip-1019.md">Zcash Adoption Pool (ZAP)</a></td> <td>Draft</td>
     <tr> <td>2001</td> <td class="left"><a href="zips/zip-2001.rst">Lockbox Funding Streams</a></td> <td>Final</td>
     <tr> <td>2002</td> <td class="left"><a href="zips/zip-2002.rst">Explicit Fees</a></td> <td>Draft</td>
