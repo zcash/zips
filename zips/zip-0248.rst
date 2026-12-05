@@ -39,6 +39,12 @@ $\mathsf{NSMFeeContribution}(\mathsf{height})$, and
 $\mathsf{MinerFees}(\mathsf{height})$ are to be interpreted as defined in
 ZIP 235. [#zip-0235]_
 
+The terms "funding stream" and "recipient identifier", the function
+$\mathsf{fs.Value}(\mathsf{height})$, and the constant $\mathsf{MAX\_MONEY}$
+are to be interpreted as defined in ZIP 207 [#zip-0207]_ and the Zcash Protocol
+Specification. [#protocol]_ The term "Deferred Dev Fund Lockbox" is to be
+interpreted as defined in ZIP 1015. [#zip-1015]_
+
 The terms below are to be interpreted as follows:
 
 v7 transaction format
@@ -58,6 +64,16 @@ transparent transaction value pool
   transaction bundles. When all of the effects of a transaction are accounted
   for, this balance is zero; i.e., the total of additions to the balance equals
   the total of subtractions from it.
+
+lockbox
+  A chain value pool balance that receives part of the block subsidy, as
+  allocated by funding streams, without any coinbase output. ZIP 2001 defines
+  the Deferred Dev Fund Lockbox, whose recipient identifier is
+  $\mathsf{DEFERRED\_POOL}$. [#zip-2001]_
+
+lockbox identifier
+  A nonnegative integer that identifies a lockbox in the v7 transaction format,
+  as assigned in the `Lockbox Identifier Registry`_.
 
 
 Abstract
@@ -127,11 +143,15 @@ Privacy Implications
 ====================
 
 This change alters the encoding of transactions, but does not alter the
-information content of the transaction. As such, the only implication of this
-change is that the use of this transaction format acts as a 1-bit distinguisher
-that reveals that the wallet that generated the transaction has been updated to
-be aware of the new format. This information leakage is unavoidable for any
-transaction format change.
+information content of the transaction that has an effect on consensus. The
+use of this transaction format acts as a 1-bit distinguisher that reveals that
+the wallet that generated the transaction has been updated to be aware of the
+new format. This information leakage is unavoidable for any transaction format
+change.
+
+A transaction with no transparent inputs does not encode a lock time in this
+format. In previous formats, the lock time of such a transaction had no effect,
+but wallets that chose different values for it could be distinguished.
 
 In the future, this change may reduce the amount of information leakage, since
 transactions created using the proposed TLV format will include bundles only
@@ -444,8 +464,6 @@ Transaction Format
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
 | 4                           |``nConsensusBranchId``        |``uint32``                                      |Consensus branch ID (nonzero).                                       |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
-| 4                           |``lock_time``                 |``uint32``                                      |Unix-epoch UTC time or block height, encoded as in Bitcoin.          |
-+-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
 | 4                           |``nExpiryHeight``             |``uint32``                                      |A block height in the range {1 .. 499999999} after which             |
 |                             |                              |                                                |the transaction will expire, or 0 to disable expiry. [#zip-0203]_    |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
@@ -498,6 +516,12 @@ A transaction contains two kinds of information:
 * Constraints on when the state change may be enacted. Pool-specific constraints
   are encoded within the corresponding effecting or authorizing bundles, while
   pool-agnostic constraints are encoded within the Common Transaction Fields.
+
+The lock time is an example of a pool-specific constraint. It has an effect
+only through transparent inputs, and so it is encoded in the transparent
+bundle's effecting data, as described in `Rationale for the transparent lock
+time`_. The expiry height applies to every non-coinbase transaction, whichever
+bundles it contains, and so it remains a Common Transaction Field.
 
 There are no current proposals for pool-agnostic constraints that would require
 extensible Common Transaction Fields. Making them extensible without a concrete
@@ -640,9 +664,12 @@ value definition in § 7.1.2 'Transaction Consensus Rules' are the entries in
 ``tx_out`` of its transparent bundle, or the empty sequence if that bundle is
 absent. [#protocol-txnconsensus]_ The shielded balancing values in that
 definition are obtained as specified above. The coinbase bundle's
-``blockSubsidy`` and ``lockboxValue`` fields equal the protocol-defined block
-subsidy and $\mathsf{totalDeferredOutput}(\mathsf{height})$, respectively, as
-required by the `Cross-bundle and chain-context rules`_.
+``blockSubsidy`` field equals the protocol-defined block subsidy, and each
+entry of its ``mLockboxDeposits`` field holds the value that the funding
+streams deposit into one lockbox, as required by the
+`Cross-bundle and chain-context rules`_. In particular, the entry for
+lockbox identifier 0, if present, has value
+$\mathsf{totalDeferredOutput}(\mathsf{height})$. [#zip-0207]_
 
 Transaction inputs and outputs
 ``````````````````````````````
@@ -665,6 +692,23 @@ follows:
 
 Counts are nonnegative integers and flags are bits. If a bundle is absent,
 its counts and flags are zero.
+
+Transaction lock time
+`````````````````````
+
+The consensus rules inherited from Bitcoin refer to a transaction's
+$\mathtt{lock\_time}$ in two places: the rule that a transaction must be final
+in order to be included in a block, and the evaluation of
+``OP_CHECKLOCKTIMEVERIFY`` [#bip-0065]_. For a v7 transaction,
+$\mathtt{lock\_time}$ is the ``lock_time`` field of the transparent bundle's
+effecting data if that field is present, and 0 otherwise.
+
+Under those rules, a transaction is final at every block height and time if
+its $\mathtt{lock\_time}$ is 0, or if every one of its transparent inputs has
+``nSequence = 0xFFFFFFFF``. ``OP_CHECKLOCKTIMEVERIFY`` is evaluated only when
+validating a transparent input. A transaction with no transparent inputs is
+therefore final whatever its lock time is, and taking $\mathtt{lock\_time}$ to
+be 0 when the field is absent gives the same result for every rule.
 
 
 Changes to the Protocol Specification
@@ -773,19 +817,39 @@ full validators.
   the block subsidy for that block, as defined in § 7.8 'Block Subsidy and
   Founders' Reward'. [#protocol-subsidies]_
 
-* The ``lockboxValue`` field of the coinbase bundle's effecting data MUST equal
-  the total value that the funding streams for that block deposit into the
-  deferred pool, as defined in § 7.10 'Payment of Funding Streams, Deferred
-  Lockbox, and Lockbox Disbursement'. [#protocol-fundingstreams]_
+* For a lockbox identifier $\mathsf{id}$, let $\mathsf{R}(\mathsf{id})$ be the
+  recipient identifier assigned to $\mathsf{id}$ in the
+  `Lockbox Identifier Registry`_. For a block height $\mathsf{height}$, let
+  $\mathsf{LockboxDeposit}(\mathsf{id}, \mathsf{height})$ be the sum of
+  $\mathsf{fs.Value}(\mathsf{height})$ over the funding streams with recipient
+  identifier $\mathsf{R}(\mathsf{id})$ in the block at $\mathsf{height}$.
+  Funding streams and their values are as defined in § 7.10 'Payment of
+  Funding Streams, Deferred Lockbox, and Lockbox Disbursement'.
+  [#protocol-fundingstreams]_ The sum
+  $\mathsf{LockboxDeposit}(\mathsf{id}, \mathsf{height})$ is zero if no such
+  funding stream exists. In the ``mLockboxDeposits`` field of the coinbase
+  bundle's effecting data:
+
+  * every entry MUST have a ``lockboxId`` that is assigned in the
+    `Lockbox Identifier Registry`_;
+  * every entry MUST have ``value`` equal to
+    $\mathsf{LockboxDeposit}(\mathsf{lockboxId}, \mathsf{height})$ for the
+    height of the block containing the transaction; and
+  * for every assigned lockbox identifier $\mathsf{id}$ for which
+    $\mathsf{LockboxDeposit}(\mathsf{id}, \mathsf{height})$ is nonzero, an
+    entry with ``lockboxId`` equal to $\mathsf{id}$ MUST be present.
+
+  Under these rules and the encoding rules in `Coinbase Effecting Data`_,
+  exactly one value of ``mLockboxDeposits`` is valid at each block height.
 
 * The value of $\mathsf{mValuePoolDeltas}[\mathsf{CoinbaseBundleId}]$
-  MUST equal the block subsidy less the lockbox deposit and
+  MUST equal the block subsidy less the total of the lockbox deposits and
   $\mathsf{NSMFeeContribution}(\mathsf{height})$ for the block containing the
   transaction.
 
   .. math::
 
-      \mathsf{mValuePoolDeltas}[\mathsf{CoinbaseBundleId}] = \mathsf{blockSubsidy} - \mathsf{lockboxValue} - \mathsf{NSMFeeContribution}(\mathsf{height})
+      \mathsf{mValuePoolDeltas}[\mathsf{CoinbaseBundleId}] = \mathsf{blockSubsidy} - \sum_{\mathsf{d} \in \mathsf{mLockboxDeposits}} \mathsf{d.value} - \mathsf{NSMFeeContribution}(\mathsf{height})
 
   Note that the coinbase value pool delta can be negative.
 
@@ -1171,12 +1235,11 @@ A BLAKE2b-256 hash of the following values::
    T.1a: version             (4-byte little-endian version identifier including overwintered flag)
    T.1b: nVersionGroupId    (4-byte little-endian version group identifier)
    T.1c: nConsensusBranchId (4-byte little-endian consensus branch id)
-   T.1d: lock_time           (4-byte little-endian nLockTime value)
-   T.1e: nExpiryHeight       (4-byte little-endian block height)
+   T.1d: nExpiryHeight       (4-byte little-endian block height)
 
 The personalization field of this hash is set to::
 
-  "ZTxIdHeadersHash"
+  "ZTxIdHeadersH_v7"
 
 T.2: value_pool_deltas_digest
 '''''''''''''''''''''''''''''
@@ -1609,6 +1672,11 @@ being spent and the transparent outputs being created.
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
 |``varies``                   |``tx_out``                |``TransparentOutput[tx_out_count]``       |Transparent outputs.                                                 |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+|``4``                        |``lock_time``             |``uint32``                                |Unix-epoch UTC time or block height, encoded as in Bitcoin.          |
++-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+
+* The field ``lock_time`` is present if and only if $\mathtt{tx\_in\_count} > 0$.
+  Its effect on consensus is specified in `Transaction lock time`_.
 
 TransparentInputEffecting
 .........................
@@ -1635,6 +1703,33 @@ TransparentOutput
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 |``scriptPubKeyLen``          |``scriptPubKey``          |``byte[scriptPubKeyLen]``               |The script that must be satisfied to spend this output.              |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+
+Rationale for the transparent lock time
+.......................................
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+Previous transaction formats encoded ``lock_time`` among the fields common to
+every transaction. The lock time has no effect on a transaction that has no
+transparent inputs: such a transaction is final whatever its lock time is, and
+``OP_CHECKLOCKTIMEVERIFY`` is evaluated only in validating a transparent input.
+In a transaction with no transparent inputs, the field was therefore
+meaningless, but it was still committed to by the transaction identifier and
+signatures, and it still had to be chosen.
+
+Encoding the lock time in the transparent bundle keeps it alongside the
+``nSequence`` fields, which determine whether it applies. Making the field
+absent when there are no transparent inputs gives such a transaction no lock
+time to choose, so wallets cannot be distinguished by the value they choose
+for it. This follows the same pattern as ``anchorSapling``, which is present
+only when there are Sapling spends.
+
+.. raw:: html
+
+   </details>
 
 Transparent Authorizing Data
 ''''''''''''''''''''''''''''
@@ -1698,10 +1793,11 @@ effects digest is a BLAKE2b-256 hash of the following values::
    T.3.0a: prevouts_digest  (32-byte hash)
    T.3.0b: sequence_digest  (32-byte hash)
    T.3.0c: outputs_digest   (32-byte hash)
+   T.3.0d: lock_time        (4-byte little-endian, present iff tx_in_count > 0)
 
 The personalization field of this hash is set to::
 
-  "ZTxIdTranspaHash"
+  "ZTxIdTranspaH_v7"
 
 If there are no transparent inputs or outputs, there is no transparent
 effecting bundle and no entry for it in ``effects_bundles_digest``.
@@ -1833,19 +1929,20 @@ was required to encode.
 
 The block subsidy is the whole of the new issuance for the block, which
 consensus splits between the miner, the funding streams that pay to an address,
-and the funding streams that deposit into the deferred pool (the "lockbox")
-[#zip-2001]_. Only the part that is not deposited into the lockbox is paid out
-by this transaction. The full fees collected from the other transactions in
-the block are contributed separately, as the value pool delta of the fee
-bundle. The coinbase bundle's value pool delta is the block subsidy less the
-lockbox deposit and the fee contribution removed from circulation under
-ZIP 235. [#zip-0235]_ It can therefore be positive, zero, or negative. Together
-with the gross fee delta, it leaves the subsidy less the lockbox deposit plus
+and the funding streams that deposit into a lockbox [#zip-2001]_. Only the part
+that is not deposited into a lockbox is paid out by this transaction. The full
+fees collected from the other transactions in the block are contributed
+separately, as the value pool delta of the fee bundle. The coinbase bundle's
+value pool delta is the block subsidy less the total of the lockbox deposits
+and the fee contribution removed from circulation under ZIP 235. [#zip-0235]_
+It can therefore be positive, zero, or negative. Together with the gross fee
+delta, it leaves the subsidy less the lockbox deposits plus
 $\mathsf{MinerFees}(\mathsf{height})$ available to the output bundles.
 
-The bundle's own effecting data carries ``blockSubsidy`` and ``lockboxValue``,
-so that these amounts are recoverable from the transaction. The fee
-contribution is derived from the gross fee delta using ZIP 235's calculation.
+The bundle's own effecting data carries ``blockSubsidy`` and the deposit into
+each lockbox, so that these amounts are recoverable from the transaction. The
+fee contribution is derived from the gross fee delta using ZIP 235's
+calculation.
 
 The coinbase bundle has no authorizing data.
 
@@ -1859,8 +1956,11 @@ Coinbase Effecting Data
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 |``8``                        |``blockSubsidy``          |``uint64``                              |The block subsidy for that block, in zatoshis.                       |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
-|``8``                        |``lockboxValue``          |``uint64``                              |The part of that block subsidy deposited into the lockbox, in        |
-|                             |                          |                                        |zatoshis.                                                            |
+|``varies``                   |``nLockboxDeposits``      |``compactSize``                         |The number of entries in ``mLockboxDeposits``.                       |
++-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+|``varies``                   |``mLockboxDeposits``      |``LockboxDeposit[nLockboxDeposits]``    |A map from lockbox identifier to the part of that block subsidy      |
+|                             |                          |                                        |deposited into that lockbox, in strictly ascending order of          |
+|                             |                          |                                        |``lockboxId``.                                                       |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 |``varies``                   |``coinbaseDataLen``       |``compactSize``                         |Length of the ``coinbaseData`` byte array.                           |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
@@ -1876,8 +1976,14 @@ Coinbase Effecting Data
 |                             |                          |                                        |responds.                                                            |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 
-* ``blockHeight`` MUST be in the range {1 .. 499999999}.
-* ``lockboxValue`` MUST be in the range {0 .. ``blockSubsidy``}.
+* ``blockHeight`` MUST be in the range $\{1 .. 2^{32} - 1\}$.
+* The ``lockboxId`` fields of the entries of ``mLockboxDeposits`` MUST be in
+  strictly ascending order.
+* The ``value`` field of every entry of ``mLockboxDeposits`` MUST be in the
+  range {1 .. $\mathsf{MAX\_MONEY}$}. A deposit that would have zero value MUST
+  be elided from ``mLockboxDeposits``.
+* The sum of the ``value`` fields of the entries of ``mLockboxDeposits`` MUST
+  be at most ``blockSubsidy``.
 * ``coinbaseDataLen`` MUST be at most 94.
 * The field ``pollDigest`` is present if and only if $\mathtt{nMinerSignals} > 0$.
 * The ``signalCode`` fields of the entries of ``vMinerSignals`` MUST be in
@@ -1886,6 +1992,49 @@ Coinbase Effecting Data
 Consensus assigns no meaning to ``vMinerSignals`` or ``pollDigest`` beyond the
 rules above. Their use to poll miners is specified in the Miner Sentiment
 Polling draft ZIP [#draft-marek-miner-sentiment-polling]_.
+
+LockboxDeposit
+..............
+
++-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+| Bytes                       | Name                     | Data Type                              | Description                                                         |
++=============================+==========================+========================================+=====================================================================+
+|``varies``                   |``lockboxId``             |``compactSize``                         |The lockbox identifier of the lockbox that receives the deposit.     |
++-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+|``8``                        |``value``                 |``uint64``                              |The value deposited into that lockbox, in zatoshis.                  |
++-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+
+Lockbox Identifier Registry
+...........................
+
+The following lockbox identifiers are assigned for the v7 transaction format.
+Each row assigns a lockbox identifier to the recipient identifier that
+designates its lockbox in funding stream definitions. All currently assigned
+identifiers are encoded as single-byte ``compactSize`` values.
+
++--------------------+-----------------------------------+--------------------------------------------+-----------------------------------------------------+
+| Lockbox identifier | Recipient identifier              | Lockbox                                    | Defining ZIP                                        |
++====================+===================================+============================================+=====================================================+
+| 0                  | :math:`\mathsf{DEFERRED\_POOL}`   | Deferred Dev Fund Lockbox                  | ZIP 2001 [#zip-2001]_                               |
++--------------------+-----------------------------------+--------------------------------------------+-----------------------------------------------------+
+| 1                  | :math:`\mathsf{FDLDF\_POOL}`      | Future Dev and Legal Defense Fund Lockbox  | ZIP 1018 [#zip-1018]_                               |
++--------------------+-----------------------------------+--------------------------------------------+-----------------------------------------------------+
+
+Lockbox identifier 1 is assigned whether or not ZIP 1018, which proposes the
+recipient identifier $\mathsf{FDLDF\_POOL}$, is activated. At any block
+height at which no funding stream has recipient identifier
+$\mathsf{FDLDF\_POOL}$, $\mathsf{LockboxDeposit}(1, \mathsf{height})$ is zero,
+and the rules in `Cross-bundle and chain-context rules`_ therefore forbid an
+entry for lockbox identifier 1 in the coinbase bundle of the block at that
+height.
+
+Additional lockbox identifiers MAY be assigned via modifications to this ZIP
+specified in other ZIPs. Such a modification MUST assign the lowest
+nonnegative integer not yet assigned. It MUST name the recipient identifier
+to which it assigns that integer, and that recipient identifier MUST designate
+a lockbox, not an address. Once a lockbox identifier is assigned for the v7
+transaction format, that assignment is fixed for the lifetime of the v7
+transaction format.
 
 MinerSignal
 ...........
@@ -1906,12 +2055,16 @@ T.3.1: coinbase_effects_digest
 
 A BLAKE2b-256 hash of the following values::
 
-   T.3.1a: blockHeight   (4-byte little-endian block height)
-   T.3.1b: blockSubsidy  (8-byte unsigned little-endian)
-   T.3.1c: lockboxValue  (8-byte unsigned little-endian)
-   T.3.1d: coinbaseData  (byte array with leading ``compactSize`` length)
-   T.3.1e: vMinerSignals (2 bytes per signal, with leading ``compactSize`` count)
-   T.3.1f: pollDigest    (16 bytes, present iff nMinerSignals > 0)
+   T.3.1a: blockHeight      (4-byte little-endian block height)
+   T.3.1b: blockSubsidy     (8-byte unsigned little-endian)
+   T.3.1c: mLockboxDeposits (entries with leading ``compactSize`` count)
+   T.3.1d: coinbaseData     (byte array with leading ``compactSize`` length)
+   T.3.1e: vMinerSignals    (2 bytes per signal, with leading ``compactSize`` count)
+   T.3.1f: pollDigest       (16 bytes, present iff nMinerSignals > 0)
+
+Each entry of ``mLockboxDeposits`` is encoded as its ``lockboxId`` in
+``compactSize`` encoding, followed by its ``value`` as an 8-byte unsigned
+little-endian integer.
 
 The personalization field of this hash is set to::
 
@@ -2485,19 +2638,41 @@ a transaction can satisfy both requirements through its spends and outputs even
 when it has no value pool delta entries. A zero net delta does not imply that
 no value moves within a pool.
 
-Carrying ``blockSubsidy`` and ``lockboxValue`` in the effecting data states
-both components of the issuance in the bundle they belong to, and commits them
+Carrying ``blockSubsidy`` and ``mLockboxDeposits`` in the effecting data states
+the components of the issuance in the bundle they belong to, and commits them
 to the transaction identifier along with the rest of that data. The value pool
-delta combines their difference with the fee contribution removed from
-circulation under ZIP 235. Without the explicit fields, a client could see the
-net delta but not how much was issued or how much went to the lockbox. Deriving
-them instead is not open to every client: the subsidy is not a function of the
-block height alone once issuance depends on accumulated chain state, so
-evaluating the issuance schedule would require a client to track that state.
+delta combines the subsidy less the deposits with the fee contribution removed
+from circulation under ZIP 235. Without the explicit fields, a client could see
+the net delta but not how much was issued or how much went to each lockbox.
+Deriving them instead is not open to every client: the subsidy is not a
+function of the block height alone once issuance depends on accumulated chain
+state, so evaluating the issuance schedule would require a client to track that
+state.
 The NSM fee contribution is derivable from the gross fee bundle value already
 present in the coinbase transaction, so it needs neither an additional coinbase
 effecting field nor a ZIP 233 entry. ZIP 233 separately provides an explicit
 bundle for voluntary removal from circulation. [#zip-0233]_
+
+The lockbox deposits form a map from lockbox identifier to value, rather than
+a single field, because each lockbox has its own chain value pool balance.
+Given only a single total, a client could not attribute the deposits of a
+block to their lockboxes once funding streams deposit into more than one
+lockbox, as proposed for the Future Dev and Legal Defense Fund Lockbox.
+[#zip-1018]_
+
+The deposits are keyed by identifiers assigned in a registry, rather than
+encoded as one fixed field per lockbox, so that the encoding of the coinbase
+bundle does not depend on the number of lockboxes. When a network upgrade adds
+a lockbox or ends the funding streams into one, only the registry and the
+consensus rules that compute each deposit change. A parser reads every entry
+of ``mLockboxDeposits`` in the same way, whatever its ``lockboxId``, so
+parsers need no change. For the same reason, ``coinbase_effects_digest``
+covers an entry for a newly assigned lockbox identifier without modification.
+
+Because zero-valued entries are elided and the entries are ordered by
+``lockboxId``, each set of deposits has a single encoding. In a block in which
+no funding stream deposits into a lockbox, the deposits occupy one byte: the
+``nLockboxDeposits`` count of zero.
 
 The Orchard and Ironwood bundles share one encoding because the *Orchard pool*
 and the *Ironwood pool* are two pools of the same shielded protocol. The action
@@ -2520,13 +2695,16 @@ lets a bundle be re-anchored to a more recent root without changing the
 transaction identifier, while the proofs still bind to the anchor actually
 used.
 
-Bundle digests retain the input formats and personalizations of ZIP 229
-[#zip-0229]_ wherever the committed data is unchanged. Effects roots have
-different personalizations because value balances are committed separately
-in the value pool delta map. Authorizing digests have different
-personalizations because signatures include ``sighashInfo`` and anchors
-precede the proofs and signatures. Orchard and Ironwood use distinct
-personalizations to separate commitments for their respective pools.
+Digests retain the input formats and personalizations of ZIP 229
+[#zip-0229]_ wherever the committed data is unchanged. The header digest and
+the transparent effects digest have different personalizations because the lock
+time is committed in the transparent effects digest instead of the header
+digest. Shielded effects roots have different personalizations because value
+balances are committed separately in the value pool delta map. Authorizing
+digests have different personalizations because signatures include
+``sighashInfo`` and anchors precede the proofs and signatures. Orchard and
+Ironwood use distinct personalizations to separate commitments for their
+respective pools.
 
 The coinbase bundle also gives the coinbase metadata a place of its own. In
 previous transaction versions that metadata was encoded as the ``scriptSig`` of
@@ -2545,6 +2723,12 @@ being replaced is carried over. Both were artifacts of encoding the coinbase
 metadata as a transparent input: the reference identified no output, and the
 sequence number had no effect on the validity of a transaction that spends
 nothing.
+
+``blockHeight`` has no upper bound below $2^{32}$. NU5 removed the bound of
+499999999 on the ``nExpiryHeight`` field of coinbase transactions, which from
+NU5 is required to equal the block height, so that the bound would not limit
+the block height. [#protocol-txnconsensus]_ The same reasoning applies to
+``blockHeight``.
 
 The miner signalling fields give miners a structured way to express sentiment
 on proposals, separate from ``coinbaseData``. Free-form text in
@@ -2572,6 +2756,7 @@ References
 ==========
 
 .. [#BCP14] `Information on BCP 14 — "RFC 2119: Key words for use in RFCs to Indicate Requirement Levels" and "RFC 8174: Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words <https://www.rfc-editor.org/info/bcp14>`_
+.. [#bip-0065] `BIP 65: OP_CHECKLOCKTIMEVERIFY <https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki>`_
 .. [#protocol] `Zcash Protocol Specification, Version 2025.6.3 [NU6.1] or later <protocol/protocol.pdf>`_
 .. [#protocol-blockchain] `Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 3.3: The Block Chain <protocol/protocol.pdf#blockchain>`_
 .. [#protocol-blockheader] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Block Header Encoding and Consensus <protocol/protocol.pdf#blockheader>`_
@@ -2587,6 +2772,7 @@ References
 .. [#protocol-subsidies] `Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 7.8: Block Subsidy and Founders' Reward <protocol/protocol.pdf#subsidies>`_
 .. [#protocol-fundingstreams] `Zcash Protocol Specification, Version 2025.6.3 [NU6.1]. Section 7.10: Payment of Funding Streams, Deferred Lockbox, and Lockbox Disbursement <protocol/protocol.pdf#fundingstreams>`_
 .. [#zip-0203] `ZIP 203: Transaction Expiry <zip-0203.rst>`_
+.. [#zip-0207] `ZIP 207: Funding Streams <zip-0207.rst>`_
 .. [#zip-0212] `ZIP 212: Allow Recipient to Derive Ephemeral Secret from Note Plaintext <zip-0212.rst>`_
 .. [#zip-0225] `ZIP 225: Version 5 Transaction Format <zip-0225.rst>`_
 .. [#zip-0229] `ZIP 229: Version 6 Transaction Format <zip-0229.md>`_
@@ -2595,6 +2781,8 @@ References
 .. [#zip-0239] `ZIP 239: Relay of Version 5 Transactions <zip-0239.rst>`_
 .. [#zip-0244] `ZIP 244: Transaction Identifier Non-Malleability <zip-0244.rst>`_
 .. [#zip-0307] `ZIP 307: Light Client Protocol for Payment Detection <zip-0307.rst>`_
+.. [#zip-1015] `ZIP 1015: Block Subsidy Allocation for Non-Direct Development Funding <zip-1015.rst>`_
+.. [#zip-1018] `ZIP 1018: Future Dev and Legal Defense Fund Lockbox, and Removal of 50,000 ZEC of ZCG Funds to the Network Sustainability Mechanism <zip-1018.md>`_
 .. [#zip-2001] `ZIP 2001: Lockbox Funding Streams <zip-2001.rst>`_
 .. [#zip-2002] `ZIP 2002: Explicit Fees <zip-2002.rst>`_
 .. [#zip-2006] `ZIP 2006: Restricting Transfers into the Orchard Pool <zip-2006.md>`_
