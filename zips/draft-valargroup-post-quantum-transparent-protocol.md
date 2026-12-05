@@ -183,6 +183,7 @@ checks that the body hashes to the commitment and runs it.
 | $\mathsf{CommitmentBytes}$ | 32 | Size of a format 0 commitment |
 | $\mathsf{PublicKeyBytes}$ | 40 | Size of a Bonsai public key [^draft-bonsai] |
 | $\mathsf{SignatureBytes}$ | 7,812 | Size of a Bonsai signature [^draft-bonsai] |
+| $\mathsf{MaxInputChecks}$ | 20 | Most checks with a non-empty signature in one PQ input |
 | $\mathsf{MaxArgumentBytes}$ | 7,813 | Largest argument an input script may push |
 | $\mathsf{MaxInputScriptBytes}$ | 524,288 | Largest input script (512 KiB) |
 | $\mathsf{MaxBodyBytes}$ | 10,000 | Largest body |
@@ -566,10 +567,11 @@ Then:
 ### Check budget
 
 Let $L$ be the length in bytes of the input script, without its
-`compactSize` length prefix. A spend MUST NOT evaluate more than
-$\mathsf{floor}(L / \mathsf{SignatureBytes})$ checks with a non-empty
-signature. A check that would exceed this makes the spend invalid, before
-its signature is verified.
+`compactSize` length prefix. The check budget of the input is
+$\mathsf{min}(\mathsf{floor}(L / \mathsf{SignatureBytes}), \mathsf{MaxInputChecks})$.
+A spend MUST NOT evaluate more checks with a non-empty signature than its
+check budget. A check that would exceed this makes the spend invalid,
+before its signature is verified.
 
 ## Consensus rules
 
@@ -608,8 +610,7 @@ of:
 * the number of PQ checking opcodes in the body, counting every occurrence
   whether or not it would be executed, and not counting bytes inside
   pushed data; and
-* $\mathsf{floor}(L / \mathsf{SignatureBytes})$, with $L$ as in
-  [Check budget].
+* the check budget of the input, as in [Check budget].
 
 A PQ output contributes nothing. The legacy counting procedure is not
 applied to a PQ input script or to a body.
@@ -1002,6 +1003,13 @@ Three rules remove this:
 * The check budget charges each check the size of a signature against the
   input script. An honest check is paid for by its own signature. A copied
   signature is a check with no bytes behind it.
+* No input may run more than $\mathsf{MaxInputChecks}$ checks, however
+  large its input script. Legacy consensus limits a threshold inside
+  `OP_CHECKMULTISIG`, to twenty keys, and relay policy limits it to
+  fifteen. A body has no such opcode, so the limit is set on the input
+  instead, at the same twenty. It also limits how many checks a single
+  input runs in sequence, and so how much of a block's verification one
+  input can keep from running in parallel.
 
 However its scripts are written, a block can then demand at most its size
 divided by the signature size: about 256 checks in 2,000,000 bytes, against
@@ -1038,8 +1046,8 @@ byte. With 1,000 items of at most 520 bytes, a stack stays under about
 the bytes are capped directly, at about 134 signature-sized items.
 
 The limit on the input script bounds a threshold spend. A pushed signature
-takes 7,816 bytes, so 67 fit in 512 KiB, and the check budget allows the
-same number of checks.
+takes 7,816 bytes, so 67 fit in 512 KiB, though the check budget allows
+at most $\mathsf{MaxInputChecks}$ checks.
 
 ## Rationale for the signature operation count
 
