@@ -156,7 +156,7 @@ written.
     <tr> <td><span class="reserved">129</span></td> <td class="left"><a class="reserved" href="zips/zip-0129.md">Zcash Transparent Multisig Setup</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1060">zips#1060</a></td>
     <tr> <td>204</td> <td class="left"><a href="zips/zip-0204.rst">Zcash P2P Network Protocol</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/352">zips#352</a></td>
     <tr> <td><span class="reserved">217</span></td> <td class="left"><a class="reserved" href="zips/zip-0217.rst">Aggregate Signatures</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1137">zips#1137</a></td>
-    <tr> <td><span class="reserved">219</span></td> <td class="left"><a class="reserved" href="zips/zip-0219.rst">Disabling Addition of New Value to the Sapling Chain Value Pool</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/428">zips#428</a></td>
+    <tr> <td>219</td> <td class="left"><a href="zips/zip-0219.md">Disabling Addition of New Value to the Sapling Chain Value Pool</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/428">zips#428</a></td>
     <tr> <td>222</td> <td class="left"><a href="zips/zip-0222.rst">Transparent Zcash Extensions</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1231">zips#1231</a></td>
     <tr> <td>223</td> <td class="left"><a href="zips/zip-0223.md">Reduce Block Target Spacing from 25 to 20 Seconds</a></td> <td>Draft</td> <td class="left"><a href="https://forum.zcashcommunity.com/t/proposal-lower-zcash-block-target-spacing-from-25s-to-20s/59035">https://forum.zcashcommunity.com/t/proposal-lower-zcash-block-target-spacing-from-25s-to-20s/59035</a></td>
     <tr> <td>226</td> <td class="left"><a href="zips/zip-0226.rst">Transfer and Burn of Zcash Shielded Assets</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/618">zips#618</a></td>
@@ -226,8 +226,8 @@ be deleted.
     <tr> <td class="left">draft-marek-miner-sentiment-polling</td> <td class="left"><a href="zips/draft-marek-miner-sentiment-polling.md">Miner Sentiment Polling</a></td> <td class="left"></td>
     <tr> <td class="left">draft-mcgee-keyholders-organizations</td> <td class="left"><a href="zips/draft-mcgee-keyholders-organizations.md">Update to ZIP 1016 & ZIP 271: Key-Holder Organizations</a></td> <td class="left"><a href="URL TBD">URL TBD</a></td>
     <tr> <td class="left">draft-nuttycom-deferred-broadcast-sighash</td> <td class="left"><a href="zips/draft-nuttycom-deferred-broadcast-sighash.md">Sighash Variant for Deferred Broadcast</a></td> <td class="left"></td>
+    <tr> <td class="left">draft-str4d-nu8-deployment</td> <td class="left"><a href="zips/draft-str4d-nu8-deployment.md">Deployment of the NU8 Network Upgrade</a></td> <td class="left"></td>
     <tr> <td class="left">draft-str4d-orchard-balance-proof</td> <td class="left"><a href="zips/draft-str4d-orchard-balance-proof.md">Air drops, Proof-of-Balance, and Stake-weighted Polling</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1229">zips#1229</a></td>
-    <tr> <td class="left">draft-valargroup-sapling-disable-deposits</td> <td class="left"><a href="zips/draft-valargroup-sapling-disable-deposits.md">Disabling Sapling Pool Deposits</a></td> <td class="left"><a href="https://forum.zcashcommunity.com/t/sapling-withdraw-only-discussion-kickoff/55223">https://forum.zcashcommunity.com/t/sapling-withdraw-only-discussion-kickoff/55223</a></td>
   </table></embed>
 
 Withdrawn, Rejected, or Obsolete ZIPs
@@ -301,7 +301,7 @@ Index of ZIPs
     <tr> <td>216</td> <td class="left"><a href="zips/zip-0216.rst">Require Canonical Jubjub Point Encodings</a></td> <td>Final</td>
     <tr> <td><span class="reserved">217</span></td> <td class="left"><a class="reserved" href="zips/zip-0217.rst">Aggregate Signatures</a></td> <td>Reserved</td>
     <tr> <td>218</td> <td class="left"><a href="zips/zip-0218.md">25-second Block Target Spacing</a></td> <td>Final</td>
-    <tr> <td><span class="reserved">219</span></td> <td class="left"><a class="reserved" href="zips/zip-0219.rst">Disabling Addition of New Value to the Sapling Chain Value Pool</a></td> <td>Reserved</td>
+    <tr> <td>219</td> <td class="left"><a href="zips/zip-0219.md">Disabling Addition of New Value to the Sapling Chain Value Pool</a></td> <td>Draft</td>
     <tr> <td><strike>220</strike></td> <td class="left"><strike><a href="zips/zip-0220.rst">Zcash Shielded Assets</a></strike></td> <td>Withdrawn</td>
     <tr> <td>221</td> <td class="left"><a href="zips/zip-0221.rst">FlyClient - Consensus-Layer Changes</a></td> <td>Final</td>
     <tr> <td>222</td> <td class="left"><a href="zips/zip-0222.rst">Transparent Zcash Extensions</a></td> <td>Draft</td>
