@@ -342,8 +342,9 @@ inputs counted among the transparent inputs:
 
 ## Digests
 
-This section amends the "Transparent Digests" of ZIP 248 [^zip-0248].
-Digest identifiers such as T.3.0 are those of ZIP 248.
+This section amends the "Transparent Digests" and the "Variant 0 Signature
+Digest" of ZIP 248 [^zip-0248]. Digest identifiers such as T.3.0 are those
+of ZIP 248.
 
 ### T.3.0: transparent_effects_digest
 
@@ -392,6 +393,60 @@ of the field encoding of its `TransparentSighashInfo` and of its
 `scriptSig` with its `compactSize` length prefix. For a transaction with
 no PQ input, $\mathsf{pqAuth}$ is empty.
 
+### S.4b: pq_spent_outputs_digest
+
+The `signature_digest` of "Variant 0 Signature Digest" in ZIP 248
+[^zip-0248] gains one field, S.4b, between S.4 and S.5:
+
+```
+S.1:  sighashVariant            (1 byte, 0x00)
+S.2:  txid_digest               (32-byte hash output)
+S.3:  amounts_sig_digest        (32-byte hash output)
+S.4:  scriptpubkeys_sig_digest  (32-byte hash output)
+S.4b: pq_spent_outputs_digest   (32-byte hash output)
+S.5:  bundleType                (compactSize encoding)
+S.6:  bundleVariant             (compactSize encoding)
+S.7:  signature_context         (bundle-defined byte string)
+```
+
+In the digest tree of that section, `pq_spent_outputs_digest` follows
+`scriptpubkeys_sig_digest`. Every variant 0 signature uses
+`pq_spent_outputs_digest`, independently of which bundle contains the
+signature: legacy transparent, PQ, Sapling, Orchard and Ironwood
+signatures all commit to it.
+
+`pq_spent_outputs_digest` is a BLAKE2b-256 hash of the concatenation, in
+`pq_in_effecting` order, of the following fields of each PQ coin spent by
+the PQ inputs, with no count before them:
+
+```
+value       (8-byte signed little-endian)
+format      (1 byte)
+scheme      (1 byte)
+commitment  (32 bytes)
+```
+
+The personalization field of this hash is set to `"ZTxPqSpentOutHsh"`. If
+there are no PQ inputs, including when the transparent bundle is absent,
+`pq_spent_outputs_digest` is
+
+$\mathsf{BLAKE2b\text{-}256}(\texttt{"ZTxPqSpentOutHsh"},\ [])$
+
+which is `a75ca9c4c29a38765ce37eeae16602daa650c1b1e89c2b08373602761da37aa9`.
+
+S.3 and S.4 cover the coins spent by the legacy transparent inputs, and
+S.4b covers the coins spent by the PQ inputs. Every signer therefore
+commits to the value of every coin the transaction spends, and to its
+`scriptPubKey` or its format, scheme and commitment.
+
+Like S.3 and S.4, S.4b does not depend on a hash type. Variant 0 admits
+only `SIGHASH_ALL` for a legacy transparent signature [^zip-0248], a PQ
+signature names `SIGHASH_ALL` (see [Signature checks]), and a shielded
+signature has no hash type. `SIGHASH_ALL` is therefore the only hash type
+in a v7 transaction, and every variant 0 signature digest includes S.4b.
+A later sighash variant that allows partial signing would have to define
+S.4b together with S.3 and S.4.
+
 ### Signature digest of a PQ input
 
 A signature in the input script of a PQ input commits to the digest defined
@@ -400,34 +455,23 @@ in "Variant 0 Signature Digest" of ZIP 248 [^zip-0248], with
 `signature_context`:
 
 ```
-P.1: "ZTxPqSigContext_"       (16 bytes, ASCII)
-P.2: pq_spent_outputs_digest  (32-byte hash)
-P.3: prevout                  (36 bytes: 32-byte hash + 4-byte index)
-P.4: value                    (8-byte signed little-endian)
-P.5: format                   (1 byte)
-P.6: scheme                   (1 byte)
-P.7: commitment               (32 bytes)
-P.8: nSequence                (4-byte unsigned little-endian)
-P.9: pq_input_index           (2-byte unsigned little-endian)
+P.1: "ZTxPqSigContext_"  (16 bytes, ASCII)
+P.2: prevout             (36 bytes: 32-byte hash + 4-byte index)
+P.3: value               (8-byte signed little-endian)
+P.4: format              (1 byte)
+P.5: scheme              (1 byte)
+P.6: commitment          (32 bytes)
+P.7: nSequence           (4-byte unsigned little-endian)
+P.8: pq_input_index      (2-byte unsigned little-endian)
 ```
 
-P.3 and P.8 are those of the PQ input being signed. P.4 to P.7 are those of
+P.2 and P.7 are those of the PQ input being signed. P.3 to P.6 are those of
 the PQ coin it spends. `pq_input_index` is the zero-based position of the
 input in `pq_in_effecting`.
 
-`pq_spent_outputs_digest` is
-
-$\mathsf{BLAKE2b\text{-}256}(\texttt{"ZTxPqSpentOutHsh"},\ \mathsf{pqSpent})$
-
-where $\mathsf{pqSpent}$ is the concatenation, for each PQ input in order,
-of the `value` (8-byte signed little-endian), `format`, `scheme` and
-`commitment` of the PQ coin it spends.
-
-The `amounts_sig_digest` and `scriptpubkeys_sig_digest` of ZIP 248 (S.3 and
-S.4) are unchanged. They cover the coins spent by the legacy transparent
-inputs only. Other signers commit to the spent PQ coins through the
-transaction identifier, which covers their outpoints and the transparent
-value pool delta.
+The context holds the coin that the signed input spends although S.4b
+covers it too, as the context of a legacy input holds the value and script
+of its coin although S.3 and S.4 cover them (S.7 of ZIP 248 [^zip-0248]).
 
 The digest does not depend on a hash type. It commits to the whole
 transaction through the transaction identifier.
@@ -949,6 +993,23 @@ database see one kind of outpoint. The cost is the coin kind that a
 validator stores, and the rule that an input may spend only a coin of its
 own kind. Without that rule a PQ coin could be claimed by a legacy input
 with an arbitrary script, or a legacy coin run under the PQ rules.
+
+## Every signer commits to the spent PQ coins
+
+ZIP 248 commits every variant 0 signature to the amount and script public
+key of every transparent input, so that a host cannot obtain signatures in
+separate sessions using inconsistent descriptions of the other inputs
+[^zip-0248]. The transaction identifier covers the outpoints of the PQ
+inputs and the transparent value pool delta. These fix the total value of
+the spent PQ coins, but not how it splits across them or which commitment
+locks each. S.4b gives that commitment to every signer of every bundle,
+so a legacy, shielded or PQ signer commits to the same PQ coins. The PQ
+signature context does not repeat the digest, so it enters a PQ signature
+digest once.
+
+Folding the PQ coins into S.3 and S.4 was considered. It reaches the same
+property, but redefines two ZIP 248 digests and mixes two coin encodings
+in each.
 
 ## Commitment to a script, with SHA-256
 
