@@ -1,4 +1,4 @@
-    ZIP: Unassigned (proposed as text for the reserved ZIP 2007)
+    ZIP: Unassigned
     Title: Quantum Recoverability for Transparent Funds
     Owners: igor <saplingzcash@gmail.com>
     Credits: Sapling Technologies LLC (the companion design, lab and test vectors)
@@ -8,7 +8,8 @@
     Category: Consensus
     Created: 2026-10-24
     License: MIT
-    Discussions-To: <https://github.com/zcash/zips/issues/1302>
+    Discussions-To: <https://forum.zcashcommunity.com/t/59912>
+    Pull-Request: <https://github.com/zcash/zips/pull/1508>
 
 
 # Terminology
@@ -90,6 +91,9 @@ deterministic computation, so this proposal does not depend on the choice of
 a post-quantum proof system. A private form using a post-quantum
 zero-knowledge proof of knowledge, as scoped in zips#1302, is outlined for a
 later deployment.
+
+This draft is proposed as the text for ZIP 2007, the number reserved for
+transparent quantum recoverability in zips#1302.
 
 
 # Motivation
