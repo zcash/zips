@@ -804,11 +804,9 @@ This section is not a consensus rule. It describes the policy of the
 reference implementation for unmined transactions, which other
 implementations SHOULD follow unless they have reason not to.
 
-* A PQ input is standard only if its body runs at most 15 checks, counted
-  as in [Signature operation count], and its input script is at most
-  127,243 bytes: fifteen pushed signatures of 7,816 bytes and a pushed body
-  of $\mathsf{MaxBodyBytes}$ bytes, which takes 10,003. A threshold of up to
-  15 signers is therefore standard.
+* For each PQ input, nodes SHOULD allow up to $\mathsf{MaxInputChecks}$
+  (20) signature operations, counted as in [Signature operation count],
+  and up to 166,323 bytes for the input script.
 * The limit of 4,000 signature operations per standard transaction applies
   as it does today, with each PQ input counted as in
   [Signature operation count].
@@ -1073,6 +1071,28 @@ defined here is an upper bound on the checks a spend can run: a body has no
 loops, so it cannot run more checks than it has checking opcodes, and it
 cannot run more than its budget. A 2-of-20 with two signatures counts 2.
 
+## Rationale for the PQ relay limits
+
+NEAR's Chain Signatures network uses multiparty computation (MPC) to
+produce a single signature. In October 2026, NEAR reported a quorum of
+11 of 17 operators [^near-mpc]. A PQ alternative could give each operator
+a separate Bonsai key and enforce the quorum in the spending script.
+An 11-of-17 spend would use eleven checks and fit a limit of 15.
+
+Suppose the same group required 16 of 17 operators to authorize a
+recovery spend. That would let one operator be offline. A relay limit of
+15 would keep every such spend out of standard mempools even though it
+could be mined. Lowering the threshold to obtain relay would let a
+smaller group move the funds. Allowing all twenty checks permitted by
+consensus avoids that tradeoff.
+
+The byte limit matters independently. Seventeen pushed Bonsai signatures
+alone take 132,872 bytes, more than the 127,243 bytes budgeted for
+fifteen signatures and a maximum-size pushed body. The
+recommended limit fits twenty signature pushes and the largest pushed
+body, $20 \times 7{,}816 + 10{,}003 = 166{,}323$ bytes. The transaction-wide
+signature operation limit and the fee for the encoded bytes still apply.
+
 ## Rationale for fees
 
 A PQ input is almost entirely signature, so the existing size rule of ZIP
@@ -1153,6 +1173,8 @@ review yet [^draft-bonsai]. Deployment of this ZIP depends on that review.
 [^zip-0316]: [ZIP 316: Unified Addresses and Unified Viewing Keys](zip-0316.rst)
 
 [^zip-0317]: [ZIP 317: Proportional Transfer Fee Mechanism](zip-0317.rst)
+
+[^near-mpc]: NEAR, [Chain Signatures Now Run Entirely Inside TEEs](https://www.near.org/blog/chain-signatures-tee), 23 October 2026.
 
 [^zip-2005]: [ZIP 2005: Ironwood Quantum Recoverability](zip-2005.md)
 
