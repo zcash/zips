@@ -185,7 +185,7 @@ checks that the body hashes to the commitment and runs it.
 | $\mathsf{SignatureBytes}$ | 7,812 | Size of a Bonsai signature [^draft-bonsai] |
 | $\mathsf{MaxInputChecks}$ | 20 | Most checks with a non-empty signature in one PQ input |
 | $\mathsf{MaxArgumentBytes}$ | 7,813 | Largest argument an input script may push |
-| $\mathsf{MaxInputScriptBytes}$ | 524,288 | Largest input script (512 KiB) |
+| $\mathsf{MaxInputScriptBytes}$ | 245,760 | Largest input script (240 KiB) |
 | $\mathsf{MaxBodyBytes}$ | 10,000 | Largest body |
 | $\mathsf{MaxStackBytes}$ | 1,048,576 | Largest total size of the items on both stacks (1 MiB) |
 | $\mathsf{PQActivationHeight}$ | NU8 activation height | See [Deployment] |
@@ -475,6 +475,8 @@ verification [^draft-bonsai].
 ### Input script
 
 1. The input script MUST be at most $\mathsf{MaxInputScriptBytes}$ bytes.
+   This counts the arguments, the body and all their push encodings,
+   excluding the script's `compactSize` length prefix.
 2. The input script MUST consist only of push operations, and each MUST use
    the shortest encoding for the item it pushes.
 3. The input script MUST contain at least one push and at most 1,000
@@ -573,6 +575,11 @@ A spend MUST NOT evaluate more checks with a non-empty signature than its
 check budget. A check that would exceed this makes the spend invalid,
 before its signature is verified.
 
+The budget counts checks with non-empty signatures, not candidate public
+keys. The body size limit in [Input script] and the operation limit in
+[Evaluation] still apply. Each checking opcode counts towards the
+operation limit even when its signature is empty.
+
 ## Consensus rules
 
 This section collects the consensus rules of this ZIP. A transaction is
@@ -662,6 +669,13 @@ which the output cannot be spent. A k-of-n threshold is written with
 
 spent with one argument per key, in reverse order of the keys, each either
 a signature or an empty item.
+
+In this template, a successful k-of-n spend uses k checks for n candidate
+keys. The n checking opcodes and the final `OP_NUMEQUAL` count as $n + 1$
+operations, so the 201-operation limit permits up to 200 candidate keys
+in this template. A 20-of-21 spend with twenty valid signatures and one
+empty item uses twenty checks and can satisfy consensus. A 21-of-21 spend
+would require a twenty-first check and is invalid.
 
 A wallet MUST NOT commit to a body that it cannot spend under
 [Spending a PQ output]. In particular a body containing a legacy
@@ -847,11 +861,9 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
 
 ## Open questions
 
-* **Limits.** $\mathsf{MaxInputScriptBytes}$ was chosen as room for about
-  sixty signers and is not derived from a block-level bound.
-  $\mathsf{MaxArgumentBytes}$ is the size of one Bonsai signature and its
-  hash type, and would need to become a per-scheme value if a scheme with a
-  larger signature were added.
+* **Argument size.** $\mathsf{MaxArgumentBytes}$ is the size of one
+  Bonsai signature and its hash type. A scheme with larger signatures
+  would require a per-scheme limit.
 * **`OP_NOP1` to `OP_NOP10` in a body.** They are no-ops today, and this
   specification and the reference implementation leave them so. Rejecting
   them in a body would keep them available for later use.
@@ -1003,13 +1015,10 @@ Three rules remove this:
 * The check budget charges each check the size of a signature against the
   input script. An honest check is paid for by its own signature. A copied
   signature is a check with no bytes behind it.
-* No input may run more than $\mathsf{MaxInputChecks}$ checks, however
-  large its input script. Legacy consensus limits a threshold inside
-  `OP_CHECKMULTISIG`, to twenty keys, and relay policy limits it to
-  fifteen. A body has no such opcode, so the limit is set on the input
-  instead, at the same twenty. It also limits how many checks a single
-  input runs in sequence, and so how much of a block's verification one
-  input can keep from running in parallel.
+* Legacy consensus limits each `OP_CHECKMULTISIG` to twenty candidate
+  keys. PQ bodies have no such opcode. The limit of twenty applies across
+  the entire PQ input and counts only checks with non-empty signatures.
+  This bounds the verification work that a single input runs in sequence.
 
 However its scripts are written, a block can then demand at most its size
 divided by the signature size: about 256 checks in 2,000,000 bytes, against
@@ -1045,9 +1054,13 @@ byte. With 1,000 items of at most 520 bytes, a stack stays under about
 520 KB. With 7,813-byte items the same count would allow about 7.8 MB, so
 the bytes are capped directly, at about 134 signature-sized items.
 
-The limit on the input script bounds a threshold spend. A pushed signature
-takes 7,816 bytes, so 67 fit in 512 KiB, though the check budget allows
-at most $\mathsf{MaxInputChecks}$ checks.
+The 240 KiB input script limit bounds the data supplied by a spend,
+including arguments that never undergo signature verification. A pushed
+Bonsai signature takes 7,816 bytes including its hash type and push
+encoding. Thirty such pushes and a maximum-size pushed body take
+$30 \times 7{,}816 + 10{,}003 = 244{,}483$ bytes. This leaves room for
+empty arguments while the independent check budget still limits the
+input to twenty signature verifications.
 
 ## Rationale for the signature operation count
 
