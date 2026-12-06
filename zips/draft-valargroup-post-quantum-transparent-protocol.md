@@ -185,7 +185,7 @@ checks that the body hashes to the commitment and runs it.
 | $\mathsf{SignatureBytes}$ | 7,812 | Size of a Bonsai signature [^draft-bonsai] |
 | $\mathsf{MaxInputChecks}$ | 20 | Most checks with a non-empty signature in one PQ input |
 | $\mathsf{MaxArgumentBytes}$ | 7,813 | Largest argument an input script may push |
-| $\mathsf{MaxInputScriptBytes}$ | 245,760 | Largest input script (240 KiB) |
+| $\mathsf{MaxInputScriptBytes}$ | 174,080 | Largest input script (170 KiB) |
 | $\mathsf{MaxBodyBytes}$ | 10,000 | Largest body |
 | $\mathsf{MaxStackBytes}$ | 1,048,576 | Largest total size of the items on both stacks (1 MiB) |
 | $\mathsf{PQActivationHeight}$ | NU8 activation height | See [Deployment] |
@@ -1054,13 +1054,16 @@ byte. With 1,000 items of at most 520 bytes, a stack stays under about
 520 KB. With 7,813-byte items the same count would allow about 7.8 MB, so
 the bytes are capped directly, at about 134 signature-sized items.
 
-The 240 KiB input script limit bounds the data supplied by a spend,
+The 170 KiB input script limit bounds the data supplied by a spend,
 including arguments that never undergo signature verification. A pushed
 Bonsai signature takes 7,816 bytes including its hash type and push
-encoding. Thirty such pushes and a maximum-size pushed body take
-$30 \times 7{,}816 + 10{,}003 = 244{,}483$ bytes. This leaves room for
-empty arguments while the independent check budget still limits the
-input to twenty signature verifications.
+encoding. Twenty such pushes and a maximum-size pushed body take
+$20 \times 7{,}816 + 10{,}003 = 166{,}323$ bytes, leaving 7,757 bytes
+for other arguments, including empty items for non-signing keys.
+With a smaller body, the input can hold twenty-two signature-sized pushes
+and still have 2,128 bytes for the pushed body and other arguments.
+The independent check budget limits the input to twenty signature
+verifications in either case.
 
 ## Rationale for the signature operation count
 
