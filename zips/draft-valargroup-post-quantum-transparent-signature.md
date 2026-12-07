@@ -676,7 +676,7 @@ figures above.
 
 On a laptop, the reference implementation signs in 16 ms with a regular key
 and 25 ms with a high-volume key at the median, sets up a high-volume key in
-0.2 to 0.3 s on all its cores, and verifies a signature in 63 µs on one
+0.2 s on all its cores, and verifies a signature in 62 µs on one
 [^laptop-timing].
 
 ## Security analysis
@@ -1247,39 +1247,51 @@ is published separately [^Bonsai-code].
 ### The search with BLAKE2 costs
 
 We repeated the search with limit 3 set to this ZIP's requirement, 15 s for
-setup and 15 s for signing, and with the Ledger costs refitted to the 9.6 s
-and 12.1 s measured for the chosen layout. We fitted them in two ways, which
-agree on everything below except where noted [^search-rerun]. The server
-costs were left as they were. About 100,000 settings across more than 700
-layouts pass, and the frontier now starts at 7,612 bytes. The 2:1 rate no
-longer ranks the chosen layout first. It ranks this one first, again with 53
-chains:
+setup and 15 s for signing, with the Ledger costs refitted to the 9.6 s and
+9.5 s measured for the chosen layout, and with tree nodes counted as narrow
+blocks in verifier work. We fitted the costs in two ways: phase by phase,
+from the setup time and the ten signing times, and by scaling every earlier
+cost to the two measured times [^search-rerun]. Where the two differ, the
+phase-by-phase figure is given first. The server costs were left as they
+were. About 280,000 settings across more than 1,600 layouts pass, and the
+frontier now starts at 7,492 bytes. The 2:1 rate no longer ranks the chosen
+layout first: it is ninth, or eighth under the other fit. It ranks this one
+first, again with 53 chains:
 
 | Bytes | Layers · FORS | Setting | Regular, 160 bits at | High-volume, 160 bits at | Verifier work | 2:1 cost against the chosen layout |
 |------:|---------------|---------|---------------------:|-------------------------:|--------------:|-----------------------------------:|
-| 7,612 | 16, 8, 9 · 17×10 | lower prune 0, 2 · grinding 1 · digit sum 231 | 2²¹·³ | 2²⁸·¹ | −1.6% | −3.34% |
+| 7,492 | 16, 9, 9 · 15×11 | lower prune 1, 2 · grinding 0 · digit sum 234 | 2²¹·¹ | 2²⁸·³ | −3.1% | −5.67% |
 
-It adds a level to the hypertree, which lets FORS drop one tree, and its
-regular signer builds more one-time keys for each signature. The result is
-200 bytes smaller for about the same verifier work, and slower to sign: the
-model puts 90% of its signatures within 14.9 s, where the chosen layout
-measures 12.1 s.
+It adds a level to each lower tree, which lets FORS use 15 taller trees in
+place of 18. Its regular signer prunes one more bit, so it tries 1,024
+randomizers for each signature in place of 512, and it builds 384 one-time
+keys for each signature in place of 256. The result is 320 bytes smaller
+with 3% less verifier work, and slower to sign: the model puts 90% of its
+signatures within 14.8 s, or 15.0 s under the other fit, where the chosen
+layout measures 9.5 s.
 
-We keep the chosen layout. The timing model is fitted to one measured
-layout, so 0.1 s under the limit is not a margin: the smaller layout would
-have to be built and measured on the device before it could be relied on to
-meet the requirement, while the chosen layout meets it by 2.9 s, measured.
-Both of the smaller layout's budgets have less room, reaching 160 bits at
-2²¹·³ and 2²⁸·¹ signatures against 2²¹·⁵ and 2²⁸·⁸. And the exchange is a
-poor one for the person signing: 200 bytes is 2.6% of the signature, and
-2.8 s is 23% of the wait on every signature.
+What the search ranks first depends on how long a signature may take. The
+requirement is an upper limit, and the search treats any time under it as
+free, so it spends every second of it on bytes. The chosen layout is first
+for any signing limit up to about 10.3 s, or 10.8 s under the other fit. At
+12 s a 7,612-byte layout is first (16, 8, 9 · 17×10), and by 14.5 s the
+7,492-byte one.
 
-The requirement is an upper limit, and the search treats any time under it
-as free. The chosen layout is first for any signing limit up to about 13 s;
-between there and 15 s the search spends the added time on bytes. The digit
-sum is kept at 232 for the same reason. With 15 s to spend, the chosen
-layout could raise it to 237, or 239 under the other fit, for about 2% less
-verifier work and a modelled signing time of 14.5 s or more.
+We keep the chosen layout, which is the search's first choice when a
+hardware wallet must sign within about 10 s. Following the search to the
+limit is a poor exchange for the person signing: 320 bytes is 4.1% of the
+signature, and the added 5.3 s makes the wait on every signature over half
+again as long. Both budgets would also have less room. The 7,492-byte layout
+reaches 160 bits at 2²¹·¹ and 2²⁸·³ signatures against 2²¹·⁵ and 2²⁸·⁸,
+which for a regular key is about 9% past its budget where the chosen layout
+is 39% past. And the timing model is fitted to the one layout that has been
+measured. The 7,492-byte layout passes the limit by about 0.2 s or less, so
+it would have to be built and measured on the device before it could be
+relied on to meet the requirement.
+
+The digit sum is kept at 232 for the same reason. With 15 s to spend, the
+chosen layout could raise it to 239, or 242 under the other fit, for 3 to 4%
+less verifier work and a modelled signing time of 13.3 s or 14.3 s.
 
 ## Alternatives considered
 
@@ -1430,9 +1442,9 @@ The Bonsai repository [^Bonsai-code] holds a Rust implementation, the
 
 [^Bonsai-measurements]: [Bonsai: measurements and vectors. valargroup/bonsai repository, docs/measurements.md, commit 55798eb.](https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/measurements.md)
 
-[^laptop-timing]: [Bonsai on a laptop: key setup, signing and verification with the reference implementation on an Apple M4 Max, three runs of 30 signatures with each profile and 1,200 verifications on one core. valargroup/sphincs-evidence repository, bonsai-laptop-timing/, commit 96e04df.](https://github.com/valargroup/sphincs-evidence/tree/96e04df3f554662dd0037a0b263519c89360f2c1/bonsai-laptop-timing) The figures were the same, within the spread of the runs, when the program was rerun against commit 55798eb, where tree nodes use BLAKE2s.
+[^laptop-timing]: [Bonsai on a laptop: key setup, signing and verification with the reference implementation on an Apple M4 Max, three runs of 30 signatures with each profile and 1,200 verifications on one core, before and after tree nodes moved to BLAKE2s. The figures are the same within the spread of the runs. valargroup/sphincs-evidence repository, bonsai-laptop-timing/, commit f826f89.](https://github.com/valargroup/sphincs-evidence/tree/f826f89fd5cb83d31522af2c52245ab508d4ba31/bonsai-laptop-timing)
 
-[^search-rerun]: [Bonsai layout search with BLAKE2 costs: the search at 15 s limits, with the Ledger costs fitted to the BLAKE2 measurement in two ways. Both fits give the ranking and the figures stated here; they pass 102,703 and 108,847 settings. valargroup/sphincs-evidence repository, bonsai-search-blake2/, commit 96e04df.](https://github.com/valargroup/sphincs-evidence/tree/96e04df3f554662dd0037a0b263519c89360f2c1/bonsai-search-blake2)
+[^search-rerun]: [Bonsai layout search with BLAKE2s tree nodes: the search at 15 s limits, with the Ledger costs fitted in two ways to the measurement in "How the timings were taken" and tree nodes counted as narrow blocks. The two fits pass 277,836 and 284,779 settings across 1,819 and 1,643 layouts. valargroup/sphincs-evidence repository, bonsai-search-blake2s-nodes/, commit f826f89.](https://github.com/valargroup/sphincs-evidence/tree/f826f89fd5cb83d31522af2c52245ab508d4ba31/bonsai-search-blake2s-nodes)
 
 [^evidence-bonsai-model]: [Bonsai model figures: lifetimes, security of real keys, Ledger timing model and verifier work. valargroup/sphincs-evidence repository, bonsai-model/, commit 1ff39bf.](https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/bonsai-model)
 
