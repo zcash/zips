@@ -342,9 +342,9 @@ optional verification flags.
    [Signature checks]. Each counts as one operation towards the operation
    limit, whether or not it is executed.
 2. A body that contains `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`,
-   `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` as an opcode is invalid,
-   whether or not the opcode would be executed. Bytes inside pushed data are
-   not opcodes.
+   `OP_CHECKMULTISIG`, `OP_CHECKMULTISIGVERIFY`, `OP_RIPEMD160`, `OP_SHA1`
+   or `OP_HASH160` as an opcode is invalid, whether or not the opcode would
+   be executed. Bytes inside pushed data are not opcodes.
 3. `OP_CHECKLOCKTIMEVERIFY` is enforced [^bip-0065].
 4. Every push that the body executes MUST use the shortest encoding for
    the item it pushes, and every item that an opcode reads as a number
@@ -532,9 +532,9 @@ would require a twenty-first check and is invalid.
 
 A wallet MUST NOT commit to a body that it cannot spend under
 [Spending a PQ output]. In particular a body containing a legacy
-signature-checking opcode or requiring more than $\mathsf{MaxInputChecks}$
-non-empty signature checks on every execution path cannot be spent,
-and no rule detects this when the output is created.
+signature-checking opcode or a 160-bit hash opcode, or requiring more than
+$\mathsf{MaxInputChecks}$ non-empty signature checks on every execution
+path, cannot be spent, and no rule detects this when the output is created.
 
 ## Unified Address receiver
 
@@ -820,6 +820,24 @@ before the address is agreed, as a dishonest participant in a multi-party
 setup could. The generic classical collision bound is about $2^{80}$ work
 for a 20-byte commitment and $2^{128}$ for SHA-256. SHA-384 would raise it
 to $2^{192}$ at 16 more bytes per output, and is left to a later format.
+
+## No 160-bit hashes in a body
+
+A body cannot use `OP_RIPEMD160`, `OP_SHA1` or `OP_HASH160`. Each gives a
+160-bit result, so a hash lock built on one has a generic collision bound of
+about $2^{80}$ work, the bound that rules out a 20-byte commitment. SHA-1
+also has known practical collisions. RIPEMD-160 is the slowest hash a body
+can apply to arguments of up to $\mathsf{MaxArgumentBytes}$. In one
+measurement on a single core, a 2,000,000-byte block of bodies that each
+hash a copied 7,813-byte argument 85 times took 805 ms to verify with
+`OP_RIPEMD160` and 146 ms with `OP_SHA256`.
+
+`OP_SHA256` and `OP_HASH256` remain. A hash lock that pairs with an
+`OP_HASH160` lock on another chain uses `OP_SHA256` of the same preimage,
+since a spend of either lock reveals it. $\mathsf{HASH160}(x)$ is
+$\mathsf{RIPEMD160}(\mathsf{SHA256}(x))$, so the other party can match the
+two locks from the SHA-256 digest without knowing the preimage. Legacy
+scripts keep all three opcodes.
 
 ## Opcodes of their own
 
