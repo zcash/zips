@@ -711,42 +711,59 @@ right root must leave the values the signer produced somewhere on that
 walk, and where it rejoins them it shows one of the five things below. Each
 is sized to cost 160 bits.
 
-* **Output width (second-preimage resistance).** The forger has found a new
-  input that hashes to one of the values in a key's trees. With 160-bit
-  outputs, that takes about $2^{160}$ tries. Every hash in a key's trees
-  and chains takes the key's public seed and its own address as input, so
-  one try can only hit one target, however many targets exist [^HRS16]. FIPS 205 makes the same
-  assumption about its truncated hashes [^FIPS205]. The published analyses
-  of BLAKE2 reach reduced-round versions, or its compression function taken
-  alone [^GKNWW14] [^EFK15].
-* **Internal state (DM-SPR).** BLAKE2 reads a long input one block at a
-  time and carries a running internal state between blocks. If an
-  attacker's input reaches the same state as the target's partway through,
-  the attacker can append the target's remaining blocks and get the same
-  output [^PKC22]. A collision in a $c$-bit state costs about $2^{c/2}$:
-  $2^{128}$ for BLAKE2s, below our $2^{160}$ target. We therefore use
-  BLAKE2b for $\mathsf{T}$, the hash that compresses several values: the 18
-  FORS roots and the 53 chain ends of a one-time key each span several
-  blocks. BLAKE2b's 512-bit state puts a collision at $2^{256}$, 96 bits
-  above the target, and BLAKE2b's collision resistance covers its internal
-  state [^LMN17]. The margin is deliberate: the SHA-256 SPHINCS+ parameter
-  sets for NIST category 5 lost about 40 bits through their internal state
-  [^PKC22], which is why FIPS 205 uses a 512-bit state there [^FIPS205].
-  BLAKE2s serves the chain steps, FORS leaves, tree nodes, secret
-  derivation and digit hash. For all but the digit hash, the input fits in
-  one block after the public seed's block, so the only internal state
-  before the output is fixed by the public seed, and the attacker cannot
-  change it: there is no state to collide and then extend. A tree node is
-  the tightest fit. Its address and two children take 62 of the block's 64
-  bytes, and BLAKE2 adds no padding or length to them. $\mathsf{H}$ is
-  therefore in the position of $\mathsf{F}$, and what it needs is the
-  second-preimage resistance of the first item. FIPS 205 is in the same
-  position at 128 bits, where a tree node fits one SHA-256 block after the
-  seed's; at its higher levels a node no longer fits, and it hashes them
-  with SHA-512 [^FIPS205]. The digit hash's first block holds a label, the
-  public seed, the address and only the first two bytes of the signed
-  value, so an attacker can reach at most 2¹⁶ states there, too few to
-  find a collision.
+* **Output width (second-preimage resistance).** An attacker who can
+  choose both inputs to a hash with $b$ output bits can find a collision in about
+  $2^{b/2}$ evaluations by comparing every result with every other result.
+  Two properties of Bonsai explain why this birthday attack does not help
+  a forger against an honest key.
+
+    * **Unpredictability.** The signer derives the tree values from secret
+      seeds that the attacker cannot predict. A forger cannot choose both
+      sides of a collision. To change a branch while preserving the root,
+      the forger must find different children that produce an existing
+      parent value.
+    * **Separation.** Each node has a unique address. The verifier hashes
+      that address together with the children. A match at a different
+      address is useless, so each guess can target only the honest value
+      at that address [^HRS16].
+
+    Under the ideal compression model, a fresh guess at that address succeeds
+    with probability $2^{-b}$. Finding a second preimage therefore takes about
+    $2^b$ classical evaluations, or $2^{160}$ for a Bonsai parent. FIPS 205 makes
+    the same assumption about its truncated hashes [^FIPS205]. Published
+    analyses of BLAKE2 reach reduced-round versions or its compression
+    function taken alone [^GKNWW14] [^EFK15].
+
+* **Internal state (DM-SPR).** When a hash processes several blocks, an
+    attacker may be able to make inputs with different addresses reach the
+    same intermediate state. The attacker can then append the same suffix
+    to each and share the search across targets [^PKC22].
+
+    **Why BLAKE2s is sufficient for tree nodes.** After processing the public
+    seed, $\mathsf{H}$ hashes the 22-byte address and both 20-byte children
+    in one final compression. Those 62 bytes fit in a 64-byte BLAKE2s block.
+    The public seed fixes the only state between blocks. The attacker has
+    no intermediate state they can vary, collide and then extend. This
+    preserves address separation against the attack above. Chain steps and
+    FORS leaves ($\mathsf{F}$) already use the same construction with a
+    42-byte final input. FIPS 205 likewise uses SHA-256 at 128 bits, where
+    a parent fits in one block after the seed block, and SHA-512 at higher
+    levels, where it no longer fits [^FIPS205].
+
+    The 18 FORS roots and the 53 chain ends of a one-time key each span
+    several blocks. Bonsai uses BLAKE2b for $\mathsf{T}$ to give these
+    longer inputs a wider margin [^LMN17]. A generic collision in the
+    512-bit chaining state costs about $2^{256}$ evaluations, compared
+    with $2^{128}$ for a 256-bit state. The SHA-256 SPHINCS+ parameter
+    sets for NIST category 5 lost about 40 bits through their internal
+    state [^PKC22].
+
+    Deriving a chain or leaf secret also takes one BLAKE2s compression
+    after the public seed block. The digit hash's first block holds a label,
+    the public seed, the address and only the first two bytes of the signed
+    value. For a fixed seed and address, an attacker can reach at most
+    $2^{16}$ states there, too few for a generic collision attack.
+
 * **Interleaved target subset resilience (ITSR) of the message digest.**
   Each signature reveals one leaf in each FORS tree at the position its
   digest selects. The forger has found a message whose digest selects a
@@ -895,8 +912,8 @@ narrow one [^FIPS205]. The reasons for BLAKE2 are:
   hand-written BLAKE2s code it already used for the chain steps. Both
   figures compare complete signers on one device and the same ten
   messages; their keys differ, and with them the number of tries each
-  signature took. The move costs no security margin (see "Internal state"
-  in "Security analysis").
+  signature took. The generic work factor for a second preimage at a tree
+  node stays at $2^{160}$ (see "Internal state" in "Security analysis").
 
 We compared the options on a Ledger Nano S Plus, in one benchmark with
 library code for every option [^Bonsai-hash-comparison]. The benchmark was
