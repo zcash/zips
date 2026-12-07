@@ -358,8 +358,8 @@ give out a Mainnet receiver for a key derived under this ZIP.
 The following rules apply under this version of this ZIP. The owners of
 this ZIP intend to remove them in a later revision.
 
-* A signer MUST NOT derive a key with scope 1. A wallet MUST NOT request a
-  key with scope 1 from a signer.
+* A signer MUST NOT derive a key with $\mathit{scope} \geq 1$. A wallet
+  MUST NOT request a key with $\mathit{scope} \geq 1$ from a signer.
 * The rules in [Window] apply to the external scope only, with $W = 1$ in
   place of $W_\mathsf{external}$.
 * It is RECOMMENDED that a wallet issue no external key index other than 0.
@@ -735,7 +735,8 @@ index 1. Its signer therefore computes at most 2 keys for the account. A
 wallet that restores the account from the seed computes the same keys. A
 wallet that does not follow the recommendation can issue one new external
 key index each time a payment to its last issued index settles. A signing request then holds no key
-origin with scope 1, so the signer presents no output as change. The signer
+origin with $\mathit{scope} \geq 1$, so the signer presents no output as
+change. The signer
 shows the change output as a payment to the account's own external
 receiver.
 
