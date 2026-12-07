@@ -143,8 +143,10 @@ The integration has three goals beyond carrying a larger signature:
 * Deriving Bonsai keys from a wallet's seed phrase, and how a wallet
   generates addresses in advance and scans for them on recovery.
 * The protocol between a wallet and a signing device.
-* A script that requires signatures of more than one scheme, such as Bonsai
-  and ECDSA together, or Bonsai and a later scheme.
+* Scripts that require signatures from more than one scheme. Examples
+  include scripts that require both Bonsai and ECDSA signatures and
+  multisignature scripts that combine Bonsai with a future PQ signature
+  scheme.
 * One signature that authorizes several inputs sharing a key.
 * A standalone address encoding for a single PQ destination. This ZIP
   specifies only the Unified Address receiver.
@@ -911,10 +913,6 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
   them in a body would keep them available for later use.
 * **Coinbase PQ outputs.** Whether a coinbase transaction should be allowed
   to pay PQ outputs from activation.
-* **Fees.** At the conventional rate, spending one single-key PQ output
-  costs 53 logical actions, about 26 times a minimum-size legacy payment.
-  The alternative is a discount for signature bytes, which would also
-  change how many checks a block can hold.
 * **Revision 0 Unified Addresses.** Whether a Revision 0 Unified Address
   may carry typecode `0x04` beside an Orchard receiver. Revision 0 lists
   its transparent typecodes by number (`0x00` and `0x01`). If the answer is
@@ -1156,10 +1154,19 @@ signature operation limit and the fee for the encoded bytes still apply.
 
 ## Rationale for fees
 
-A PQ input is almost entirely signature, so the existing size rule of ZIP
-317 already charges for it, and the cost falls on whoever spends the
-output and not on whoever pays it. A PQ output is 42 bytes against 34 for
-P2PKH.
+A single-key PQ input contributes 7,904 bytes, or 53 logical actions
+under ZIP 317 [^zip-0317]. The signature accounts for 7,812 of those bytes.
+Discounting them would undercharge for the block space, relay bandwidth
+and archival storage they consume. The spender pays for the input. The
+sender pays for a 42-byte output, compared with 34 bytes for P2PKH.
+
+In a single-threaded benchmark on an Apple M4 Max [^bonsai-verification],
+median verification time was 61.3 microseconds for a Bonsai signature and
+13.1 microseconds for a secp256k1 ECDSA signature. Dividing by 7,904 bytes
+and the ZIP 317 standard P2PKH input size of 150 bytes, respectively,
+gives about one eleventh the verification time per input byte for Bonsai.
+These measurements cover signature verification alone and give no reason
+to add a separate verification surcharge.
 
 ## Rationale for the Unified Address receiver
 
@@ -1234,6 +1241,8 @@ review yet [^draft-bonsai]. Deployment of this ZIP depends on that review.
 [^zip-0316]: [ZIP 316: Unified Addresses and Unified Viewing Keys](zip-0316.rst)
 
 [^zip-0317]: [ZIP 317: Proportional Transfer Fee Mechanism](zip-0317.rst)
+
+[^bonsai-verification]: [Bonsai: Signature verification per input byte](https://bonsai.zakura.com/integration#verification), 6 December 2026.
 
 [^near-mpc]: NEAR, [Chain Signatures Now Run Entirely Inside TEEs](https://www.near.org/blog/chain-signatures-tee), 23 October 2026.
 
