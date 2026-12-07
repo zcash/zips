@@ -614,11 +614,11 @@ When a Unified Address is derived from the UIVK at diversifier index $j$
   Item `04 | 21 | e_j`.
 * **List exhaustion.** An index $j \geq N$ is invalid for this item.
   Consumers MUST NOT derive a PQ receiver, or a Unified Address containing
-  one, at such an index until the holder of the keys exports a UIVK whose
+  one, at such an index until the exporter provides a UIVK whose
   list covers it.
 * **Append-only re-exports.** A watch-only wallet can watch only the
-  receivers it was given, and cannot derive further ones. When the holder
-  of the keys exports an updated UIVK for the same account, it MUST keep
+  receivers it was given, and cannot derive further ones. When the exporter
+  provides an updated UIVK for the same account, it MUST keep
   every earlier entry at its index and append new entries at the end. On
   reimport for the same account, a wallet MUST reject a UIVK whose list
   changes an entry at an index it already knows, and SHOULD add any new
@@ -999,13 +999,19 @@ The experimental typecode range was not used for the provisional
 value because the shared ZIP 316 test vectors use those values for their
 unknown-receiver cases.
 
-A viewing key item for PQ receivers is a list of receivers, not a key.
-A hash-based public key cannot be derived without the secret that generates
-it, so there is no counterpart of an extended public key from which a
-watch-only wallet could produce further receivers. The holder of the keys
-therefore exports the receivers themselves, and a later export extends
-the list. Keeping earlier entries at their indices means two wallets that
-import the same exports agree on every address they derive.
+A watch-only wallet cannot derive further Bonsai public keys from an
+extended public key. The exporter therefore supplies a finite list.
+Keeping earlier entries at their indices ensures that wallets importing
+the same exports agree on every address they derive.
+
+Listing receivers keeps each entry at 33 bytes regardless of the spending
+policy and lets a wallet detect payments without learning the public keys
+or policy. Unlike the P2SH viewing key item in ZIP 316 [^zip-0316], this
+item does not let multisig cosigners independently reconstruct receivers
+from the agreed policy. They must exchange the necessary public keys
+separately to construct and verify the list. A watch-only wallet also
+needs more information about the body to estimate the input size and fee
+and to prepare an unsigned transaction for signing.
 
 # Deployment
 
