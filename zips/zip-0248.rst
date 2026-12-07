@@ -661,8 +661,8 @@ Coinbase accounting values
 
 For a v7 coinbase transaction, the transparent outputs used in the total output
 value definition in § 7.1.2 'Transaction Consensus Rules' are the entries in
-``tx_out`` of its transparent bundle, or the empty sequence if that bundle is
-absent. [#protocol-txnconsensus]_ The shielded balancing values in that
+``tx_out`` followed by ``pq_out`` in its transparent bundle, or the empty sequence
+if that bundle is absent. [#protocol-txnconsensus]_ The shielded balancing values in that
 definition are obtained as specified above. The coinbase bundle's
 ``blockSubsidy`` field equals the protocol-defined block subsidy, and each
 entry of its ``mLockboxDeposits`` field holds the value that the funding
@@ -678,8 +678,11 @@ For variant 0 of the corresponding bundle types, the logical counts and flags
 used in the protocol specification are obtained from the v7 effecting data as
 follows:
 
-* $\mathtt{tx\_in\_count}$ and $\mathtt{tx\_out\_count}$ are the transparent
-  bundle's ``tx_in_count`` and ``tx_out_count`` fields.
+* $\mathtt{tx\_in\_count}$ and $\mathtt{tx\_out\_count}$ in the protocol
+  specification count both legacy and PQ transparent inputs and outputs.
+  They are the sums ``tx_in_count + pq_in_count`` and ``tx_out_count + pq_out_count``,
+  respectively. The wire fields ``tx_in_count`` and ``tx_out_count`` count only
+  legacy inputs and outputs.
 * $\mathtt{nSpendsSapling}$ and $\mathtt{nOutputsSapling}$ are the Sapling
   bundle's ``nSpendsSapling`` and ``nOutputsSapling`` fields.
 * $\mathtt{nActionsOrchard}$ and $\mathtt{nActionsIronwood}$ are the
@@ -704,7 +707,7 @@ $\mathtt{lock\_time}$ is the ``lock_time`` field of the transparent bundle's
 effecting data if that field is present, and 0 otherwise.
 
 Under those rules, a transaction is final at every block height and time if
-its $\mathtt{lock\_time}$ is 0, or if every one of its transparent inputs has
+its $\mathtt{lock\_time}$ is 0, or if every legacy and PQ input has
 ``nSequence = 0xFFFFFFFF``. ``OP_CHECKLOCKTIMEVERIFY`` is evaluated only when
 validating a transparent input. A transaction with no transparent inputs is
 therefore final whatever its lock time is, and taking $\mathtt{lock\_time}$ to
@@ -751,10 +754,10 @@ that the rule applies to.
   Sapling, Orchard, or Ironwood bundle MUST have a corresponding entry in
   ``mEffectBundles``.
 
-* If a transparent effecting bundle has ``tx_in_count > 0``, a corresponding
-  entry in ``mAuthBundles`` MUST be present.
+* A transparent effecting bundle requires a corresponding entry in
+  ``mAuthBundles`` if and only if ``tx_in_count + pq_in_count > 0``.
 
-* For each ``TransparentInputAuth`` whose ``sighashInfo`` specifies sighash
+* For each legacy transparent input whose ``sighashInfo`` specifies sighash
   variant 0, the ``hash_type`` byte of every nonempty signature supplied to
   ``OP_CHECKSIG``, ``OP_CHECKSIGVERIFY``, ``OP_CHECKMULTISIG``, or
   ``OP_CHECKMULTISIGVERIFY`` when validating that input MUST be
@@ -765,7 +768,7 @@ that the rule applies to.
 
 * A coinbase transaction MUST NOT spend any transparent output. If a
   transparent bundle is present in a coinbase transaction, its effecting data
-  MUST have ``tx_in_count = 0``.
+  MUST have ``tx_in_count = 0`` and ``pq_in_count = 0``.
 
 * For coinbase transactions, the ``nSpendsSapling`` field of the Sapling
   bundle's effecting data MUST be 0.
@@ -1320,8 +1323,9 @@ below. Future network upgrades may define additional sighash algorithm variants
 with divergent behavior.
 
 All variant 0 signatures commit to the complete transaction effects, using the
-same commitment as the transaction identifier, and to the amounts and script
-public keys of all transparent inputs. These transaction-wide commitments are
+same commitment as the transaction identifier, and to each spent transparent
+coin's value and either its legacy script public key or its PQ format, scheme,
+and commitment. These transaction-wide commitments are
 separate from the bundle-defined context of the signature being made::
 
     signature_digest
@@ -1329,6 +1333,7 @@ separate from the bundle-defined context of the signature being made::
     ├── txid_digest
     ├── amounts_sig_digest
     ├── scriptpubkeys_sig_digest
+    ├── pq_spent_outputs_digest
     ├── bundleType
     ├── bundleVariant
     └── signature_context
@@ -1342,6 +1347,7 @@ A BLAKE2b-256 hash of the following values::
    S.2: txid_digest               (32-byte hash output)
    S.3: amounts_sig_digest        (32-byte hash output)
    S.4: scriptpubkeys_sig_digest  (32-byte hash output)
+   S.4b: pq_spent_outputs_digest  (32-byte hash output)
    S.5: bundleType                (compactSize encoding)
    S.6: bundleVariant             (compactSize encoding)
    S.7: signature_context         (bundle-defined byte string)
@@ -1354,9 +1360,10 @@ The personalization field of this hash is set to::
 signature. ``signature_context`` is defined for that bundle type and variant in
 `Bundle Definitions`_. It is the final field, with no additional length prefix.
 
-Every signature uses the ``amounts_sig_digest`` and ``scriptpubkeys_sig_digest``
-defined in `Transparent Digests`_, independently of which bundle contains the
-signature.
+Every variant 0 signature (legacy transparent, PQ, Sapling, Orchard, or
+Ironwood) includes ``amounts_sig_digest``, ``scriptpubkeys_sig_digest``, and
+``pq_spent_outputs_digest`` as defined in `Transparent Digests`_, even when
+the corresponding input lists are empty.
 
 Rationale for Variant 0 Commitments
 '''''''''''''''''''''''''''''''''''
@@ -1411,8 +1418,7 @@ non ``SIGHASH_ALL`` transparent signatures from variant 0. This is justified for
 several reasons:
 
 * These transparent signatures can still be created on the network today with v5
-  or v6 transactions. There are no functionality changes to the transparent
-  signing capabilities in transparent bundle variant 0.
+  or v6 transactions. This restriction applies to legacy signatures in v7.
 
 * The sighash variants introduced in this ZIP provide an equivalent mechanism
   that does not inherit the semantic baggage of the transparent sighash kinds.
@@ -1431,15 +1437,15 @@ several reasons:
 
 * TODO collect data about observed usage of non ``SIGHASH_ALL`` sighash kinds.
 
-The additional transaction-wide amount and script commitments preserve the
+The transaction-wide commitments to spent coins preserve the
 hardware-wallet protections of ZIP 244. [#zip-0244]_ The explicit fee defined in
 ZIP 2002 [#zip-2002]_ allows a signer to display the committed fee without
 reconstructing it from input amounts. However, in a transaction with inputs
 from multiple parties, the signer must also be able to identify which inputs
-belong to it and their values. Committing to every input's amount and script
-public key prevents a host from obtaining signatures in separate sessions using
-inconsistent descriptions of the other inputs, even when those descriptions
-have the same total input value. All signers commit to these digests, including
+belong to it and their values. Committing to each spent coin's value
+and spending conditions prevents a host from obtaining signatures in
+separate sessions using inconsistent descriptions of the other inputs,
+even when those descriptions have the same total input value. All signers commit to these digests, including
 shielded signers. Their positional correspondence with the transparent inputs
 binds them to the previous-output references already committed to by the
 transaction identifier; they need not be adjacent to those references in the
@@ -1459,7 +1465,7 @@ input's effecting data occupies 40 bytes, so the 2,000,000-byte block size limit
 also bounds its index below $2^{16}$. [#protocol-blockheader]_ No additional
 count limit is needed.
 
-The transaction identifier and the two aggregate input digests can each be
+The transaction identifier and the three aggregate input digests can each be
 computed once per transaction and reused for every signature. The aggregate
 input digests require the referenced UTXO data, but their computation does not
 require changing or recomputing the transaction identifier. Implementations can
@@ -1468,21 +1474,15 @@ signature context, and can reuse the completed digest for multiple signatures
 authorizing the same input.
 
 BLAKE2b processes 128-byte blocks. With the currently defined one-byte bundle
-type and variant encodings, the prefix through ``bundleVariant`` is 99 bytes.
-A shielded spend signature has a two-byte context, giving a 101-byte preimage;
-a shielded binding signature's empty context gives a 99-byte preimage. Both fit
-in one block. For a transparent input with a script public key of $L$ bytes,
-the preimage length is $149 + \mathsf{CompactSizeLen}(L) + L$ bytes, where
-$\mathsf{CompactSizeLen}(L)$ is the length in bytes of the CompactSize encoding of
-$L$. A 25-byte P2PKH script gives 175 bytes (47 bytes in the second block); a
-23-byte P2SH script gives 173 bytes (45 bytes in the second block). The latter
-commits to the script public key, not the redeem script. The shared 99-byte
-prefix does not fill a block: the first block also contains the first 29 bytes
-of the input's ``prevout_hash``. In general, each of these transparent digests
-therefore requires two compressions. Inputs spending outputs of the same
-previous transaction share the first block, allowing its non-final hash state
-to be reused. Longer scripts can require additional blocks. No transaction-wide
-input list or bundle effects need to be rehashed for each signature.
+type and variant encodings, the prefix through ``bundleVariant`` is 131 bytes.
+All signatures therefore share a complete first block. A shielded spend
+signature has a 133-byte preimage and a binding signature a 131-byte preimage.
+A PQ input adds a 100-byte context, giving a 231-byte preimage. For a legacy
+input with a script public key of $L$ bytes, the preimage length is
+$181 + \mathsf{CompactSizeLen}(L) + L$ bytes, where $\mathsf{CompactSizeLen}(L)$
+is the length in bytes of the CompactSize encoding of $L$. A 25-byte P2PKH
+script gives 207 bytes and a 23-byte P2SH script gives 205 bytes. Both fit
+in two blocks. Longer scripts can require additional blocks.
 
 .. raw:: html
 
@@ -1621,6 +1621,7 @@ For the bundle types defined by this ZIP, the corresponding authorizing
 sequences take their lengths from the effecting data:
 
 * ``tx_in_auth`` has ``tx_in_count`` elements;
+* ``pq_in_auth`` has ``pq_in_count`` elements;
 * ``vSpendProofsSapling`` and ``vSpendAuthSigsSapling`` each have
   ``nSpendsSapling`` elements;
 * ``vOutputProofsSapling`` has ``nOutputsSapling`` elements;
@@ -1635,14 +1636,18 @@ of their declared lengths.
 Transparent Bundle
 ``````````````````
 
+The transparent bundle contains legacy and post-quantum (PQ) inputs and
+outputs. Throughout this ZIP, transparent inputs and outputs include both
+kinds unless otherwise specified. The PQ protocol defines when PQ inputs
+and outputs are permitted and how PQ coins are spent. [#draft-pq-transparent]_
+
 The transparent bundle's value pool delta in ``mValuePoolDeltas`` represents
 the net value flowing from the transparent inputs to the transparent outputs.
 
 An entry for this bundle in ``mEffectBundles`` MUST contain at least one
-transparent input or output. If both ``tx_in_count`` and ``tx_out_count``
-would be zero, the effecting bundle MUST be omitted instead. An entry in
-``mAuthBundles`` MUST NOT be present when ``tx_in_count = 0``; the empty
-authorizing bundle is omitted.
+legacy or PQ input or output. If all four counts are zero, the effecting
+bundle MUST be omitted. An entry in ``mAuthBundles`` MUST be present if and
+only if ``tx_in_count + pq_in_count > 0``.
 
 A full validator MUST verify that the value pool delta for ``bundleType = 0``
 equals the total value of the transparent inputs minus the total value of the
@@ -1664,18 +1669,34 @@ being spent and the transparent outputs being created.
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
 | Bytes                       | Name                     | Data Type                                | Description                                                         |
 +=============================+==========================+==========================================+=====================================================================+
-|``varies``                   |``tx_in_count``           |``compactSize``                           |Number of transparent inputs.                                        |
+|``varies``                   |``tx_in_count``           |``compactSize``                           |Number of legacy transparent inputs.                                 |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
-|``varies``                   |``tx_in_effecting``       |``TransparentInputEffecting[tx_in_count]``|Effecting data for each transparent input.                           |
+|``varies``                   |``tx_in_effecting``       |``TransparentInputEffecting[tx_in_count]``|Effecting data for each legacy input.                                |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
-|``varies``                   |``tx_out_count``          |``compactSize``                           |Number of transparent outputs.                                       |
+|``varies``                   |``tx_out_count``          |``compactSize``                           |Number of legacy transparent outputs.                                |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
-|``varies``                   |``tx_out``                |``TransparentOutput[tx_out_count]``       |Transparent outputs.                                                 |
+|``varies``                   |``tx_out``                |``TransparentOutput[tx_out_count]``       |Legacy transparent outputs.                                          |
++-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+|``varies``                   |``pq_in_count``           |``compactSize``                           |Number of PQ inputs.                                                 |
++-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+|``varies``                   |``pq_in_effecting``       |``PqInputEffecting[pq_in_count]``         |Effecting data for each PQ input.                                    |
++-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+|``varies``                   |``pq_out_count``          |``compactSize``                           |Number of PQ outputs.                                                |
++-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
+|``varies``                   |``pq_out``                |``PqOutput[pq_out_count]``                |PQ outputs.                                                          |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
 |``4``                        |``lock_time``             |``uint32``                                |Unix-epoch UTC time or block height, encoded as in Bitcoin.          |
 +-----------------------------+--------------------------+------------------------------------------+---------------------------------------------------------------------+
 
-* The field ``lock_time`` is present if and only if $\mathtt{tx\_in\_count} > 0$.
+* Both PQ counts are always encoded, even when zero. With no PQ inputs or
+  outputs the two counts occupy the bytes ``00 00``.
+* ``PqInputEffecting`` has the same encoding as ``TransparentInputEffecting``.
+  A PQ input MUST NOT reference the null outpoint.
+* ``PqOutput`` is encoded as defined in “PQ outputs” of [#draft-pq-transparent]_.
+* The zero-based output index in an outpoint counts ``tx_out`` first, followed
+  by ``pq_out``. In the creating transaction, legacy output ``i`` has index
+  ``i`` and PQ output ``j`` has index ``tx_out_count + j``.
+* The field ``lock_time`` is present if and only if ``tx_in_count + pq_in_count > 0``.
   Its effect on consensus is specified in `Transaction lock time`_.
 
 TransparentInputEffecting
@@ -1740,8 +1761,9 @@ authorize spending of the referenced transparent inputs.
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 | Bytes                       | Name                     | Data Type                              | Description                                                         |
 +=============================+==========================+========================================+=====================================================================+
-|``varies``                   |``tx_in_auth``            |``TransparentInputAuth[tx_in_count]``   |Authorizing data for each transparent input. The number of entries   |
-|                             |                          |                                        |MUST equal ``tx_in_count`` from the effecting data.                  |
+|``varies``                   |``tx_in_auth``            |``TransparentInputAuth[tx_in_count]``   |Legacy records in tx_in_effecting order.                             |
++-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+|``varies``                   |``pq_in_auth``            |``TransparentInputAuth[pq_in_count]``   |PQ records in pq_in_effecting order.                                 |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 
 TransparentInputAuth
@@ -1756,8 +1778,7 @@ TransparentInputAuth
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 |``varies``                   |``scriptSigLen``          |``compactSize``                         |Length of the scriptSig.                                             |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
-|``scriptSigLen``             |``scriptSig``             |``byte[scriptSigLen]``                  |The script satisfying the conditions of the referenced output's      |
-|                             |                          |                                        |scriptPubKey.                                                        |
+|``scriptSigLen``             |``scriptSig``             |``byte[scriptSigLen]``                  |The legacy unlocking script or the PQ input script.                  |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 
 Transparent Sighash Information (``TransparentSighashInfo``)
@@ -1781,6 +1802,10 @@ signature made with it commits to the digest defined in `Variant 0 Signature
 Digest`_, with ``bundleType = 0``, ``bundleVariant = 0``, and the
 ``signature_context`` defined in `S.7: Transparent Signature Context`_.
 
+For a PQ input, ``TransparentSighashInfo`` MUST encode variant 0 with empty
+associated data (``01 00``). The PQ protocol specifies how the input script
+uses the resulting digest. [#draft-pq-transparent]_
+
 Transparent Digests
 '''''''''''''''''''
 
@@ -1793,7 +1818,8 @@ effects digest is a BLAKE2b-256 hash of the following values::
    T.3.0a: prevouts_digest  (32-byte hash)
    T.3.0b: sequence_digest  (32-byte hash)
    T.3.0c: outputs_digest   (32-byte hash)
-   T.3.0d: lock_time        (4-byte little-endian, present iff tx_in_count > 0)
+   T.3.0d: pq_effects_digest (32-byte hash)
+   T.3.0e: lock_time         (4-byte little-endian, present iff tx_in_count + pq_in_count > 0)
 
 The personalization field of this hash is set to::
 
@@ -1806,14 +1832,13 @@ T.3.0a: prevouts_digest
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 A BLAKE2b-256 hash of the field encoding of all ``(prevout_hash, prevout_index)``
-pairs from the transparent effecting data.
+pairs from ``tx_in_effecting``, in order.
 
 The personalization field of this hash is set to::
 
   "ZTxIdPrevoutHash"
 
-In the case that the transaction has transparent outputs but no transparent
-inputs, ``prevouts_digest`` is::
+If ``tx_in_effecting`` is empty, ``prevouts_digest`` is::
 
   BLAKE2b-256("ZTxIdPrevoutHash", [])
 
@@ -1821,22 +1846,21 @@ T.3.0b: sequence_digest
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 A BLAKE2b-256 hash of the 32-bit little-endian representation of all ``nSequence``
-field values from the transparent effecting data.
+field values from ``tx_in_effecting``, in order.
 
 The personalization field of this hash is set to::
 
   "ZTxIdSequencHash"
 
-In the case that the transaction has transparent outputs but no transparent
-inputs, ``sequence_digest`` is::
+If ``tx_in_effecting`` is empty, ``sequence_digest`` is::
 
   BLAKE2b-256("ZTxIdSequencHash", [])
 
 T.3.0c: outputs_digest
 ~~~~~~~~~~~~~~~~~~~~~~
 
-A BLAKE2b-256 hash of the concatenated field encodings of all transparent
-outputs. The field encoding of each output consists of the encoded output
+A BLAKE2b-256 hash of the concatenated field encodings of the legacy outputs
+in ``tx_out`` order. Each encoding consists of the output
 ``value`` (8-byte little endian) followed by the ``scriptPubKey`` byte array
 (with leading ``compactSize`` length).
 
@@ -1844,23 +1868,30 @@ The personalization field of this hash is set to::
 
   "ZTxIdOutputsHash"
 
-In the case that the transaction has transparent inputs but no transparent
-outputs, ``outputs_digest`` is::
+If ``tx_out`` is empty, ``outputs_digest`` is::
 
   BLAKE2b-256("ZTxIdOutputsHash", [])
+
+T.3.0d: pq_effects_digest
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A BLAKE2b-256 hash of the consecutive field encodings of ``pq_in_count``,
+``pq_in_effecting``, ``pq_out_count``, and ``pq_out``, exactly as serialized,
+with personalization ``"ZTxIdPqTrnspHash"``. This digest is always included
+when the bundle is present. With both lists empty the hash input is ``00 00``.
 
 S.3: amounts_sig_digest
 .......................
 
 A BLAKE2b-256 hash of the concatenation, in ``tx_in_effecting`` order,
 of the 8-byte signed little-endian representations of all ``value``
-fields for the coins spent by the transparent inputs to the transaction.
+fields for the coins spent by the legacy transparent inputs to the transaction.
 
 The personalization field of this hash is set to::
 
   "ZTxTrAmountsHash"
 
-If there are no transparent inputs, including when the transparent bundle is
+If there are no legacy transparent inputs, including when the transparent bundle is
 absent, ``amounts_sig_digest`` is::
 
   BLAKE2b-256("ZTxTrAmountsHash", [])
@@ -1870,21 +1901,37 @@ S.4: scriptpubkeys_sig_digest
 
 A BLAKE2b-256 hash of the concatenation, in ``tx_in_effecting`` order,
 of the field encodings (each including a leading ``compactSize``)
-of all ``scriptPubKey`` fields for the coins spent by the transparent inputs.
+of all ``scriptPubKey`` fields for the coins spent by the legacy transparent inputs.
 
 The personalization field of this hash is set to::
 
   "ZTxTrScriptsHash"
 
-If there are no transparent inputs, including when the transparent bundle is
+If there are no legacy transparent inputs, including when the transparent bundle is
 absent, ``scriptpubkeys_sig_digest`` is::
 
   BLAKE2b-256("ZTxTrScriptsHash", [])
 
+S.4b: pq_spent_outputs_digest
+.............................
+
+A BLAKE2b-256 hash with personalization ``"ZTxPqSpentOutHsh"`` of the
+concatenation, in ``pq_in_effecting`` order, of the following fields of each
+spent PQ coin, without a count prefix::
+
+   value       (8-byte signed little-endian)
+   format      (1 byte)
+   scheme      (1 byte)
+   commitment  (32 bytes)
+
+With no PQ inputs, including when the transparent bundle is absent, this is
+``BLAKE2b-256("ZTxPqSpentOutHsh", [])``, whose hexadecimal encoding is
+``a75ca9c4c29a38765ce37eeae16602daa650c1b1e89c2b08373602761da37aa9``.
+
 S.7: Transparent Signature Context
 ..................................
 
-For variant 0 of the transparent bundle, ``signature_context`` is the
+For a legacy transparent input, ``signature_context`` is the
 concatenation of the following fields for the input being signed::
 
    S.7.i:   prevout      (36 bytes: 32-byte hash + 4-byte index)
@@ -1897,15 +1944,32 @@ concatenation of the following fields for the input being signed::
 ``tx_in_effecting``, in the range $0 \leq \mathtt{input\_index} < \mathtt{tx\_in\_count}$.
 It is not the ``prevout_index`` of the output being spent.
 
+For a PQ input, ``signature_context`` is the concatenation of::
+
+   P.1: "ZTxPqSigContext_"  (16 bytes, ASCII)
+   P.2: prevout             (36 bytes: 32-byte hash + 4-byte index)
+   P.3: value               (8-byte signed little-endian)
+   P.4: format              (1 byte)
+   P.5: scheme              (1 byte)
+   P.6: commitment          (32 bytes)
+   P.7: nSequence           (4-byte unsigned little-endian)
+   P.8: pq_input_index      (2-byte unsigned little-endian)
+   P.2 and P.7 are those of the PQ input being signed. P.3 to P.6 are those of
+
+The prevout and sequence are those of the input being signed. The value,
+format, scheme, and commitment are those of the spent coin. The index is
+the zero-based position in ``pq_in_effecting``, independent of the number of
+legacy inputs.
+
 A.1.0: transparent_auth_digest
 ..............................
 
-In the case that the transaction contains transparent inputs, this is a
-BLAKE2b-256 hash of the following concatenated values for each transparent
-input::
+When either input list is nonempty, hash A.1.0a and A.1.0b for each legacy
+input in ``tx_in_auth`` order, followed by A.1.0c exactly once, using BLAKE2b-256::
 
    A.1.0a: TransparentSighashInfo (field encoding bytes)
    A.1.0b: scriptSig              (field encoding bytes, with compactSize length prefix)
+   A.1.0c: pq_auth_digest         (32-byte hash)
 
 The field encoding of ``TransparentSighashInfo`` is defined in
 `Transparent Sighash Information (``TransparentSighashInfo``)`_.
@@ -1913,6 +1977,12 @@ The field encoding of ``TransparentSighashInfo`` is defined in
 The personalization field of this hash is set to::
 
   "ZTxAuthTransHash"
+
+``pq_auth_digest`` is the BLAKE2b-256 hash with personalization
+``"ZTxAuthPqTrnHash"`` of the serialized ``pq_in_auth`` sequence. For each
+PQ input this includes ``TransparentSighashInfo`` followed by ``scriptSig``
+with its CompactSize length prefix. With no PQ inputs the hash input is
+the empty byte string.
 
 If there are no transparent inputs, there is no transparent authorizing
 bundle and no entry for it in ``auth_bundles_digest``.
@@ -2793,4 +2863,5 @@ References
 .. [#zip-2002] `ZIP 2002: Explicit Fees <zip-2002.rst>`_
 .. [#zip-2006] `ZIP 2006: Restricting Transfers into the Orchard Pool <zip-2006.md>`_
 .. [#draft-marek-miner-sentiment-polling] `Draft ZIP: Miner Sentiment Polling <draft-marek-miner-sentiment-polling.md>`_
+.. [#draft-pq-transparent] `Draft ZIP: Post-Quantum Transparent Protocol <draft-valargroup-post-quantum-transparent-protocol.md>`_
 

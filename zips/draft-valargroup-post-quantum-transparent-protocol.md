@@ -229,81 +229,17 @@ prefix, length or personalization. Nothing in a PQ output or in the rules
 for creating it constrains the body, which is not known until the output
 is spent.
 
-## Changes to the v7 transparent bundle
+## The v7 transparent bundle
 
-PQ inputs and outputs are part of the transparent bundle of a v7
-transaction, `bundleType = 0` with `bundleVariant = 0`, defined in the
-"Transparent Bundle" section of ZIP 248 [^zip-0248]. This section amends
-that definition, and assumes ZIP 248 adopts the amendment before variant 0
-is final. Transactions of other versions cannot contain PQ inputs or
-outputs.
-
-### Effecting data
-
-The transparent effecting data becomes:
-
-| Bytes | Name | Data Type | Description |
-|-------|------|-----------|-------------|
-| `varies` | `tx_in_count` | `compactSize` | Number of legacy transparent inputs. |
-| `varies` | `tx_in_effecting` | `TransparentInputEffecting[tx_in_count]` | As in ZIP 248. |
-| `varies` | `tx_out_count` | `compactSize` | Number of legacy transparent outputs. |
-| `varies` | `tx_out` | `TransparentOutput[tx_out_count]` | As in ZIP 248. |
-| `varies` | `pq_in_count` | `compactSize` | Number of PQ inputs. |
-| `varies` | `pq_in_effecting` | `PqInputEffecting[pq_in_count]` | Effecting data for each PQ input. |
-| `varies` | `pq_out_count` | `compactSize` | Number of PQ outputs. |
-| `varies` | `pq_out` | `PqOutput[pq_out_count]` | PQ outputs, encoded as in [PQ outputs]. |
-| `4` | `lock_time` | `uint32` | As in ZIP 248. |
-
-`PqInputEffecting` has the same encoding as `TransparentInputEffecting`:
-
-| Bytes | Name | Data Type | Description |
-|-------|------|-----------|-------------|
-| `32` | `prevout_hash` | `byte[32]` | The transaction ID of the output being spent. |
-| `4` | `prevout_index` | `uint32` | The index of the output being spent, as defined in [Outpoints and coin kinds]. |
-| `4` | `nSequence` | `uint32` | Sequence number, encoded as in Bitcoin. |
-
-* `pq_in_count` and `pq_out_count` are always present. A transparent bundle
-  with no PQ input or output encodes each as a single zero byte.
-* The field `lock_time` is present if and only if
-  $\mathtt{tx\_in\_count} + \mathtt{pq\_in\_count} > 0$.
-* An entry for this bundle in `mEffectBundles` MUST contain at least one
-  legacy or PQ input or output. If all four counts would be zero, the
-  effecting bundle MUST be omitted.
-* The `prevout_hash` and `prevout_index` of a PQ input MUST NOT be the null
-  outpoint.
-
-### Authorizing data
-
-The transparent authorizing data becomes:
-
-| Bytes | Name | Data Type | Description |
-|-------|------|-----------|-------------|
-| `varies` | `tx_in_auth` | `TransparentInputAuth[tx_in_count]` | As in ZIP 248. |
-| `varies` | `pq_in_auth` | `TransparentInputAuth[pq_in_count]` | Authorizing data for each PQ input, in the order of `pq_in_effecting`. |
-
-Neither sequence has a count of its own. Each takes its length from the
-effecting data.
-
-A PQ input's record uses the `TransparentInputAuth` encoding of ZIP 248: a
-`TransparentSighashInfo`, then `scriptSigLen` and `scriptSig`. Its
-`scriptSig` is the PQ input's input script.
-
-* The `sighashInfo` of a PQ input MUST select sighash variant 0 with empty
-  associated data. Its `TransparentSighashInfo` is therefore the two bytes
-  `01 00`.
-* An entry for this bundle in `mAuthBundles` MUST be present if
-  $\mathtt{tx\_in\_count} + \mathtt{pq\_in\_count} > 0$, and MUST NOT be
-  present otherwise.
+PQ inputs and outputs occur only in the v7 transparent bundle (type 0,
+variant 0). "Transparent Bundle" in ZIP 248 [^zip-0248] defines the field
+order, counts, lock time and authorizing records. A PQ input's `scriptSig`
+is its input script, as defined in [Input script].
 
 ### Outpoints and coin kinds
 
-PQ outputs share the outpoint space of legacy transparent outputs. In a
-transaction with identifier $T$ and $n = \mathtt{tx\_out\_count}$ legacy
-outputs:
-
-* legacy output $i$, for $0 \leq i < n$, is the outpoint $(T, i)$, as today;
-* PQ output $j$, for $0 \leq j < \mathtt{pq\_out\_count}$, is the outpoint
-  $(T, n + j)$.
+ZIP 248 [^zip-0248] assigns legacy and PQ outputs a shared outpoint space,
+with legacy outputs first.
 
 Each output, when created, becomes a coin of the kind of its list: a legacy
 coin or a PQ coin. A PQ coin has a value, a format, a scheme and a
@@ -322,165 +258,23 @@ one set of coins.
 
 ### Value pool delta
 
-The value pool delta of the transparent bundle covers both kinds of coin. A
-full validator MUST verify that the value pool delta for `bundleType = 0`
-equals the total value of the legacy and PQ coins that the transaction
-spends, minus the total value of its legacy and PQ outputs.
-
-PQ coins are part of the transparent chain value pool. This ZIP defines no
-new value pool.
+Both kinds of coin belong to the same transparent chain value pool.
+The "Transparent Bundle" section of ZIP 248 [^zip-0248] defines the
+combined value pool delta.
 
 ### Transaction lock time
 
-The "Transaction lock time" rules of ZIP 248 [^zip-0248] apply with PQ
-inputs counted among the transparent inputs:
-
-* A transaction is final at every block height and time if its
-  $\mathtt{lock\_time}$ is 0, or if every one of its legacy and PQ inputs
-  has `nSequence = 0xFFFFFFFF`.
-* `OP_CHECKLOCKTIMEVERIFY` [^bip-0065] in a body is evaluated against the
-  transaction's $\mathtt{lock\_time}$ and the `nSequence` of the PQ input
-  being validated.
+The finality rules in "Transaction lock time" of ZIP 248 [^zip-0248] cover
+both input lists. A body evaluates `OP_CHECKLOCKTIMEVERIFY` [^bip-0065]
+against the transaction's `lock_time` and the PQ input's `nSequence`.
 
 ## Digests
 
-This section amends the "Transparent Digests" and the "Variant 0 Signature
-Digest" of ZIP 248 [^zip-0248]. Digest identifiers such as T.3.0 are those
-of ZIP 248.
-
-### T.3.0: transparent_effects_digest
-
-The transparent effects digest is a BLAKE2b-256 hash of the following
-values:
-
-```
-T.3.0a: prevouts_digest    (32-byte hash)
-T.3.0b: sequence_digest    (32-byte hash)
-T.3.0c: outputs_digest     (32-byte hash)
-T.3.0d: pq_effects_digest  (32-byte hash)
-T.3.0e: lock_time          (4-byte little-endian, present iff tx_in_count + pq_in_count > 0)
-```
-
-Its personalization is unchanged. `prevouts_digest`, `sequence_digest` and
-`outputs_digest` are unchanged and cover the legacy inputs and outputs
-only, including their values for an empty list.
-
-`pq_effects_digest` is
-
-$\mathsf{BLAKE2b\text{-}256}(\texttt{"ZTxIdPqTrnspHash"},\ \mathsf{pqEffects})$
-
-where $\mathsf{pqEffects}$ is the field encoding of `pq_in_count`,
-`pq_in_effecting`, `pq_out_count` and `pq_out`, exactly as they appear in
-the effecting data. It is present in every transparent effects digest. For
-a bundle with no PQ input or output, $\mathsf{pqEffects}$ is the two bytes
-`00 00`.
-
-### A.1.0: transparent_auth_digest
-
-In the case that the transaction contains legacy or PQ inputs, the
-transparent auth digest is a BLAKE2b-256 hash, with unchanged
-personalization, of:
-
-```
-A.1.0a, A.1.0b  for each legacy transparent input, as in ZIP 248
-A.1.0c: pq_auth_digest  (32-byte hash)
-```
-
-`pq_auth_digest` is
-
-$\mathsf{BLAKE2b\text{-}256}(\texttt{"ZTxAuthPqTrnHash"},\ \mathsf{pqAuth})$
-
-where $\mathsf{pqAuth}$ is the concatenation, for each PQ input in order,
-of the field encoding of its `TransparentSighashInfo` and of its
-`scriptSig` with its `compactSize` length prefix. For a transaction with
-no PQ input, $\mathsf{pqAuth}$ is empty.
-
-### S.4b: pq_spent_outputs_digest
-
-The `signature_digest` of "Variant 0 Signature Digest" in ZIP 248
-[^zip-0248] gains one field, S.4b, between S.4 and S.5:
-
-```
-S.1:  sighashVariant            (1 byte, 0x00)
-S.2:  txid_digest               (32-byte hash output)
-S.3:  amounts_sig_digest        (32-byte hash output)
-S.4:  scriptpubkeys_sig_digest  (32-byte hash output)
-S.4b: pq_spent_outputs_digest   (32-byte hash output)
-S.5:  bundleType                (compactSize encoding)
-S.6:  bundleVariant             (compactSize encoding)
-S.7:  signature_context         (bundle-defined byte string)
-```
-
-In the digest tree of that section, `pq_spent_outputs_digest` follows
-`scriptpubkeys_sig_digest`. Every variant 0 signature uses
-`pq_spent_outputs_digest`, independently of which bundle contains the
-signature: legacy transparent, PQ, Sapling, Orchard and Ironwood
-signatures all commit to it.
-
-`pq_spent_outputs_digest` is a BLAKE2b-256 hash of the concatenation, in
-`pq_in_effecting` order, of the following fields of each PQ coin spent by
-the PQ inputs, with no count before them:
-
-```
-value       (8-byte signed little-endian)
-format      (1 byte)
-scheme      (1 byte)
-commitment  (32 bytes)
-```
-
-The personalization field of this hash is set to `"ZTxPqSpentOutHsh"`. If
-there are no PQ inputs, including when the transparent bundle is absent,
-`pq_spent_outputs_digest` is
-
-$\mathsf{BLAKE2b\text{-}256}(\texttt{"ZTxPqSpentOutHsh"},\ [])$
-
-which is `a75ca9c4c29a38765ce37eeae16602daa650c1b1e89c2b08373602761da37aa9`.
-
-S.3 and S.4 cover the coins spent by the legacy transparent inputs, and
-S.4b covers the coins spent by the PQ inputs. Every signer therefore
-commits to the value of every coin the transaction spends, and to its
-`scriptPubKey` or its format, scheme and commitment.
-
-Like S.3 and S.4, S.4b does not depend on a hash type. Variant 0 admits
-only `SIGHASH_ALL` for a legacy transparent signature [^zip-0248], a PQ
-signature names `SIGHASH_ALL` (see [Signature checks]), and a shielded
-signature has no hash type. `SIGHASH_ALL` is therefore the only hash type
-in a v7 transaction, and every variant 0 signature digest includes S.4b.
-A later sighash variant that allows partial signing would have to define
-S.4b together with S.3 and S.4.
-
-### Signature digest of a PQ input
-
-A signature in the input script of a PQ input commits to the digest defined
-in "Variant 0 Signature Digest" of ZIP 248 [^zip-0248], with
-`bundleType = 0`, `bundleVariant = 0`, and the following
-`signature_context`:
-
-```
-P.1: "ZTxPqSigContext_"  (16 bytes, ASCII)
-P.2: prevout             (36 bytes: 32-byte hash + 4-byte index)
-P.3: value               (8-byte signed little-endian)
-P.4: format              (1 byte)
-P.5: scheme              (1 byte)
-P.6: commitment          (32 bytes)
-P.7: nSequence           (4-byte unsigned little-endian)
-P.8: pq_input_index      (2-byte unsigned little-endian)
-```
-
-P.2 and P.7 are those of the PQ input being signed. P.3 to P.6 are those of
-the PQ coin it spends. `pq_input_index` is the zero-based position of the
-input in `pq_in_effecting`.
-
-The context holds the coin that the signed input spends although S.4b
-covers it too, as the context of a legacy input holds the value and script
-of its coin although S.3 and S.4 cover them (S.7 of ZIP 248 [^zip-0248]).
-
-The digest does not depend on a hash type. It commits to the whole
-transaction through the transaction identifier.
-
-The block size limit [^protocol-blockheader] bounds `pq_in_count` below
-$2^{16}$, as ZIP 248 notes for transparent inputs, since each PQ input
-occupies 40 bytes of effecting data.
+"Transparent Digests" in ZIP 248 [^zip-0248] defines the commitments to
+PQ effects (T.3.0d), authorizing data (A.1.0c) and spent coins (S.4b).
+For a PQ input, use the "Variant 0 Signature Digest" with `bundleType = 0`,
+`bundleVariant = 0` and the PQ input context in S.7. Every variant 0
+signer commits to the spent PQ coins through S.4b.
 
 ## Signed message
 
@@ -492,7 +286,7 @@ $M = \mathsf{len} \,\|\, \mathsf{ctx} \,\|\, \mathsf{digest}$
 where:
 
 * $\mathsf{digest}$ is the 32-byte signature digest of the input, as
-  defined in [Signature digest of a PQ input];
+  defined in [Digests];
 * $\mathsf{ctx}$ is the signing context: the ASCII string `ZCASH/PQ/OUT/`,
   then the network name, then the `format` byte and the `scheme` byte of
   the PQ coin being spent;
@@ -992,8 +786,8 @@ with an arbitrary script, or a legacy coin run under the PQ rules.
 
 ## Every signer commits to the spent PQ coins
 
-ZIP 248 commits every variant 0 signature to the amount and script public
-key of every transparent input, so that a host cannot obtain signatures in
+ZIP 248 commits every variant 0 signature to each spent transparent coin's
+value and spending conditions, so that a host cannot obtain signatures in
 separate sessions using inconsistent descriptions of the other inputs
 [^zip-0248]. The transaction identifier covers the outpoints of the PQ
 inputs and the transparent value pool delta. These fix the total value of
@@ -1218,8 +1012,8 @@ activation height of NU8 on that network.
 
 PQ inputs and outputs exist only in v7 transactions, so the v7 transaction
 format [^zip-0248] MUST be active on a network no later than NU8 activates
-there. If NU8 also introduces the v7 format, the two PQ lists are part of
-variant 0 of the transparent bundle from its first use.
+there. The two PQ lists are part of transparent bundle variant 0 from
+its first use. Before NU8 both lists MUST be empty.
 
 The signature scheme this ZIP integrates has had no independent security
 review yet [^draft-bonsai]. Deployment of this ZIP depends on that review.
@@ -1232,7 +1026,6 @@ review yet [^draft-bonsai]. Deployment of this ZIP depends on that review.
 
 [^protocol-txnconsensus]: [Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 7.1.2: Transaction Consensus Rules](protocol/protocol.pdf#txnconsensus)
 
-[^protocol-blockheader]: [Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Block Header Encoding and Consensus](protocol/protocol.pdf#blockheader)
 
 [^draft-bonsai]: Draft ZIP: Bonsai: A Post-Quantum Transparent Signature Scheme. TODO: link once published.
 
