@@ -88,10 +88,10 @@ The integration has three goals beyond carrying a larger signature:
 * **Old rules never read a PQ output as something else.** A PQ output is
   not a script, so there is nothing for the legacy script rules to run and
   nothing an empty input script can satisfy.
-* **A block's verification work stays bounded by its size.** Legacy script
-  lets one signature cause many signature checks. With signatures of
-  7,812 bytes that would let a block demand far more hashing than its
-  size suggests.
+* **A block's verification work stays bounded by its size.**  A spender 
+  can write a legacy script that makes a node check one signature many 
+  times. With 7,812-byte signatures, a node could then have to do far 
+  more hashing to verify a block than the block's size would suggest.
 
 # Privacy Implications
 
