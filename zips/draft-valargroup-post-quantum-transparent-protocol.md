@@ -542,7 +542,8 @@ Until then the typecode is provisional.
 The R0 and R2 columns cover Unified Addresses. Typecode `0x04` is also
 permitted in a Revision 2 Unified Incoming Viewing Key (UIVK), as specified
 in [Unified Incoming Viewing Key item]. It is not permitted in a Unified
-Full Viewing Key (UFVK).
+Full Viewing Key (UFVK) under this ZIP. Support for PQ receivers in UFVKs
+is deferred to a future proposal.
 
 * **Data.** The data is 33 bytes: the `scheme` byte and then the 32-byte
   `commitment` of the PQ output that pays the receiver. Consumers MUST
