@@ -338,8 +338,9 @@ optional verification flags.
    [Signature checks]. Each counts as one operation towards the operation
    limit, whether or not it is executed.
 2. A body that contains `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`,
-   `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` is invalid, whether or
-   not the opcode would be executed.
+   `OP_CHECKMULTISIG` or `OP_CHECKMULTISIGVERIFY` as an opcode is invalid,
+   whether or not the opcode would be executed. Bytes inside pushed data are
+   not opcodes.
 3. `OP_CHECKLOCKTIMEVERIFY` is enforced [^bip-0065].
 4. Every push that the body executes MUST use the shortest encoding for
    the item it pushes, and every item that an opcode reads as a number
