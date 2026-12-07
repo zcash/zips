@@ -229,6 +229,7 @@ be deleted.
     <tr> <td class="left">draft-mcgee-keyholders-organizations</td> <td class="left"><a href="zips/draft-mcgee-keyholders-organizations.md">Update to ZIP 1016 & ZIP 271: Key-Holder Organizations</a></td> <td class="left"><a href="URL TBD">URL TBD</a></td>
     <tr> <td class="left">draft-nuttycom-deferred-broadcast-sighash</td> <td class="left"><a href="zips/draft-nuttycom-deferred-broadcast-sighash.md">Sighash Variant for Deferred Broadcast</a></td> <td class="left"></td>
     <tr> <td class="left">draft-str4d-orchard-balance-proof</td> <td class="left"><a href="zips/draft-str4d-orchard-balance-proof.md">Air drops, Proof-of-Balance, and Stake-weighted Polling</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1229">zips#1229</a></td>
+    <tr> <td class="left">draft-valargroup-post-quantum-transparent-signature</td> <td class="left"><a href="zips/draft-valargroup-post-quantum-transparent-signature.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td class="left"></td>
   </table></embed>
 
 Withdrawn, Rejected, or Obsolete ZIPs
