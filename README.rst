@@ -189,6 +189,7 @@ written.
     <tr> <td>325</td> <td class="left"><a href="zips/zip-0325.md">Account Metadata Keys</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1233">zips#1233</a></td>
     <tr> <td>326</td> <td class="left"><a href="zips/zip-0326.md">NU6.3 Consequences for Wallets</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1318">zips#1318</a></td>
     <tr> <td><span class="reserved">332</span></td> <td class="left"><a class="reserved" href="zips/zip-0332.rst">Wallet Recovery from zcashd HD Seeds</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/675">zips#675</a></td>
+    <tr> <td>333</td> <td class="left"><a href="zips/zip-0333.md">Post-Quantum Transparent Key and Address Derivation</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td><span class="reserved">339</span></td> <td class="left"><a class="reserved" href="zips/zip-0339.rst">Wallet Recovery Words</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/364">zips#364</a></td>
     <tr> <td><span class="reserved">350</span></td> <td class="left"><a class="reserved" href="zips/zip-0350.md">Bech32m</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/484">zips#484</a></td>
     <tr> <td>400</td> <td class="left"><a href="zips/zip-0400.rst">Wallet.dat format</a></td> <td>Draft</td> <td class="left"></td>
@@ -226,7 +227,6 @@ be deleted.
     <tr> <td class="left">draft-marek-miner-sentiment-polling</td> <td class="left"><a href="zips/draft-marek-miner-sentiment-polling.md">Miner Sentiment Polling</a></td> <td class="left"></td>
     <tr> <td class="left">draft-mcgee-keyholders-organizations</td> <td class="left"><a href="zips/draft-mcgee-keyholders-organizations.md">Update to ZIP 1016 & ZIP 271: Key-Holder Organizations</a></td> <td class="left"><a href="URL TBD">URL TBD</a></td>
     <tr> <td class="left">draft-nuttycom-deferred-broadcast-sighash</td> <td class="left"><a href="zips/draft-nuttycom-deferred-broadcast-sighash.md">Sighash Variant for Deferred Broadcast</a></td> <td class="left"></td>
-    <tr> <td class="left">draft-nuttycom-pq-transparent-address-derivation</td> <td class="left"><a href="zips/draft-nuttycom-pq-transparent-address-derivation.md">Post-Quantum Transparent Key and Address Derivation</a></td> <td class="left"></td>
     <tr> <td class="left">draft-str4d-orchard-balance-proof</td> <td class="left"><a href="zips/draft-str4d-orchard-balance-proof.md">Air drops, Proof-of-Balance, and Stake-weighted Polling</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1229">zips#1229</a></td>
     <tr> <td class="left">draft-valargroup-sapling-disable-deposits</td> <td class="left"><a href="zips/draft-valargroup-sapling-disable-deposits.md">Disabling Sapling Pool Deposits</a></td> <td class="left"><a href="https://forum.zcashcommunity.com/t/sapling-withdraw-only-discussion-kickoff/55223">https://forum.zcashcommunity.com/t/sapling-withdraw-only-discussion-kickoff/55223</a></td>
   </table></embed>
@@ -368,6 +368,7 @@ Index of ZIPs
     <tr> <td>325</td> <td class="left"><a href="zips/zip-0325.md">Account Metadata Keys</a></td> <td>Draft</td>
     <tr> <td>326</td> <td class="left"><a href="zips/zip-0326.md">NU6.3 Consequences for Wallets</a></td> <td>Draft</td>
     <tr> <td><span class="reserved">332</span></td> <td class="left"><a class="reserved" href="zips/zip-0332.rst">Wallet Recovery from zcashd HD Seeds</a></td> <td>Reserved</td>
+    <tr> <td>333</td> <td class="left"><a href="zips/zip-0333.md">Post-Quantum Transparent Key and Address Derivation</a></td> <td>Draft</td>
     <tr> <td><span class="reserved">339</span></td> <td class="left"><a class="reserved" href="zips/zip-0339.rst">Wallet Recovery Words</a></td> <td>Reserved</td>
     <tr> <td><span class="reserved">350</span></td> <td class="left"><a class="reserved" href="zips/zip-0350.md">Bech32m</a></td> <td>Reserved</td>
     <tr> <td>374</td> <td class="left"><a href="zips/zip-0374.md">Partially Created Zcash Transaction Format</a></td> <td>[Revision 0] Draft</td>
