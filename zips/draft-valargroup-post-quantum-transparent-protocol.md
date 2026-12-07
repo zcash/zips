@@ -351,8 +351,9 @@ optional verification flags.
    MUST be minimally encoded.
 5. The item that `OP_IF` or `OP_NOTIF` consumes MUST be either empty or
    the single byte `0x01`.
-6. When execution ends, the stack MUST hold exactly one item, and that
-   item MUST be true.
+6. When execution ends, the main stack MUST hold exactly one item, and
+   that item MUST be true. The alternate stack may contain any number of
+   items permitted by the stack limits.
 7. The P2SH rules [^bip-0016] do not apply to the body. It is run once,
    and nothing it leaves on the stack is run as a further script.
 
