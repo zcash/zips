@@ -558,11 +558,12 @@ Full Viewing Key (UFVK).
 * **Allowed receivers.** A Unified Address that contains a receiver with
   typecode `0x04` MUST contain exactly one such receiver, and MAY also
   contain one Orchard receiver (typecode `0x03`), which pays into the
-  Ironwood pool [^zip-2005]. It MUST NOT contain any other receiver,
-  including P2PKH (`0x00`), P2SH (`0x01`), Sapling (`0x02`), or a receiver
-  with a typecode the Consumer does not recognize. Consumers that implement
-  this ZIP MUST reject a Unified Address that violates this rule. Metadata
-  Items are evaluated as ZIP 316 specifies, independently of this rule.
+  Ironwood pool [^zip-2005]. Producers MUST NOT include any other
+  receiver unless a subsequent ZIP explicitly permits that combination.
+  Consumers MUST reject a Unified Address that combines this receiver with
+  P2PKH (`0x00`), P2SH (`0x01`), or Sapling (`0x02`). Consumers MUST ignore
+  receivers with typecodes they do not recognize. ZIP 316 governs Metadata
+  Items, including MUST-understand Metadata Items.
 * **Preference order:** Orchard, then this receiver. A sender that supports
   only one of them pays that one.
 
@@ -596,12 +597,13 @@ count. Consumers MUST reject an item with empty data, or with data whose
 length is not a multiple of 33.
 
 A UIVK that contains this item MAY also contain one Orchard incoming
-viewing key item (typecode `0x03`) and Metadata Items. It MUST NOT contain
-any other item, including P2PKH (`0x00`), P2SH (`0x01`), Sapling (`0x02`),
-or an item with a typecode the Consumer does not recognize. Consumers that
-implement this ZIP MUST reject a UIVK that violates this rule. Since ZIP
-316 derives one receiver from each item of a UIVK, every Unified Address
-derived from such a UIVK satisfies [Unified Address receiver].
+viewing key item (typecode `0x03`) and Metadata Items. Producers MUST NOT
+include any other viewing key item unless a subsequent ZIP explicitly
+permits that combination. Consumers MUST reject a UIVK that combines this
+item with a P2PKH (`0x00`), P2SH (`0x01`), or Sapling (`0x02`) item.
+Consumers MUST ignore viewing key items with typecodes they do not
+recognize, including when deriving a Unified Address. ZIP 316 governs
+Metadata Items, including MUST-understand Metadata Items.
 
 When a Unified Address is derived from the UIVK at diversifier index $j$
 (ZIP 316, "Deriving a Unified Address from a UIVK" [^zip-0316]):
@@ -713,13 +715,6 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
   its transparent typecodes by number (`0x00` and `0x01`). If the answer is
   no, a Unified Address with this receiver is always a Revision 2 `tu`
   address. The reference implementation accepts such a Revision 0 address.
-* **Unknown items beside a PQ receiver.** Rejecting an unrecognized
-  receiver or viewing key item alongside typecode `0x04` departs from ZIP
-  316, under which Consumers ignore Items with typecodes they do not
-  recognize, other than MUST-understand Metadata Items. Either ZIP 316
-  records this exception, or Consumers ignore unrecognized items for
-  forward compatibility and reject only the recognized receivers listed in
-  [Unified Address receiver].
 * **Block size.** The bound on `pq_in_count` below $2^{16}$ relies on the
   2,000,000-byte block size limit. A larger limit would need an explicit
   bound on the count.
@@ -968,15 +963,21 @@ to add a separate verification surcharge.
 The receiver lets a recipient publish a PQ destination in the address format
 that wallets already parse. Senders that implement this ZIP pay it.
 
-It may share an address only with an Orchard receiver. A sender that does
-not implement this ZIP ignores the PQ receiver and pays another receiver of
-the address. If that were a P2PKH or P2SH receiver, a recipient who asked
-for post-quantum authorization would receive ECDSA-authorized funds without
-either party noticing. An Orchard receiver is a safe fallback: the payment
-is shielded, and funds in the Ironwood pool remain recoverable by their
-owner if discrete logarithms are broken [^zip-2005]. Sapling funds do
-not [^zip-2005], so a Sapling receiver is excluded too. Senders that cannot
-pay either receiver cannot pay the address, which is the intended outcome.
+This ZIP allows Producers to pair a PQ receiver only with Orchard. A sender
+that does not implement this ZIP ignores the PQ receiver and pays another
+receiver of the address. If that were a P2PKH or P2SH receiver, a recipient
+who asked for post-quantum authorization would receive ECDSA-authorized
+funds without either party noticing. An Orchard receiver is a safe fallback:
+the payment is shielded, and funds in the Ironwood pool remain recoverable
+by their owner if discrete logarithms are broken [^zip-2005]. Sapling funds
+do not [^zip-2005], so a Sapling receiver is excluded too. Senders that
+cannot pay either receiver cannot pay the address, which is the intended
+outcome.
+
+A sender cannot select a receiver it does not recognize. Ignoring such
+receivers lets older wallets pay an address that also includes a future
+receiver. Likewise, a wallet can derive an address from the viewing key
+items it recognizes.
 
 Orchard ranks above the PQ receiver because a shielded payment is private
 now, while a PQ transparent payment is public permanently.
