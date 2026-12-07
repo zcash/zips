@@ -319,6 +319,8 @@ verification [^draft-bonsai].
    excluding the script's `compactSize` length prefix.
 2. The input script MUST consist only of push operations, and each MUST use
    the shortest encoding for the item it pushes.
+   `OP_RESERVED` (`0x50`) MUST NOT appear in opcode position. The byte
+   `0x50` MAY appear within pushed data.
 3. The input script MUST contain at least one push and at most 1,000
    pushes. The item pushed last is the body. The items pushed before it,
    in order, are the arguments.
