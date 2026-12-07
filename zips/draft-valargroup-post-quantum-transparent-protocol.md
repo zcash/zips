@@ -861,8 +861,9 @@ Three rules remove this:
   party from replacing an empty signature with other bytes that evaluate
   to false.
 * The check budget charges each check the size of a signature against the
-  input script. An honest check is paid for by its own signature. A copied
-  signature is a check with no bytes behind it.
+  input script. Copying a signature does not increase the check budget.
+  Each additional check of that signature must be covered by other bytes
+  in the input script.
 * Legacy consensus limits each `OP_CHECKMULTISIG` to twenty candidate
   keys. PQ bodies have no such opcode. The limit of twenty applies across
   the entire PQ input and counts only checks with non-empty signatures.
