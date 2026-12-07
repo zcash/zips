@@ -365,6 +365,10 @@ The following limits apply:
 | Bytes of the items on the main and alternate stacks together | $\mathsf{MaxStackBytes}$ |
 | Operations | 201 |
 
+The 520-byte limit applies to a literal encoded in the body, even in a
+branch that is not executed. Copying or moving an existing stack item is
+subject to the combined stack limits and has no separate 520-byte limit.
+
 The two stack limits are checked before the first opcode executes, and
 after each opcode. The arguments count towards both.
 
