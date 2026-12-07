@@ -11,9 +11,9 @@
 
 # Terminology
 
-The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT" and "MAY" in this
-document are to be interpreted as described in BCP 14 [^BCP14] when, and
-only when, they appear in all capitals.
+The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED" and
+"MAY" in this document are to be interpreted as described in BCP 14
+[^BCP14] when, and only when, they appear in all capitals.
 
 The terms "Mainnet", "Testnet", "Regtest", "block chain" and "expiry height"
 are to be interpreted as described in the Zcash Protocol Specification
@@ -165,6 +165,14 @@ a window. Only settled payments determine where the window starts. A wallet
 restored from the seed then watches every key that the original wallet gave
 out.
 
+Key generation takes several seconds on some hardware signers. This
+version of the ZIP therefore adds the rules in [Initial restrictions]. Under
+those rules, a wallet uses no key in the internal scope, and pays change to
+an external receiver that it has already issued. A wallet that follows the
+recommendation in [Initial restrictions] issues only external key index 0
+of each account. The owners of this ZIP intend to remove these rules in a
+later revision.
+
 
 # Motivation
 
@@ -215,6 +223,12 @@ do not give:
   number of receivers that the server can link in this way.
 * Every party can link the payments to one reused receiver, because the
   block chain records each payment publicly.
+* Under the rules in [Initial restrictions], a wallet that issues only
+  external key index 0 of an account also pays the account's change to the
+  receiver of that index. Every party can then link each payment to that
+  receiver and each change output to that receiver to each other. A
+  watch-only wallet with a PQ list for the account sees those change
+  outputs.
 
 
 # Requirements
@@ -339,6 +353,20 @@ While $\mathsf{ContextString}$ or $\mathsf{ZipNumber}$ is provisional, a
 signer MUST NOT derive a Mainnet key under this ZIP, and a wallet MUST NOT
 give out a Mainnet receiver for a key derived under this ZIP.
 
+## Initial restrictions
+
+The following rules apply under this version of this ZIP. The owners of
+this ZIP intend to remove them in a later revision.
+
+* A signer MUST NOT derive a key with scope 1. A wallet MUST NOT request a
+  key with scope 1 from a signer.
+* The rules in [Window] apply to the external scope only, with $W = 1$ in
+  place of $W_\mathsf{external}$.
+* It is RECOMMENDED that a wallet issue no external key index other than 0.
+* When a wallet pays change to a PQ receiver, the wallet MUST pay it to the
+  receiver of an issued external key index. That key MUST belong to the
+  account of a PQ output that the transaction spends.
+
 ## Receiver derivation
 
 A full wallet derives the PQ receiver of a key from the key's Bonsai public
@@ -420,7 +448,8 @@ payments to that receiver are publicly linked, and the user has agreed.
 ## Reservation of internal key indices
 
 A wallet that creates a transaction which pays change to a PQ receiver
-MUST pay that change to the receiver of an internal key.
+MUST pay that change to the receiver of an internal key, except while the
+rules in [Initial restrictions] apply.
 
 A signer MUST NOT present an output to its user as change unless both of
 the following hold:
@@ -682,6 +711,53 @@ receiver. Under ZIP 315, a wallet obtains its user's consent before it
 reveals such information [^zip-0315].
 </details>
 
+<details>
+<summary>
+
+## Rationale for the initial restrictions
+</summary>
+
+A signer computes the Bonsai public key of each key that a wallet issues,
+watches or pays change to. On some hardware signers, the computation of one
+regular-mode key can take more than 8 seconds [^draft-bonsai]. A wallet
+that issued a new external key index for each payment, or paid change to a
+new internal key in each transaction, would make its user wait that long
+for each new key.
+
+Under the rules in [Initial restrictions], a wallet derives no internal
+key. The wallet pays change to an issued external receiver, so the wallet
+derives no new key for a transaction.
+
+The window of size 1 bounds the keys that a wallet watches. A wallet that
+follows the recommendation watches external key index 0. Once a payment to
+index 0 settles, the window end moves to 2, and the wallet also watches
+index 1. Its signer therefore computes at most 2 keys for the account. A
+wallet that restores the account from the seed computes the same keys. A
+wallet that does not follow the recommendation can issue one new external
+key index each time a payment to its last issued index settles. A signing request then holds no key
+origin with scope 1, so the signer presents no output as change. The signer
+shows the change output as a payment to the account's own external
+receiver.
+
+The rules in [Initial restrictions] have the following costs:
+
+* A wallet that follows the recommendation pays every payment and every
+  change output of an account to the receiver of external key index 0.
+  Every party can link those outputs to each other.
+* All spends of such an account use the signing budget of one key. A
+  regular-mode key can make $2^{21}$ signatures [^draft-bonsai].
+* Under [External key indices], a wallet shows an issued receiver again
+  only after its user has agreed to the reuse of that receiver.
+* A signer cannot tell change apart from a payment to its user's own
+  external receiver.
+* A watch-only wallet with the account's PQ list sees the account's
+  change.
+
+The derivation takes no input from these rules. The removal of these rules
+in a later revision therefore changes no key. A receiver that a wallet
+issued under these rules remains the receiver of the same key.
+</details>
+
 
 # Open questions
 
@@ -709,6 +785,9 @@ reveals such information [^zip-0315].
   limit for transparent addresses. The window and settlement rules of this
   ZIP could move to ZIP 315, which would apply them to legacy transparent
   addresses as well.
+* **End of the initial restrictions.** The owners of this ZIP have not
+  decided when to remove the rules in [Initial restrictions]. One possible
+  condition is faster key generation on hardware signers.
 * **Full viewing capability.** A UFVK may not hold a PQ item
   [^draft-pq-protocol], and under this ZIP a PQ list holds no internal
   receivers. A watch-only wallet therefore cannot see change from any key
@@ -721,7 +800,9 @@ reveals such information [^zip-0315].
 This ZIP specifies no consensus change. A wallet can use it on a network
 once the draft ZIP "Post-Quantum Transparent Protocol" [^draft-pq-protocol]
 is active there. [Provisional constants] restricts the use of this ZIP on
-Mainnet until its constants are fixed.
+Mainnet until its constants are fixed. Every wallet and signer that
+implements this version of this ZIP follows the rules in
+[Initial restrictions].
 
 
 # Reference implementation
