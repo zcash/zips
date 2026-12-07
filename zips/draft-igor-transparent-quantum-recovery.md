@@ -1,9 +1,7 @@
     ZIP: Unassigned
-    Title: Quantum Recoverability for Transparent Funds
+    Title: Amber: Quantum Recoverability for Transparent Funds
     Owners: igor <saplingzcash@gmail.com>
     Credits: Sapling Technologies LLC (the companion design, lab and test vectors)
-             Daira-Emma Hopwood (scoping in zips#1302 and the ZIP 2005 design this builds on)
-             Jack Grigg (ZIP 2005)
     Status: Draft
     Category: Consensus
     Created: 2026-10-24
@@ -89,11 +87,7 @@ ordinary transparent spend. Each reveal is protected against front running by
 a commit, delay, reveal protocol. Every check uses only hash functions and
 deterministic computation, so this proposal does not depend on the choice of
 a post-quantum proof system. A private form using a post-quantum
-zero-knowledge proof of knowledge, as scoped in zips#1302, is outlined for a
-later deployment.
-
-This draft is proposed as the text for ZIP 2007, the number reserved for
-transparent quantum recoverability in zips#1302.
+zero-knowledge proof of knowledge is outlined for a later deployment.
 
 
 # Motivation
@@ -715,9 +709,9 @@ superseded.
 
 ## The private form
 
-zips#1302 scopes a zero-knowledge proof of knowledge of the ECDSA private key
-behind a P2PKH or P2SH-wrapped key. The same proof can replace a PREIMAGE
-reveal. An analogous proof of knowledge of a seed and BIP 32 path can replace
+A zero-knowledge proof of knowledge of the ECDSA private key behind a P2PKH
+or P2SH-wrapped key can replace a PREIMAGE reveal. An analogous proof of
+knowledge of a seed and BIP 32 path can replace
 an HD reveal, and it hides the seed and the coin type node. Either needs no
 commitment or delay, because nothing is revealed that could be front run. To
 keep one anchor, one destination working across both forms, the proof's public
