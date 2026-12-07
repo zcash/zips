@@ -440,8 +440,9 @@ invalid if any of the following holds.
 
 In addition:
 
-* A coinbase transaction MAY contain PQ outputs. A PQ coin created by a
-  coinbase transaction is subject to the same maturity rule as a legacy
+* Starting at $\mathsf{PQActivationHeight}$, a coinbase transaction MAY
+  contain PQ outputs. A PQ coin created by a coinbase transaction is
+  subject to the same maturity rule as a legacy
   coin created by one: it MUST NOT be spent by a transaction in a block
   fewer than 100 blocks after it [^protocol-txnconsensus].
 * For the rule that a transaction with one or more transparent inputs from
@@ -707,8 +708,6 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
 * **`OP_NOP1` to `OP_NOP10` in a body.** They are no-ops today, and this
   specification and the reference implementation leave them so. Rejecting
   them in a body would keep them available for later use.
-* **Coinbase PQ outputs.** Whether a coinbase transaction should be allowed
-  to pay PQ outputs from activation.
 * **Revision 0 Unified Addresses.** Whether a Revision 0 Unified Address
   may carry typecode `0x04` beside an Orchard receiver. Revision 0 lists
   its transparent typecodes by number (`0x00` and `0x01`). If the answer is
