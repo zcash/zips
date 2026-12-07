@@ -416,9 +416,11 @@ check budget. A check that would exceed this makes the spend invalid,
 before its signature is verified.
 
 The budget counts checks with non-empty signatures, not candidate public
-keys. The body size limit in [Input script] and the operation limit in
-[Evaluation] still apply. Each checking opcode counts towards the
-operation limit even when its signature is empty.
+keys. Checking the same non-empty signature multiple times consumes
+one unit of the budget per check, even if the signature is copied
+using `OP_DUP`. The body size limit in [Input script] and the operation
+limit in [Evaluation] still apply. Each checking opcode counts towards
+the operation limit even when its signature is empty.
 
 ## Consensus rules
 
@@ -519,9 +521,9 @@ would require a twenty-first check and is invalid.
 
 A wallet MUST NOT commit to a body that it cannot spend under
 [Spending a PQ output]. In particular a body containing a legacy
-signature-checking opcode, a public key of the wrong length, or a path
-that checks one signature twice cannot be spent, and no rule detects this
-when the output is created.
+signature-checking opcode or requiring more than $\mathsf{MaxInputChecks}$
+non-empty signature checks on every execution path cannot be spent,
+and no rule detects this when the output is created.
 
 ## Unified Address receiver
 
