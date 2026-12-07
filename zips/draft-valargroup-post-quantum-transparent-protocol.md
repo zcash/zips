@@ -322,6 +322,8 @@ verification [^draft-bonsai].
 3. The input script MUST contain at least one push and at most 1,000
    pushes. The item pushed last is the body. The items pushed before it,
    in order, are the arguments.
+   The 1,000-push limit applies during parsing, while the operation limit and
+   final-stack requirement further constrain how many arguments a body can consume.
 4. Each argument MUST be at most $\mathsf{MaxArgumentBytes}$ bytes.
 5. The body MUST be at most $\mathsf{MaxBodyBytes}$ bytes.
 6. The body MUST hash to the commitment of the PQ coin being spent:
