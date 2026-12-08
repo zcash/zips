@@ -742,9 +742,6 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
 
 ## Open questions
 
-* **Argument size.** $\mathsf{MaxArgumentBytes}$ is the size of one
-  Bonsai signature and its hash type. A scheme with larger signatures
-  would require a per-scheme limit.
 * **`OP_NOP1` to `OP_NOP10` in a body.** They are no-ops today, and this
   specification and the reference implementation leave them so. Rejecting
   them in a body would keep them available for later use.
