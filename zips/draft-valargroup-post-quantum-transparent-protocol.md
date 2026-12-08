@@ -700,9 +700,6 @@ have reason not to.
   to an output of 42 bytes.
 * A PQ input of an unmined transaction spends only a coin that is in the
   best chain, not the output of another unmined transaction.
-* When the next block is the first at $\mathsf{PQActivationHeight}$, the
-  set of unmined transactions is cleared, so that the block is built only
-  from transactions checked under the rules of this ZIP.
 
 ## Worked example
 
