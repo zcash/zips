@@ -571,7 +571,7 @@ Until then the typecode is provisional.
 
 | Typecode | Description | R0 | R2 `zu` | R2 `tu` |
 |----------|-------------|----|---------|---------|
-| `0x04` | Post-quantum pay-to-script-hash, format 0 | open | no | yes |
+| `0x04` | Post-quantum pay-to-script-hash, format 0 | no | no | yes |
 
 The R0 and R2 columns cover Unified Addresses. Typecode `0x04` is also
 permitted in a Revision 2 Unified Incoming Viewing Key (UIVK), as specified
@@ -587,6 +587,9 @@ is deferred to a future proposal.
   names the scheme. A scheme defined later in format 0 uses this typecode.
   A later format, which changes the encoding of the output a sender writes,
   takes a typecode of its own.
+* **Revision 2 only.** A Revision 0 Unified Address MUST NOT contain a
+  receiver with this typecode, and Consumers MUST reject a Revision 0
+  Unified Address that does, even beside an Orchard receiver.
 * **It is a transparent Item.** A Revision 2 Unified Address that contains
   it MUST use the `tu` prefix, and it MAY be the only receiver there. A
   `zu` address MUST NOT contain it.
@@ -745,11 +748,6 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
 * **`OP_NOP1` to `OP_NOP10` in a body.** They are no-ops today, and this
   specification and the reference implementation leave them so. Rejecting
   them in a body would keep them available for later use.
-* **Revision 0 Unified Addresses.** Whether a Revision 0 Unified Address
-  may carry typecode `0x04` beside an Orchard receiver. Revision 0 lists
-  its transparent typecodes by number (`0x00` and `0x01`). If the answer is
-  no, a Unified Address with this receiver is always a Revision 2 `tu`
-  address. The reference implementation accepts such a Revision 0 address.
 
 # Rationale
 
