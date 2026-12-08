@@ -750,9 +750,6 @@ script of 15,763 bytes, which allows two checks, and counts 15,808 bytes or
   its transparent typecodes by number (`0x00` and `0x01`). If the answer is
   no, a Unified Address with this receiver is always a Revision 2 `tu`
   address. The reference implementation accepts such a Revision 0 address.
-* **Block size.** The bound on `pq_in_count` below $2^{16}$ relies on the
-  2,000,000-byte block size limit. A larger limit would need an explicit
-  bound on the count.
 
 # Rationale
 
