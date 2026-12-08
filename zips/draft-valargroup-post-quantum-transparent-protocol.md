@@ -342,19 +342,22 @@ optional verification flags.
    [Signature checks]. Each counts as one operation towards the operation
    limit, whether or not it is executed.
 2. A body that contains `OP_CHECKSIG`, `OP_CHECKSIGVERIFY`,
-   `OP_CHECKMULTISIG`, `OP_CHECKMULTISIGVERIFY`, `OP_RIPEMD160`, `OP_SHA1`
-   or `OP_HASH160` as an opcode is invalid, whether or not the opcode would
-   be executed. Bytes inside pushed data are not opcodes.
+   `OP_CHECKMULTISIG`, `OP_CHECKMULTISIGVERIFY`, `OP_RIPEMD160`, `OP_SHA1`,
+   `OP_HASH160`, `OP_2DUP`, `OP_3DUP`, `OP_OVER`, `OP_2OVER`, `OP_PICK` or
+   `OP_TUCK` as an opcode is invalid, whether or not the opcode would be
+   executed. Bytes inside pushed data are not opcodes.
 3. `OP_CHECKLOCKTIMEVERIFY` is enforced [^bip-0065].
 4. Every push that the body executes MUST use the shortest encoding for
    the item it pushes, and every item that an opcode reads as a number
    MUST be minimally encoded.
 5. The item that `OP_IF` or `OP_NOTIF` consumes MUST be either empty or
    the single byte `0x01`.
-6. When execution ends, the main stack MUST hold exactly one item, and
+6. An executed opcode listed in [Legacy item size] MUST NOT take an item
+   longer than 520 bytes.
+7. When execution ends, the main stack MUST hold exactly one item, and
    that item MUST be true. The alternate stack may contain any number of
    items permitted by the stack limits.
-7. The P2SH rules [^bip-0016] do not apply to the body. It is run once,
+8. The P2SH rules [^bip-0016] do not apply to the body. It is run once,
    and nothing it leaves on the stack is run as a further script.
 
 The following limits apply:
@@ -367,14 +370,33 @@ The following limits apply:
 | Operations | 201 |
 
 The 520-byte limit applies to a literal encoded in the body, even in a
-branch that is not executed. Copying or moving an existing stack item is
-subject to the combined stack limits and has no separate 520-byte limit.
+branch that is not executed. Only an argument can be longer than 520 bytes.
+Under rules 2 and 6, a body can consume such an argument with a PQ checking
+opcode, drop it, move it to the alternate stack and back, read its length
+with `OP_SIZE`, or leave it as the final item that rule 7 checks. No opcode
+can copy, hash, compare, test or reorder it.
 
 The two stack limits are checked before the first opcode executes, and
 after each opcode. The arguments count towards both.
 
 In a legacy script, the bytes `0xba`, `0xbb` and `0xbc` remain undefined
 opcodes, which are invalid when executed.
+
+### Legacy item size
+
+This table lists the opcodes that rule 6 of [Evaluation] applies to, and
+which of their items it limits.
+
+| Opcode | Items limited to 520 bytes |
+|--------|----------------------------|
+| `OP_DUP`, `OP_IFDUP`, `OP_SHA256`, `OP_HASH256`, `OP_VERIFY` | The top item |
+| `OP_EQUAL`, `OP_EQUALVERIFY`, `OP_SWAP` | The top two items |
+| `OP_ROT` | The top three items |
+| `OP_2SWAP` | The top four items |
+| `OP_2ROT` | The top six items |
+| `OP_ROLL` | The $n + 1$ items below the number $n$ that it pops, or none if $n$ is 0 |
+
+`OP_IFDUP` applies the limit whether or not its item is true.
 
 ### Signature checks
 
@@ -426,9 +448,10 @@ check budget. A check that would exceed this makes the spend invalid,
 before its signature is verified.
 
 The budget counts checks with non-empty signatures, not candidate public
-keys. Checking the same non-empty signature multiple times consumes
-one unit of the budget per check, even if the signature is copied
-using `OP_DUP`. The body size limit in [Input script] and the operation
+keys. Each check consumes one unit of the budget, even if two checks are
+given the same signature. A body cannot copy a signature-sized argument,
+since `OP_DUP` and `OP_IFDUP` take only items of at most 520 bytes (see
+[Legacy item size]). The body size limit in [Input script] and the operation
 limit in [Evaluation] still apply. Each checking opcode counts towards
 the operation limit even when its signature is empty.
 
@@ -532,7 +555,8 @@ would require a twenty-first check and is invalid.
 
 A wallet MUST NOT commit to a body that it cannot spend under
 [Spending a PQ output]. In particular a body containing a legacy
-signature-checking opcode or a 160-bit hash opcode, or requiring more than
+signature-checking opcode, a 160-bit hash opcode or a copy opcode other
+than `OP_DUP` and `OP_IFDUP`, or requiring more than
 $\mathsf{MaxInputChecks}$ non-empty signature checks on every execution
 path, cannot be spent, and no rule detects this when the output is created.
 
@@ -835,9 +859,12 @@ $2^{128}$. Practical collisions are known for SHA-1 [^sha1-collision].
 
 CPUs with SHA extensions accelerate SHA-1 and SHA-256 but not RIPEMD-160.
 On one such CPU, using one core, a 2,000,000-byte block of bodies that each
-copy a 7,813-byte argument and hash it 85 times took 805 ms to verify with
-`OP_RIPEMD160` and 146 ms with `OP_SHA256`. A block of single-key spends
-took 15 ms. On a CPU without SHA extensions the gap is smaller.
+copied a 7,813-byte argument and hashed it 85 times took 805 ms to verify
+with `OP_RIPEMD160` and 146 ms with `OP_SHA256`. A block of single-key
+spends took 15 ms. On a CPU without SHA extensions the gap is smaller.
+This ZIP also rejects such a body for a second reason: it copies and
+hashes an item longer than 520 bytes (see
+[Opcodes limited to the legacy item size]).
 
 `OP_SHA256` and `OP_HASH256` remain. A hash lock that pairs with an
 `OP_HASH160` lock on another chain can use `OP_SHA256` of the same
@@ -845,6 +872,62 @@ preimage, since spending either lock reveals it. Because
 $\mathsf{HASH160}(x) = \mathsf{RIPEMD160}(\mathsf{SHA256}(x))$, the other
 party can check that the two locks match from the SHA-256 digest alone.
 Legacy scripts keep all three opcodes.
+
+## Opcodes limited to the legacy item size
+
+PQ inputs lift legacy script's 520-byte item limit for one reason: a Bonsai
+signature does not fit under it. Nothing else a body handles needs items
+that large. PQ public keys are 40 bytes, hash preimages and digests are
+typically 32 bytes, and numbers are a few bytes. If every opcode accepted
+items as large as an argument, a body could copy or hash up to 7,813 bytes
+for each byte of opcode, and the work it could cause per byte of input
+would exceed what legacy scripts allow.
+
+The rules for opcodes that copy, hash, compare or reorder stack items
+therefore follow from what each one is used for. A copy opcode that never
+ran on Zcash mainnet and has no use this ZIP aims to support is removed by
+rule 2 of [Evaluation]. The remaining opcodes are kept, and because none of
+their uses takes a signature, [Legacy item size] bounds their items to 520
+bytes. Removal is the safer choice for an unused opcode because only it can
+be revisited: a later network upgrade can enable an opcode, but cannot
+remove one once coins are locked to bodies that use it.
+
+Bitcoin script has eight opcodes that copy stack items. Of the 164,332,016
+transparent inputs in Zcash mainnet history up to block 3,653,787 (7
+December 2026), only `OP_DUP` ran in any. It ran 155,031,528 times, almost
+always in pay-to-public-key-hash scripts, and copied a 33-byte item
+154,890,494 times and a 65-byte item the other 141,034 times.
+
+* `OP_2DUP`, `OP_3DUP`, `OP_OVER`, `OP_2OVER`, `OP_PICK` and `OP_TUCK` are
+  removed. None of them ran on Zcash mainnet, and their main use in
+  Bitcoin, arithmetic on many small limbs in BitVM-style scripts
+  [^bitvm], is not one this ZIP aims to support.
+* `OP_DUP` and `OP_IFDUP` are kept for Lightning-style contracts. A
+  key-hash body copies a public key with `OP_DUP` before hashing it, as
+  BOLT 3 [^bolt-3] HTLC outputs do with the revocation key. `OP_IFDUP`
+  never ran on Zcash mainnet, but Lightning anchor outputs apply it to the
+  result of a signature check. Neither use copies a signature. `OP_IFDUP`
+  applies the limit even to a false item, which it would not copy, so it
+  never reads a signature-sized item to decide whether it is true.
+* `OP_SWAP`, `OP_ROT`, `OP_2SWAP`, `OP_2ROT` and `OP_ROLL` are kept for
+  scripts that reorder items other than signatures; BOLT 3 HTLC outputs,
+  for example, swap a key with a payment preimage. The limit covers every
+  item whose position the opcode changes. For `OP_ROLL` $n$ with $n > 0$
+  that is all $n + 1$ items in its reach, not only the item it lifts,
+  since lifting an item past a signature moves the signature too.
+  `0 OP_ROLL` moves nothing and limits nothing.
+* `OP_SHA256` and `OP_HASH256` are kept for hash locks, whose preimages are
+  typically 32 bytes. `OP_EQUAL` and `OP_EQUALVERIFY` are kept to compare
+  digests and keys, and `OP_VERIFY` to test the results of checks and
+  comparisons. A body has no reason to hash, compare or test a signature.
+
+A signature-sized argument can therefore be consumed by a PQ checking
+opcode, dropped, moved to the alternate stack and back, measured with
+`OP_SIZE` or left as the final item, but no opcode can copy, hash,
+compare, test or reorder it. Every
+opcode that copies or hashes takes items of at most 520 bytes, so the
+copying and hashing a body can cause per byte of input is no more than
+legacy scripts allow.
 
 ## Opcodes of their own
 
@@ -896,9 +979,10 @@ Three rules remove this:
   party from replacing an empty signature with other bytes that evaluate
   to false.
 * The check budget charges each check the size of a signature against the
-  input script. Copying a signature does not increase the check budget.
-  Each additional check of that signature must be covered by other bytes
-  in the input script.
+  input script. A body cannot copy a signature-sized argument
+  (see [Legacy item size]), but the budget does not rely on this: each
+  check must be covered by a signature's worth of bytes in the input
+  script, however the body arranges its arguments.
 * Legacy consensus limits each `OP_CHECKMULTISIG` to twenty candidate
   keys. PQ bodies have no such opcode. The limit of twenty applies across
   the entire PQ input and counts only checks with non-empty signatures.
@@ -909,9 +993,10 @@ divided by the signature size: about 256 checks in 2,000,000 bytes, against
 about 253 in a block full of single-key spends. No separate block
 verification budget or weighted operation count is needed.
 
-Hashing by opcodes such as `OP_SHA256` is not covered by the budget. Its
-ratio of bytes hashed to bytes of input is the one legacy scripts with
-520-byte items already allow.
+Hashing by opcodes such as `OP_SHA256` is not covered by the budget.
+[Legacy item size] limits what they hash to items of at most 520 bytes, so
+their ratio of bytes hashed to bytes of input is the one legacy scripts
+already allow.
 
 ## Fixed evaluation rules
 
@@ -933,10 +1018,14 @@ Legacy script limits each pushed item to 520 bytes, which cannot carry a
 small without any rule saying so. PQ inputs lift it for arguments and
 replace what it provided with explicit limits.
 
-The limit on stack bytes is needed because a body can copy an item for one
-byte. With 1,000 items of at most 520 bytes, a stack stays under about
-520 KB. With 7,813-byte items the same count would allow about 7.8 MB, so
-the bytes are capped directly, at about 134 signature-sized items.
+A body can copy an item with one byte of opcode. In legacy scripts, 1,000
+items of at most 520 bytes keep a stack under about 520 KB. In a PQ input,
+copies are limited to items of at most 520 bytes (see [Legacy item size])
+and the arguments are bounded by the input script limit. Without the copy
+limit, 1,000 items of 7,813 bytes would take about 7.8 MB.
+$\mathsf{MaxStackBytes}$ states the bound directly rather than leaving it
+to follow from these other limits. It holds about 134 signature-sized
+items.
 
 The 170 KiB input script limit bounds the data supplied by a spend,
 including arguments that never undergo signature verification. A pushed
@@ -1124,6 +1213,10 @@ review yet [^draft-bonsai]. Deployment of this ZIP depends on that review.
 [^bip-0342]: [BIP 342: Validation of Taproot Scripts](https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki)
 
 [^grover]: Lov K. Grover, [A fast quantum mechanical algorithm for database search](https://arxiv.org/abs/quant-ph/9605043), STOC 1996.
+
+[^bolt-3]: [BOLT #3: Bitcoin Transaction and Script Formats](https://github.com/lightning/bolts/blob/master/03-transactions.md)
+
+[^bitvm]: [BitVM](https://github.com/BitVM/BitVM)
 
 [^sha1-collision]: Marc Stevens, Elie Bursztein, Pierre Karpman, Ange Albertini and Yarik Markov, [The first collision for full SHA-1](https://shattered.io/static/shattered.pdf), CRYPTO 2017.
 
