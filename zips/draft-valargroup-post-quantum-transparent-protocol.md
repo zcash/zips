@@ -52,7 +52,7 @@ signature scheme [^draft-bonsai] is integrated into the Zcash protocol.
 A PQ output is a 42-byte typed entry in a list of its own inside the
 transparent bundle of a v7 transaction [^zip-0248]. It names its format and
 its signature scheme, and commits to the script that may spend it with a
-32-byte SHA-256 hash. One format and one scheme are defined: format 0 with
+32-byte BLAKE2b-256 hash. One format and one scheme are defined: format 0 with
 scheme 1, Bonsai. A spend reveals the committed script, which checks
 signatures with three opcodes of its own under rules that bound the
 verification work of a block by the block's size.
@@ -215,7 +215,7 @@ The defined pairs are:
 
 | `format` | `scheme` | Signature scheme | `commitment` |
 |---------:|---------:|------------------|--------------|
-| 0 | 1 | Bonsai [^draft-bonsai] | $\mathsf{SHA256}(\mathsf{body})$ |
+| 0 | 1 | Bonsai [^draft-bonsai] | $\mathsf{BLAKE2b\text{-}256}(\texttt{"ZcashIP273Script"}, \mathsf{body})$ |
 
 Every other pair is undefined. A transaction that contains a PQ output
 with an undefined pair is invalid. A later ZIP may define further schemes
@@ -224,8 +224,8 @@ in format 0, or further formats.
 The `value` of a PQ output MUST be in the range $0$ to $\mathsf{MAX\_MONEY}$
 inclusive.
 
-The commitment is the SHA-256 hash of the body's bytes exactly, with no
-prefix, length or personalization. Nothing in a PQ output or in the rules
+The commitment is the BLAKE2b-256 hash of the body's bytes exactly, with
+personalization "ZcashIP273Script". Nothing in a PQ output or in the rules
 for creating it constrains the body, which is not known until the output
 is spent.
 
@@ -329,7 +329,7 @@ verification [^draft-bonsai].
 4. Each argument MUST be at most $\mathsf{MaxArgumentBytes}$ bytes.
 5. The body MUST be at most $\mathsf{MaxBodyBytes}$ bytes.
 6. The body MUST hash to the commitment of the PQ coin being spent:
-   $\mathsf{SHA256}(\mathsf{body}) = \mathtt{commitment}$.
+   $\mathsf{BLAKE2b\text{-}256}(\texttt{"ZcashIP273Script"}, \mathsf{body}) = \mathtt{commitment}$.
 
 ### Evaluation
 
@@ -720,13 +720,13 @@ has the single-key body
 and the commitment
 
 ```
-28e3c0184c4c19c99ba71f135629cc9be25f4ecd0dc8429265e1c6e6cb70012e
+40ea1dc25507b3479d9b268a47f3fd5b69abab599f6291780fb799d9ea5f1303
 ```
 
 A PQ output paying 100 ZEC to it is the 42 bytes
 
 ```
-00e40b5402000000 00 01 28e3c0184c4c19c99ba71f135629cc9be25f4ecd0dc8429265e1c6e6cb70012e
+00e40b5402000000 00 01 40ea1dc25507b3479d9b268a47f3fd5b69abab599f6291780fb799d9ea5f1303
 ```
 
 Spending it takes an input script of 7,859 bytes, which allows one check.
@@ -832,7 +832,7 @@ Folding the PQ coins into S.3 and S.4 was considered. It reaches the same
 property, but redefines two ZIP 248 digests and mixes two coin encodings
 in each.
 
-## Commitment to a script, with SHA-256
+## Commitment to a script, with BLAKE2b-256
 
 The output commits to a script and not to a key, because a key hash cannot
 express thresholds, timelocks or recovery branches.
@@ -842,8 +842,16 @@ wallet generates on its own, substituting a script requires a second
 preimage. Collisions matter when another party can influence the script
 before the address is agreed, as a dishonest participant in a multi-party
 setup could. The generic classical collision bound is about $2^{80}$ work
-for a 20-byte commitment and $2^{128}$ for SHA-256. SHA-384 would raise it
-to $2^{192}$ at 16 more bytes per output, and is left to a later format.
+for a 20-byte commitment and $2^{128}$ for a 32-byte one. A 48-byte hash
+would raise it to $2^{192}$ at 16 more bytes per output, and is left to a
+later format.
+
+The hash is BLAKE2b-256 with a personalization, as for the transaction
+digests of ZIP 244 and ZIP 248, rather than the plain SHA-256 of Bitcoin's
+pay-to-witness-script-hash. Both give the same bounds. The personalization
+"ZcashIP273Script" keeps the commitment apart from every other hash of the
+same bytes, such as a script hash of an identical script on another chain,
+and hardware signers already compute BLAKE2b for Bonsai.
 
 ## No 160-bit hashes in a body
 
@@ -851,8 +859,8 @@ A body that contains `OP_RIPEMD160`, `OP_SHA1` or `OP_HASH160` is invalid
 under rule 2 of [Evaluation]. Each produces a 160-bit result. Generic
 attacks on a 160-bit hash find a collision in about $2^{80}$ evaluations,
 and Grover's algorithm [^grover] finds a preimage in about $2^{80}$ quantum
-evaluations. For SHA-256, which the commitment uses, both figures are about
-$2^{128}$. Practical collisions are known for SHA-1 [^sha1-collision].
+evaluations. For SHA-256, and for the 32-byte commitment, both figures are
+about $2^{128}$. Practical collisions are known for SHA-1 [^sha1-collision].
 
 CPUs with SHA extensions accelerate SHA-1 and SHA-256 but not RIPEMD-160.
 On one such CPU, using one core, a 2,000,000-byte block of bodies that each
