@@ -823,21 +823,25 @@ to $2^{192}$ at 16 more bytes per output, and is left to a later format.
 
 ## No 160-bit hashes in a body
 
-A body cannot use `OP_RIPEMD160`, `OP_SHA1` or `OP_HASH160`. Each gives a
-160-bit result, so a hash lock built on one has a generic collision bound of
-about $2^{80}$ work, the bound that rules out a 20-byte commitment. SHA-1
-also has known practical collisions. RIPEMD-160 is the slowest hash a body
-can apply to arguments of up to $\mathsf{MaxArgumentBytes}$. In one
-measurement on a single core, a 2,000,000-byte block of bodies that each
-hash a copied 7,813-byte argument 85 times took 805 ms to verify with
-`OP_RIPEMD160` and 146 ms with `OP_SHA256`.
+A body that contains `OP_RIPEMD160`, `OP_SHA1` or `OP_HASH160` is invalid
+under rule 2 of [Evaluation]. Each produces a 160-bit result. Generic
+attacks on a 160-bit hash find a collision in about $2^{80}$ evaluations,
+and Grover's algorithm [^grover] finds a preimage in about $2^{80}$ quantum
+evaluations. For SHA-256, which the commitment uses, both figures are about
+$2^{128}$. Practical collisions are known for SHA-1 [^sha1-collision].
+
+CPUs with SHA extensions accelerate SHA-1 and SHA-256 but not RIPEMD-160.
+On one such CPU, using one core, a 2,000,000-byte block of bodies that each
+copy a 7,813-byte argument and hash it 85 times took 805 ms to verify with
+`OP_RIPEMD160` and 146 ms with `OP_SHA256`. A block of single-key spends
+took 15 ms. On a CPU without SHA extensions the gap is smaller.
 
 `OP_SHA256` and `OP_HASH256` remain. A hash lock that pairs with an
-`OP_HASH160` lock on another chain uses `OP_SHA256` of the same preimage,
-since a spend of either lock reveals it. $\mathsf{HASH160}(x)$ is
-$\mathsf{RIPEMD160}(\mathsf{SHA256}(x))$, so the other party can match the
-two locks from the SHA-256 digest without knowing the preimage. Legacy
-scripts keep all three opcodes.
+`OP_HASH160` lock on another chain can use `OP_SHA256` of the same
+preimage, since spending either lock reveals it. Because
+$\mathsf{HASH160}(x) = \mathsf{RIPEMD160}(\mathsf{SHA256}(x))$, the other
+party can check that the two locks match from the SHA-256 digest alone.
+Legacy scripts keep all three opcodes.
 
 ## Opcodes of their own
 
@@ -1097,6 +1101,10 @@ review yet [^draft-bonsai]. Deployment of this ZIP depends on that review.
 [^bip-0065]: [BIP 65: OP_CHECKLOCKTIMEVERIFY](https://github.com/bitcoin/bips/blob/master/bip-0065.mediawiki)
 
 [^bip-0342]: [BIP 342: Validation of Taproot Scripts](https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki)
+
+[^grover]: Lov K. Grover, [A fast quantum mechanical algorithm for database search](https://arxiv.org/abs/quant-ph/9605043), STOC 1996.
+
+[^sha1-collision]: Marc Stevens, Elie Bursztein, Pierre Karpman, Ange Albertini and Yarik Markov, [The first collision for full SHA-1](https://shattered.io/static/shattered.pdf), CRYPTO 2017.
 
 [^FIPS180]: [FIPS 180-4: Secure Hash Standard (SHS). National Institute of Standards and Technology, August 2015.](https://csrc.nist.gov/pubs/fips/180-4/upd1/final)
 
