@@ -663,6 +663,9 @@ have reason not to.
 * For each PQ input, nodes SHOULD allow up to $\mathsf{MaxInputChecks}$
   (20) signature operations, counted as in [Signature operation count],
   and up to 163 KiB (166,912 bytes) for the input script.
+* For mempool admission and relay, nodes SHOULD use a default maximum of
+  320,000 bytes for the complete serialized transaction. This limit
+  applies to all transactions, including those with no PQ inputs.
 * The limit of 4,000 signature operations per standard transaction applies
   as it does today, with each PQ input counted as in
   [Signature operation count].
@@ -986,6 +989,24 @@ arguments. For example, a 20-of-21 spend needs one additional byte for the
 empty signature slot of the non-signing key. A smaller body leaves more
 room for arguments. The transaction-wide signature operation limit and the
 fee for the encoded bytes still apply.
+
+A wallet may need four confirmed 10-of-20 coins to make one payment.
+Each input requires ten signatures over its own digest, even when the
+same ten keys authorize all four spends. With the threshold script
+described above, each input carries ten signature pushes, ten empty
+slots, and a copy of the spending script. With one P2PKH output the
+transaction occupies 316,339 bytes, leaving 3,661 bytes under the
+recommended default. A payment spending two 20-of-20 coins with one
+P2PKH output also requires forty signatures and occupies 314,517 bytes.
+A 250,000-byte limit would exclude both payments.
+
+For a payment with only 1-of-20 Bonsai inputs, one P2PKH output, and
+no other bundles, the 320,000-byte limit allows at most **36 inputs**.
+Each input contributes 8,725 bytes, including one signature push,
+nineteen empty slots, and the threshold script containing all twenty
+public keys. With the 91 bytes common to both examples, 36 inputs
+occupy 314,191 bytes and 37 inputs occupy 322,916 bytes. This bound
+depends on the transaction shape and the configured relay limit.
 
 ## Rationale for fees
 
