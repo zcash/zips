@@ -328,6 +328,12 @@ type, it MUST:
 8. Define the digest algorithm for the bundle's contribution to the authorizing
    data commitment, if authorizing data is present.
 
+9. If the authorizing data contains ``sighashInfo`` fields, define the sighash
+   variants available to the bundle's signers and the ``associatedData`` of
+   each. If sighash variant 0 has nonempty ``associatedData``, state this, and
+   state that rule 3 in `Bundle-aware parsing rules`_ does not apply to the
+   bundle.
+
 A bundle type MUST NOT permit entries in ``mAuthBundles`` unless it also permits
 entries in ``mEffectBundles``. That is, authorizing data cannot exist without
 corresponding effecting data for a given bundle type.
@@ -647,20 +653,27 @@ rules to those payloads. A full validator decodes every payload of every
 bundle in a transaction that it accepts, and so applies these rules to every
 payload.
 
-* A parser that decodes a ``vBundleData`` payload MUST consume exactly
-  ``nBundleDataLen`` bytes. The parser MUST reject the transaction if a field
-  of the payload is missing or truncated, or if bytes remain after the
-  payload's last field.
+1. A parser that decodes a ``vBundleData`` payload MUST consume exactly
+   ``nBundleDataLen`` bytes. The parser MUST reject the transaction if a field
+   of the payload is missing or truncated, or if bytes remain after the
+   payload's last field.
 
-* A parser that decodes a bundle's authorizing data MUST reject the
-  transaction if any ``sighashInfo`` field in that data has one of these
-  encodings:
+2. A parser that decodes a bundle's authorizing data MUST reject the
+   transaction if a ``sighashInfo`` field in that data has zero bytes. Such a
+   field has no ``sighashVariant``.
 
-  * zero bytes, so that the field has no ``sighashVariant``;
-  * ``sighashVariant = 0`` with nonempty ``associatedData``.
+3. The transparent, Sapling, Orchard, and Ironwood bundles at
+   ``bundleVariant = 0`` define sighash variant 0 with empty
+   ``associatedData``. A parser that decodes the authorizing data of one of
+   these bundles MUST reject the transaction if a ``sighashInfo`` field in
+   that data specifies sighash variant 0 with nonempty ``associatedData``.
 
-  Neither encoding is well-formed. The ``associatedData`` of sighash variant 0
-  is empty for every bundle type, as specified in `Sighash Variants`_.
+.. warning::
+    Bundle-aware parsing rule 3 applies only to the bundles named in it. A ZIP
+    that registers another bundle type or variant can define nonempty
+    ``associatedData`` for its sighash variant 0. A parser that applies rule 3
+    to that bundle's ``sighashInfo`` fields rejects valid transactions, so the
+    parser needs an update before it decodes that bundle.
 
 Shielded balancing values
 `````````````````````````
@@ -798,7 +811,7 @@ that the rule applies to.
 * For each bundle, every ``sighashInfo`` field in the bundle's authorizing data
   MUST specify a ``sighashVariant`` that is defined for the bundle's
   ``(bundleType, bundleVariant)`` pair. The specified ``sighashVariant`` MUST
-  be activated for the consensus epoch of the block containing the
+  be active in the consensus epoch of the block containing the
   transaction. The field's ``associatedData`` MUST have the form defined for
   that ``sighashVariant``.
 
@@ -1193,8 +1206,8 @@ Sighash Variants
 This ZIP introduces sighash algorithm variants. Where previously each
 transaction version had a single associated sighash algorithm, going forward it
 is possible for signers to use any sighash algorithm within the closed set
-specified for a given transaction version (and made available in consensus via
-network upgrades).
+specified for a given transaction version. A sighash variant can be added to
+that set, or removed from it, in a network upgrade.
 
 The sighash variant is encoded as a single byte alongside any associated data
 that the sighash algorithm variant requires (for deterministically computing the
@@ -1212,8 +1225,7 @@ signers, the ``associatedData`` that each variant requires, and the digest that
 a signature using it commits to. Those definitions are given for the bundle
 types registered by this ZIP in `Bundle Definitions`_.
 
-Variant 0 is the "commit to all effecting data" sighash algorithm. For every
-bundle type, the ``associatedData`` of variant 0 is the empty byte string.
+Variant 0 is the "commit to all effecting data" sighash algorithm.
 Other variants can define different commitments, including partial commitments
 across bundles, within a given transaction version. Consensus rules choose the
 digest algorithm for each signer based on ``sighashVariant``.
@@ -1602,6 +1614,11 @@ and that supports every protocol feature the transaction requires. A wallet
 SHOULD use the v7 transaction format only for transactions that require a
 feature that no older valid format supports.
 
+A wallet MUST NOT sign with a sighash variant that is not active in the
+consensus epoch in which it expects the transaction to be mined. If a sighash
+variant that a wallet uses is removed in a network upgrade, the wallet needs to
+be updated to use the replacement variant.
+
 Rationale for choice of transaction format
 ``````````````````````````````````````````
 
@@ -1665,9 +1682,10 @@ version. A wallet can therefore find a ``sighashInfo`` field with a nonzero
 ``sighashVariant`` that the wallet does not implement, in a bundle whose type
 and variant the wallet understands. `Parsing Rules`_ permit such a field, so
 the wallet can parse the transaction. Under `Bundle-local rules`_, a full
-validator rejects a ``sighashVariant`` that is not defined and activated for
-the bundle. A wallet that is not a full validator does not need to apply that
-``sighashVariant`` rule in order to parse the transaction.
+validator rejects a ``sighashVariant`` that is not defined for the bundle and
+active in the block's consensus epoch. A wallet that is not a full validator
+does not need to apply that ``sighashVariant`` rule in order to parse the
+transaction.
 
 A wallet cannot compute the digest for a signature that uses an unrecognized
 sighash variant. A variant 0 digest commits to effecting data and spent
