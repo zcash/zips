@@ -464,53 +464,16 @@ signer commits to the spent PQ coins through S.4b.</p>
 
 <h2 id="signedmessage"><span class="section-heading">Signed message</span><span class="section-anchor"> <a rel="bookmark" href="#signedmessage"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>A signature for a PQ input is a Bonsai signature <a href="#fn:3" title="see footnote" class="footnote"><sup>3</sup></a> over the
-message</p>
-
-<p><span class="math">\(M = \mathsf{len} \,\|\, \mathsf{ctx} \,\|\, \mathsf{digest}\)</span></p>
-
-<p>where:</p>
+<p>To sign or verify a PQ input, pass two byte strings to Bonsai <a href="#fn:3" title="see footnote" class="footnote"><sup>3</sup></a>:</p>
 
 <ul>
-<li><span class="math">\(\mathsf{digest}\)</span> is the signature digest of the input, as
-defined in <a href="#digests">Digests</a>;</li>
-<li><span class="math">\(\mathsf{ctx}\)</span> is the signing context: the ASCII string <code>ZCASH/PQ/OUT/</code>,
-then the network name, then the <code>format</code> byte and the <code>scheme</code> byte of
-the PQ coin being spent;</li>
-<li><span class="math">\(\mathsf{len}\)</span> is the length of <span class="math">\(\mathsf{ctx}\)</span> in bytes, as one byte.</li>
+<li>The message <span class="math">\(M\)</span> is the input&#8217;s signature digest as defined in <a href="#digests">Digests</a>.</li>
+<li>The context <span class="math">\(\mathsf{ctx}\)</span> is the 6-byte ASCII string <code>ZcashT</code>. It is the
+same on every network and for every format and scheme.</li>
 </ul>
 
-<p>The network name is <code>main</code> on Mainnet, <code>test</code> on Testnet and <code>regtest</code> on
-Regtest. For format 0 and scheme 1:</p>
-
-<table>
-<colgroup>
-<col />
-<col />
-</colgroup>
-
-<thead>
-<tr>
-	<th> Network </th>
-	<th> <span class="math">\(\mathsf{len} \,\|\, \mathsf{ctx}\)</span> (hex) </th>
-</tr>
-</thead>
-
-<tbody>
-<tr>
-	<td> Mainnet </td>
-	<td> <code>13 5a434153482f50512f4f55542f6d61696e 00 01</code> </td>
-</tr>
-<tr>
-	<td> Testnet </td>
-	<td> <code>13 5a434153482f50512f4f55542f74657374 00 01</code> </td>
-</tr>
-<tr>
-	<td> Regtest </td>
-	<td> <code>16 5a434153482f50512f4f55542f72656774657374 00 01</code> </td>
-</tr>
-</tbody>
-</table>
+<p>Bonsai adds the prefix <code>00 06 5a6361736854</code> internally, as specified in ZIP 274,
+yielding 40 bytes including the 32-byte digest.</p>
 
 <h2 id="spendingapqoutput"><span class="section-heading">Spending a PQ output</span><span class="section-anchor"> <a rel="bookmark" href="#spendingapqoutput"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -704,7 +667,7 @@ the spend is invalid unless all of the following hold:</li>
 <ul>
 <li> <code>pk</code> is exactly <span class="math">\(\mathsf{PublicKeyBytes}\)</span> bytes;</li>
 <li> <code>sig</code> is exactly <span class="math">\(\mathsf{SignatureBytes}\)</span> bytes;</li>
-<li> <code>sig</code> is a valid signature of the message <span class="math">\(M\)</span> of
+<li> <code>sig</code> is a valid signature of <span class="math">\(M\)</span> with the context specified in
  <a href="#signedmessage">Signed message</a> under the public key <code>pk</code>.</li>
 </ul>
 
@@ -1083,11 +1046,23 @@ one new format in which each scheme keeps its number. A single version
 number would need one new value per scheme for every such change. The
 second layer costs one byte per output.</p>
 
-<p>The signing context names both bytes. Scheme numbers may be reused across
-formats, so a context naming only the scheme would let a signature made
-under one format verify under another. The context also names the network,
-because consensus branch identifiers are scoped to a network upgrade and
-not to a network.</p>
+<p>The signing context does not commit to format and scheme.
+The signature digest already commits to the spent coin&#8217;s encoding,
+its format, scheme and commitment included, so a signature made
+under one format or scheme cannot verify under another.
+The context only names what the signature authorizes, a
+Zcash transparent spend, which keeps these signatures apart from anything
+else the same key might sign.</p>
+
+<p>The context does not name the network either. Transparent, Sapling and
+Orchard signatures sign only their signature digest, and a PQ signature
+does the same. The digest commits to the spent outpoints and coins, so a
+spend requires those coins to exist and be spendable on the verifying
+network. The digest also commits to the consensus branch identifier.
+If two networks share spendable coins and use the same branch identifier,
+the fixed context provides no additional replay protection. A network
+started from a copy of another network&#8217;s state can use a distinct branch
+identifier to separate its signatures.</p>
 
 <h2 id="inthetransparentbundlewithonesetofcoins"><span class="section-heading">In the transparent bundle, with one set of coins</span><span class="section-anchor"> <a rel="bookmark" href="#inthetransparentbundlewithonesetofcoins"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
