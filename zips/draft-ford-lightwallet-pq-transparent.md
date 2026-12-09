@@ -598,8 +598,9 @@ status, covering:
 * Assign a new 300-series ZIP number linked from the ZIP 307 cleanup pull
   request (`zcash/zips#1202` [^zips-pr-1202]), rather than folding these
   extensions into ZIP 307 directly.
-* Add `LightdInfo.pqCompactSupport` (field `20`) to
-  `zcash/lightwallet-protocol#39` [^lwp-pr-39] and server implementations.
+* Wire `LightdInfo.pqCompactSupport` (field `20`, added in
+  `zcash/lightwallet-protocol#39` [^lwp-pr-39] and `v0.7.0-pq.1`) into
+  server implementations.
 * Coordinate mixed legacy and PQ pagination in `GetAddressUtxos` and
   `GetAddressUtxosStream` with draft `zcash/lightwallet-protocol#36`
   [^lwp-pr-36] (applying complete-height pagination once to the
@@ -609,8 +610,10 @@ status, covering:
 
 # Reference implementation
 
-* Protobuf schema: `zcash/lightwallet-protocol#39` [^lwp-pr-39] (`ea21621a`;
-  `LightdInfo.pqCompactSupport` field `20` pending)
+* Protobuf schema: `zcash/lightwallet-protocol#39` [^lwp-pr-39] (`a6adce6`),
+  tagged in the `zcashlabs` fork as
+  <https://github.com/zcashlabs/lightwallet-protocol/releases/tag/v0.7.0-pq.1>
+  (`8be776d`)
 * `lightwalletd`: <https://github.com/zcashlabs/lightwalletd> (`71e29867`,
   compact PQ and address-indexed PQ profiles)
 * `ztreamer`: <https://github.com/zcashlabs/ztreamer> (`4f541e86`,
