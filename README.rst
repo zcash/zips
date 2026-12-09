@@ -171,6 +171,7 @@ written.
     <tr> <td><span class="reserved">260</span></td> <td class="left"><a class="reserved" href="zips/zip-0260.md">Extending Block Messages with Additional Authentication Data</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/522">zips#522</a></td>
     <tr> <td><span class="reserved">270</span></td> <td class="left"><a class="reserved" href="zips/zip-0270.md">Key Rotation for Tracked Signing Keys</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1047">zips#1047</a></td>
     <tr> <td>273</td> <td class="left"><a href="zips/zip-0273.md">Post-Quantum Transparent Protocol</a></td> <td>Draft</td> <td class="left"></td>
+    <tr> <td>274</td> <td class="left"><a href="zips/zip-0274.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td>280</td> <td class="left"><a href="zips/zip-0280.md">Deployment of the NU8 Network Upgrade</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td>302</td> <td class="left"><a href="zips/zip-0302.rst">Standardized Memo Field Format</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/366">zips#366</a></td>
     <tr> <td>304</td> <td class="left"><a href="zips/zip-0304.rst">Sapling Address Signatures</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/345">zips#345</a></td>
@@ -191,6 +192,7 @@ written.
     <tr> <td>325</td> <td class="left"><a href="zips/zip-0325.md">Account Metadata Keys</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1233">zips#1233</a></td>
     <tr> <td>326</td> <td class="left"><a href="zips/zip-0326.md">NU6.3 Consequences for Wallets</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1318">zips#1318</a></td>
     <tr> <td><span class="reserved">332</span></td> <td class="left"><a class="reserved" href="zips/zip-0332.rst">Wallet Recovery from zcashd HD Seeds</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/675">zips#675</a></td>
+    <tr> <td>333</td> <td class="left"><a href="zips/zip-0333.md">Post-Quantum Transparent Key and Address Derivation</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td><span class="reserved">339</span></td> <td class="left"><a class="reserved" href="zips/zip-0339.rst">Wallet Recovery Words</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/364">zips#364</a></td>
     <tr> <td><span class="reserved">350</span></td> <td class="left"><a class="reserved" href="zips/zip-0350.md">Bech32m</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/484">zips#484</a></td>
     <tr> <td>400</td> <td class="left"><a href="zips/zip-0400.rst">Wallet.dat format</a></td> <td>Draft</td> <td class="left"></td>
@@ -341,6 +343,7 @@ Index of ZIPs
     <tr> <td><span class="reserved">270</span></td> <td class="left"><a class="reserved" href="zips/zip-0270.md">Key Rotation for Tracked Signing Keys</a></td> <td>Reserved</td>
     <tr> <td>271</td> <td class="left"><a href="zips/zip-0271.md">Dev Fund Extension and One-Time Disbursement</a></td> <td>Final</td>
     <tr> <td>273</td> <td class="left"><a href="zips/zip-0273.md">Post-Quantum Transparent Protocol</a></td> <td>Draft</td>
+    <tr> <td>274</td> <td class="left"><a href="zips/zip-0274.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td>Draft</td>
     <tr> <td>280</td> <td class="left"><a href="zips/zip-0280.md">Deployment of the NU8 Network Upgrade</a></td> <td>Draft</td>
     <tr> <td>300</td> <td class="left"><a href="zips/zip-0300.rst">Cross-chain Atomic Transactions</a></td> <td>Proposed</td>
     <tr> <td>301</td> <td class="left"><a href="zips/zip-0301.rst">Zcash Stratum Protocol</a></td> <td>Active</td>
@@ -370,6 +373,7 @@ Index of ZIPs
     <tr> <td>325</td> <td class="left"><a href="zips/zip-0325.md">Account Metadata Keys</a></td> <td>Draft</td>
     <tr> <td>326</td> <td class="left"><a href="zips/zip-0326.md">NU6.3 Consequences for Wallets</a></td> <td>Draft</td>
     <tr> <td><span class="reserved">332</span></td> <td class="left"><a class="reserved" href="zips/zip-0332.rst">Wallet Recovery from zcashd HD Seeds</a></td> <td>Reserved</td>
+    <tr> <td>333</td> <td class="left"><a href="zips/zip-0333.md">Post-Quantum Transparent Key and Address Derivation</a></td> <td>Draft</td>
     <tr> <td><span class="reserved">339</span></td> <td class="left"><a class="reserved" href="zips/zip-0339.rst">Wallet Recovery Words</a></td> <td>Reserved</td>
     <tr> <td><span class="reserved">350</span></td> <td class="left"><a class="reserved" href="zips/zip-0350.md">Bech32m</a></td> <td>Reserved</td>
     <tr> <td>374</td> <td class="left"><a href="zips/zip-0374.md">Partially Created Zcash Transaction Format</a></td> <td>[Revision 0] Draft</td>
