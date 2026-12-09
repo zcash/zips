@@ -328,6 +328,12 @@ type, it MUST:
 8. Define the digest algorithm for the bundle's contribution to the authorizing
    data commitment, if authorizing data is present.
 
+9. If the authorizing data contains ``sighashInfo`` fields, define the sighash
+   variants available to the bundle's signers and the ``associatedData`` of
+   each. If sighash variant 0 has nonempty ``associatedData``, state this, and
+   state that rule 3 in `Bundle-aware parsing rules`_ does not apply to the
+   bundle.
+
 A bundle type MUST NOT permit entries in ``mAuthBundles`` unless it also permits
 entries in ``mEffectBundles``. That is, authorizing data cannot exist without
 corresponding effecting data for a given bundle type.
@@ -598,10 +604,10 @@ Parsing Rules
 -------------
 
 The rules in this section are requirements on the byte encoding of a v7
-transaction. A byte stream that violates any of these rules is not a
-well-formed v7 transaction and MUST be rejected by any parser, regardless
-of which bundle types the parser understands. Enforcement of these rules
-is what makes it safe for a wallet to parse, identify, and compute the
+transaction. A byte stream that violates any rule in the following list is
+not a well-formed v7 transaction and MUST be rejected by any parser,
+regardless of which bundle types the parser understands. Enforcement of these
+rules is what makes it safe for a wallet to parse, identify, and compute the
 transaction identifier for a transaction containing bundle types that the
 wallet does not itself implement.
 
@@ -635,6 +641,39 @@ Sapling, Orchard, Ironwood, and fee bundles, respectively. In v7 transactions,
 $\mathsf{CoinbaseBundleId} = 1$, $\mathsf{SaplingBundleId} = 2$,
 $\mathsf{OrchardBundleId} = 3$, $\mathsf{IronwoodBundleId} = 4$, and
 $\mathsf{FeeBundleId} = 5$ as defined in the table above.
+
+Bundle-aware parsing rules
+``````````````````````````
+
+The rules in this subsection apply only to a parser that decodes a bundle's
+``vBundleData`` payloads. A parser that does not understand a bundle's type
+and variant does not decode that bundle's payloads. Such a parser reads each
+of those payloads as ``nBundleDataLen`` opaque bytes, and does not apply these
+rules to those payloads. A full validator decodes every payload of every
+bundle in a transaction that it accepts, and so applies these rules to every
+payload.
+
+1. A parser that decodes a ``vBundleData`` payload MUST consume exactly
+   ``nBundleDataLen`` bytes. The parser MUST reject the transaction if a field
+   of the payload is missing or truncated, or if bytes remain after the
+   payload's last field.
+
+2. A parser that decodes a bundle's authorizing data MUST reject the
+   transaction if a ``sighashInfo`` field in that data has zero bytes. Such a
+   field has no ``sighashVariant``.
+
+3. The transparent, Sapling, Orchard, and Ironwood bundles at
+   ``bundleVariant = 0`` define sighash variant 0 with empty
+   ``associatedData``. A parser that decodes the authorizing data of one of
+   these bundles MUST reject the transaction if a ``sighashInfo`` field in
+   that data specifies sighash variant 0 with nonempty ``associatedData``.
+
+.. warning::
+    Bundle-aware parsing rule 3 applies only to the bundles named in it. A ZIP
+    that registers another bundle type or variant can define nonempty
+    ``associatedData`` for its sighash variant 0. A parser that applies rule 3
+    to that bundle's ``sighashInfo`` fields rejects valid transactions, so the
+    parser needs an update before it decodes that bundle.
 
 Shielded balancing values
 `````````````````````````
@@ -768,6 +807,13 @@ that the rule applies to.
 
 * Every Sapling, Orchard, or Ironwood effecting bundle MUST have a corresponding
   entry in ``mAuthBundles``.
+
+* For each bundle, every ``sighashInfo`` field in the bundle's authorizing data
+  MUST specify a ``sighashVariant`` that is defined for the bundle's
+  ``(bundleType, bundleVariant)`` pair. The specified ``sighashVariant`` MUST
+  be active in the consensus epoch of the block containing the
+  transaction. The field's ``associatedData`` MUST have the form defined for
+  that ``sighashVariant``.
 
 * A coinbase transaction MUST NOT spend any transparent output. If a
   transparent bundle is present in a coinbase transaction, its effecting data
@@ -1160,8 +1206,8 @@ Sighash Variants
 This ZIP introduces sighash algorithm variants. Where previously each
 transaction version had a single associated sighash algorithm, going forward it
 is possible for signers to use any sighash algorithm within the closed set
-specified for a given transaction version (and made available in consensus via
-network upgrades).
+specified for a given transaction version. A sighash variant can be added to
+that set, or removed from it, in a network upgrade.
 
 The sighash variant is encoded as a single byte alongside any associated data
 that the sighash algorithm variant requires (for deterministically computing the
@@ -1568,6 +1614,11 @@ and that supports every protocol feature the transaction requires. A wallet
 SHOULD use the v7 transaction format only for transactions that require a
 feature that no older valid format supports.
 
+A wallet MUST NOT sign with a sighash variant that is not active in the
+consensus epoch in which it expects the transaction to be mined. If a sighash
+variant that a wallet uses is removed in a network upgrade, the wallet needs to
+be updated to use the replacement variant.
+
 Rationale for choice of transaction format
 ``````````````````````````````````````````
 
@@ -1625,6 +1676,22 @@ Recognizing a bundle type identifies the affected value pool or protocol
 component, but does not imply that the wallet understands or can operate
 under the semantics of an unsupported variant.
 
+A new sighash variant for an existing ``(bundleType, bundleVariant)`` pair
+can become available in a later network upgrade, without a new transaction
+version. A wallet can therefore find a ``sighashInfo`` field with a nonzero
+``sighashVariant`` that the wallet does not implement, in a bundle whose type
+and variant the wallet understands. `Parsing Rules`_ permit such a field, so
+the wallet can parse the transaction. Under `Bundle-local rules`_, a full
+validator rejects a ``sighashVariant`` that is not defined for the bundle and
+active in the block's consensus epoch. A wallet that is not a full validator
+does not need to apply that ``sighashVariant`` rule in order to parse the
+transaction.
+
+A wallet cannot compute the digest for a signature that uses an unrecognized
+sighash variant. A variant 0 digest commits to effecting data and spent
+outputs, but not to authorizing data. A wallet can therefore still compute
+the digest for each signature whose ``sighashInfo`` specifies variant 0.
+
 A wallet MUST NOT construct or sign a transaction containing a bundle type or
 variant that it does not fully understand.
 
@@ -1651,11 +1718,6 @@ sequences take their lengths from the effecting data:
 * ``vOutputProofsSapling`` has ``nOutputsSapling`` elements;
 * in each Orchard protocol bundle, ``vSpendAuthSigsOrchard`` has
   ``nActionsOrchard`` elements.
-
-Decoding a recognized ``vBundleData`` payload MUST consume exactly
-``nBundleDataLen`` bytes; missing fields, truncated fields, or trailing bytes
-MUST cause rejection. Unsupported payloads are treated as opaque byte arrays
-of their declared lengths.
 
 Transparent Bundle
 ``````````````````
@@ -1789,6 +1851,9 @@ authorize spending of the referenced transparent inputs.
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
 |``varies``                   |``pq_in_auth``            |``TransparentInputAuth[pq_in_count]``   |PQ records in pq_in_effecting order.                                 |
 +-----------------------------+--------------------------+----------------------------------------+---------------------------------------------------------------------+
+
+The element ``tx_in_auth[i]`` corresponds to the transparent input
+``tx_in_effecting[i]`` in the effecting data.
 
 The element ``pq_in_auth[i]`` corresponds to the PQ input
 ``pq_in_effecting[i]`` in the effecting data.
@@ -2280,9 +2345,15 @@ Sapling Signature (``SaplingSignature``)
 |                             |                              |                                  |depending on context.                              |
 +-----------------------------+------------------------------+----------------------------------+---------------------------------------------------+
 
-The 1:1 correspondences between Sapling authorizing-data elements and the
-elements of the corresponding effecting data are required by the parsing
-rules in `Parsing Rules`_.
+In a Sapling bundle, authorizing-data elements and effecting-data elements
+correspond by index:
+
+* the proof at index $i$ in ``vSpendProofsSapling`` and the signature
+  ``vSpendAuthSigsSapling[i]`` correspond to the Spend ``vSpendsSapling[i]``;
+* the proof at index $i$ in ``vOutputProofsSapling`` corresponds to the
+  Output ``vOutputsSapling[i]``.
+
+The lengths of these sequences are given in `Bundle Definitions`_.
 
 Sapling Sighash Algorithms
 ''''''''''''''''''''''''''
@@ -2564,9 +2635,15 @@ Orchard Signature (``OrchardSignature``)
 |                             |                              |                                  |depending on context.                              |
 +-----------------------------+------------------------------+----------------------------------+---------------------------------------------------+
 
-The 1:1 correspondences between the authorizing-data elements of an Orchard
-protocol bundle and the elements of the corresponding effecting data are
-required by the parsing rules in `Parsing Rules`_.
+In an Orchard protocol bundle, authorizing-data elements and effecting-data
+elements correspond by index:
+
+* the signature ``vSpendAuthSigsOrchard[i]`` corresponds to the action
+  ``vActionsOrchard[i]``;
+* the proofs aggregated in ``proofsOrchard`` are ordered so that the proof at
+  index $i$ corresponds to the action ``vActionsOrchard[i]``.
+
+The length of ``vSpendAuthSigsOrchard`` is given in `Bundle Definitions`_.
 
 Orchard Protocol Sighash Algorithms
 '''''''''''''''''''''''''''''''''''
