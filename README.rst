@@ -171,6 +171,7 @@ written.
     <tr> <td><span class="reserved">260</span></td> <td class="left"><a class="reserved" href="zips/zip-0260.md">Extending Block Messages with Additional Authentication Data</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/522">zips#522</a></td>
     <tr> <td><span class="reserved">270</span></td> <td class="left"><a class="reserved" href="zips/zip-0270.md">Key Rotation for Tracked Signing Keys</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1047">zips#1047</a></td>
     <tr> <td>273</td> <td class="left"><a href="zips/zip-0273.md">Post-Quantum Transparent Protocol</a></td> <td>Draft</td> <td class="left"></td>
+    <tr> <td>274</td> <td class="left"><a href="zips/zip-0274.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td>280</td> <td class="left"><a href="zips/zip-0280.md">Deployment of the NU8 Network Upgrade</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td>302</td> <td class="left"><a href="zips/zip-0302.rst">Standardized Memo Field Format</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/366">zips#366</a></td>
     <tr> <td>304</td> <td class="left"><a href="zips/zip-0304.rst">Sapling Address Signatures</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/345">zips#345</a></td>
@@ -229,7 +230,6 @@ be deleted.
     <tr> <td class="left">draft-mcgee-keyholders-organizations</td> <td class="left"><a href="zips/draft-mcgee-keyholders-organizations.md">Update to ZIP 1016 & ZIP 271: Key-Holder Organizations</a></td> <td class="left"><a href="URL TBD">URL TBD</a></td>
     <tr> <td class="left">draft-nuttycom-deferred-broadcast-sighash</td> <td class="left"><a href="zips/draft-nuttycom-deferred-broadcast-sighash.md">Sighash Variant for Deferred Broadcast</a></td> <td class="left"></td>
     <tr> <td class="left">draft-str4d-orchard-balance-proof</td> <td class="left"><a href="zips/draft-str4d-orchard-balance-proof.md">Air drops, Proof-of-Balance, and Stake-weighted Polling</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1229">zips#1229</a></td>
-    <tr> <td class="left">draft-valargroup-post-quantum-transparent-signature</td> <td class="left"><a href="zips/draft-valargroup-post-quantum-transparent-signature.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td class="left"></td>
   </table></embed>
 
 Withdrawn, Rejected, or Obsolete ZIPs
@@ -342,6 +342,7 @@ Index of ZIPs
     <tr> <td><span class="reserved">270</span></td> <td class="left"><a class="reserved" href="zips/zip-0270.md">Key Rotation for Tracked Signing Keys</a></td> <td>Reserved</td>
     <tr> <td>271</td> <td class="left"><a href="zips/zip-0271.md">Dev Fund Extension and One-Time Disbursement</a></td> <td>Final</td>
     <tr> <td>273</td> <td class="left"><a href="zips/zip-0273.md">Post-Quantum Transparent Protocol</a></td> <td>Draft</td>
+    <tr> <td>274</td> <td class="left"><a href="zips/zip-0274.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td>Draft</td>
     <tr> <td>280</td> <td class="left"><a href="zips/zip-0280.md">Deployment of the NU8 Network Upgrade</a></td> <td>Draft</td>
     <tr> <td>300</td> <td class="left"><a href="zips/zip-0300.rst">Cross-chain Atomic Transactions</a></td> <td>Proposed</td>
     <tr> <td>301</td> <td class="left"><a href="zips/zip-0301.rst">Zcash Stratum Protocol</a></td> <td>Active</td>
