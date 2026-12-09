@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ZIP 333: Post-Quantum Transparent Key and Address Derivation</title>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/katex.min.css" integrity="sha384-fgYS3VC1089n2J3rVcEbXDHlnDLQ9B2Y1hvpQ720q1NvxCduQqT4JoGc4u2QCnzE" crossorigin="anonymous">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/katex.min.js" integrity="sha384-YPHNAPyrxGS8BNnA7Q4ommqra8WQPEjooVSLzFgwgs8OXJBvadbyvx4QpfiFurGr" crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/contrib/auto-render.min.js" integrity="sha384-JKXHIJf8PKPyDFptuKZoUyMRQJAmQKj4B4xyOca62ebJhciMYGiDdq/9twUUWyZH" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<pre><code>ZIP: 333
+Title: Post-Quantum Transparent Key and Address Derivation
+Owners: Kris Nuttycombe &lt;kris@nutty.land&gt;
+Credits: Roman Akhtariev
+         Evan Forbes
+Status: Draft
+Category: Wallet
+Created: 2026-12-06
+License: MIT
+Pull-Request: &lt;<a href="https://github.com/zcash/zips/pull/1521">https://github.com/zcash/zips/pull/1521</a>&gt;
+</code></pre>
+
+<h1 id="terminology"><span class="section-heading">Terminology</span><span class="section-anchor"> <a rel="bookmark" href="#terminology"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<p>The key words &#8220;MUST&#8221;, &#8220;MUST NOT&#8221;, &#8220;SHOULD&#8221;, &#8220;SHOULD NOT&#8221;, &#8220;RECOMMENDED&#8221; and
+&#8220;MAY&#8221; in this document are to be interpreted as described in BCP 14
+<a href="#fn:1" id="fnref:1" title="see footnote" class="footnote"><sup>1</sup></a> when, and only when, they appear in all capitals.</p>
+
+<p>The terms &#8220;Mainnet&#8221;, &#8220;Testnet&#8221;, &#8220;Regtest&#8221;, &#8220;block chain&#8221; and &#8220;expiry height&#8221;
+are to be interpreted as described in the Zcash Protocol Specification
+<a href="#fn:2" id="fnref:2" title="see footnote" class="footnote"><sup>2</sup></a>.</p>
+
+<p>The terms &#8220;wallet seed&#8221;, &#8220;account&#8221; and &#8220;registered key derivation&#8221; are to be
+interpreted as described in ZIP 32 <a href="#fn:3" id="fnref:3" title="see footnote" class="footnote"><sup>3</sup></a>. The terms &#8220;Unified Address&#8221;,
+&#8220;Unified Incoming Viewing Key&#8221; (UIVK), &#8220;Unified Full Viewing Key&#8221; (UFVK),
+&#8220;Receiver&#8221; and &#8220;diversifier index&#8221; are to be interpreted as described in
+ZIP 316 <a href="#fn:4" id="fnref:4" title="see footnote" class="footnote"><sup>4</sup></a>. This document writes &#8220;receiver&#8221; for a ZIP 316 Receiver.</p>
+
+<p>The following terms come from other ZIPs:</p>
+
+<p>Bonsai</p>
+
+<p>:The hash-based signature scheme specified in ZIP 274 <a href="#fn:5" id="fnref:5" title="see footnote" class="footnote"><sup>5</sup></a>.
+</p>
+
+<p>Mode</p>
+
+<p>:The input to Bonsai key generation that selects the regular or the
+high-volume parameters <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.
+</p>
+
+<p>Signing budget</p>
+
+<p>:The number of signatures that one Bonsai key can make at its stated
+security level <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.
+</p>
+
+<p>PQ receiver</p>
+
+<p>:A receiver with typecode <code>0x04</code>, as specified in ZIP 273 <a href="#fn:6" id="fnref:6" title="see footnote" class="footnote"><sup>6</sup></a>.
+Its data is a <code>scheme</code> byte and a 32-byte <code>commitment</code>.
+</p>
+
+<p>Body</p>
+
+<p>:The script that a PQ output commits to, as specified in ZIP 273
+<a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>.
+</p>
+
+<p>Single-key body</p>
+
+<p>:The body <span class="math">\(\mathtt{0x28} \,\|\, \mathsf{pk} \,\|\, \mathtt{0xba}\)</span> for a
+Bonsai public key <span class="math">\(\mathsf{pk}\)</span> <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>.
+</p>
+
+<p>PQ list</p>
+
+<p>:The UIVK item with typecode <code>0x04</code> <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>. It holds
+<span class="math">\(N \geq 1\)</span> entries <span class="math">\(e_0, \ldots, e_{N-1}\kern-0.05em\textsf{.}\)</span> Each entry is the data of one
+PQ receiver.
+</p>
+
+<p>This document defines the following terms:</p>
+
+<p>Signer</p>
+
+<p>:A party that holds a wallet seed, derives keys from it and signs
+transactions with those keys. A wallet application can be its own signer,
+or it can use a separate device as its signer.
+</p>
+
+<p>Full wallet</p>
+
+<p>:A wallet that has a signer for an account. A full wallet obtains the
+Bonsai public keys of the account from its signer.
+</p>
+
+<p>Watch-only wallet</p>
+
+<p>:A wallet that holds a UIVK for an account and has no signer for that
+account.
+</p>
+
+<p>Signing request</p>
+
+<p>:The data that a full wallet gives its signer so that the signer can sign
+a transaction.
+</p>
+
+<p>Scope</p>
+
+<p>:A number that separates the keys of an account by their use. Keys in
+scope 0, the <em>external scope</em>, are for receivers that a wallet gives out.
+Keys in scope 1, the <em>internal scope</em>, are for receivers that a wallet
+pays change to.
+</p>
+
+<p>Key index</p>
+
+<p>:The number of a key within one account and scope, from <span class="math">\(0\)</span> to
+<span class="math">\(2^{31} - 1\)</span> inclusive.
+</p>
+
+<p>Key origin</p>
+
+<p>:The tuple of network, account, scope, key index, scheme and mode that
+identifies one PQ key.
+</p>
+
+<p>Watch</p>
+
+<p>:A wallet watches a receiver when it looks for payments to that receiver.
+</p>
+
+<p>Confirmations</p>
+
+<p>:For a block in the block chain that a wallet has scanned, the number of
+blocks from that block to the last block of that chain. The count
+includes both of those blocks. A mined transaction has the confirmations
+of the block that contains it.
+</p>
+
+<p>Settled payment</p>
+
+<p>:A payment to a receiver by a transaction with at least
+<span class="math">\(\mathsf{SettlementDepth}\)</span> confirmations.
+</p>
+
+<p>Window</p>
+
+<p>:For one account and scope, the range of key indices
+<span class="math">\([\mathit{start}, \mathit{start} + W)\)</span> that the section <a href="#window">Window</a> defines.
+The <em>window end</em> is <span class="math">\(\mathit{start} + W\kern-0.05em\textsf{.}\)</span>
+</p>
+
+<p>Issued</p>
+
+<p>:An external key index is issued once the wallet has displayed or sent its
+receiver to any person or party, or once the wallet has seen a
+transaction, mined or not, that pays its receiver.
+</p>
+
+<p>Reserved</p>
+
+<p>:An internal key index is reserved from the time a wallet creates a
+transaction that pays change to the index, until a release condition in
+<a href="#reservationofinternalkeyindices">Reservation of internal key indices</a> holds.
+</p>
+
+<p>Signed</p>
+
+<p>:A transaction is signed once any signer has signed any of its inputs.
+</p>
+
+<h1 id="abstract"><span class="section-heading">Abstract</span><span class="section-anchor"> <a rel="bookmark" href="#abstract"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<p>This ZIP specifies how a Zcash wallet derives post-quantum (PQ) transparent
+keys from a wallet seed. It also specifies how the wallet derives a PQ
+receiver from each key, and how the wallet chooses which keys to give out
+and to watch.</p>
+
+<p>Keys come from a ZIP 32 registered subtree. The derivation path separates
+the keys of an account into an external scope and an internal scope. The
+wallet gives out receivers of the external scope, and pays change to
+receivers of the internal scope. The Unified Address at diversifier index
+<span class="math">\(j\)</span> holds the receiver of external key <span class="math">\(j\kern-0.05em\textsf{.}\)</span> Entry <span class="math">\(j\)</span> of an exported PQ
+list holds the same receiver, so a full wallet and a watch-only wallet
+derive the same address at each index.</p>
+
+<p>No party can derive a Bonsai public key from public data. A wallet that
+restores an account from the seed therefore cannot search an unbounded
+range of keys. Under this ZIP, a wallet gives out keys only below the end of
+a window. Only settled payments determine where the window starts. A wallet
+restored from the seed then watches every key that the original wallet gave
+out.</p>
+
+<p>Key generation takes several seconds on some hardware signers. This
+version of the ZIP therefore adds the rules in <a href="#initialrestrictions">Initial restrictions</a>. Under
+those rules, a wallet uses no key in the internal scope, and pays change to
+an external receiver that it has already issued. A wallet that follows the
+recommendation in <a href="#initialrestrictions">Initial restrictions</a> issues only external key index 0
+of each account. The owners of this ZIP intend to remove these rules in a
+later revision.</p>
+
+<h1 id="motivation"><span class="section-heading">Motivation</span><span class="section-anchor"> <a rel="bookmark" href="#motivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<p>ZIP 273 <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a> defines transparent outputs that only a Bonsai signature
+can spend. It also defines a Unified Address receiver and a UIVK item for
+such outputs. ZIP 274 <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a> defines key generation from secret inputs.
+It does not specify how a wallet derives those inputs from a seed. Without a
+common derivation, a wallet that restores a seed with a different
+implementation does not find the funds that the original wallet received.</p>
+
+<p>Four properties of these keys need rules that ZIP 32 and BIP 44 <a href="#fn:7" id="fnref:7" title="see footnote" class="footnote"><sup>7</sup></a>
+do not give:</p>
+
+<ul>
+<li>No party can derive a Bonsai public key from public data. A full wallet
+holds only the public keys that its signer has given it. A watch-only
+wallet holds only the receivers in its PQ list. A restore therefore needs
+a bound on the keys that the original wallet gave out, and the restore
+must be able to compute that bound from the block chain.</li>
+<li>Suppose that a wallet computes such a bound from mined payments. A chain
+reorganization can remove a mined payment. The wallet may already have
+given out receivers beyond the bound that the remaining payments give,
+and a later restore does not watch those receivers.</li>
+<li>A wallet that holds funds in PQ outputs pays change to its own PQ
+receivers. A hardware signer shows its user each payment to the user&#8217;s
+own external receivers. The signer needs a way to tell change apart from
+such a payment.</li>
+<li>Under ZIP 273, diversifier index <span class="math">\(j\)</span> selects entry <span class="math">\(j\)</span> of a PQ list. A
+full wallet and a watch-only wallet show the same address for index <span class="math">\(j\)</span>
+only if the full wallet places the receivers of its keys at the same
+indices.</li>
+</ul>
+
+<h1 id="privacyimplications"><span class="section-heading">Privacy Implications</span><span class="section-anchor"> <a rel="bookmark" href="#privacyimplications"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<ul>
+<li>A party that holds a PQ list can link all of its entries to one account,
+and so can link the payments to those receivers.</li>
+<li>Internal-scope receivers never appear in a Unified Address or a PQ list.
+A watch-only wallet sees the spends of the coins that it watches, because
+outpoints are public. It does not see change that returns to the wallet.</li>
+<li>An Orchard receiver in a Unified Address with a PQ receiver uses the same
+diversifier index as the PQ receiver. Suppose the wallet has also shown
+the Orchard receiver at that index in another address. An observer who
+holds both addresses can then link them.</li>
+<li>A wallet that asks a server for the payments to each watched receiver
+reveals its watched receivers to that server. The window bounds the
+number of receivers that the server can link in this way.</li>
+<li>Every party can link the payments to one reused receiver, because the
+block chain records each payment publicly.</li>
+<li>Under the rules in <a href="#initialrestrictions">Initial restrictions</a>, a wallet that issues only
+external key index 0 of an account also pays the account&#8217;s change to the
+receiver of that index. Every party can then link each payment to that
+receiver and each change output to that receiver to each other. A
+watch-only wallet with a PQ list for the account sees those change
+outputs.</li>
+</ul>
+
+<h1 id="requirements"><span class="section-heading">Requirements</span><span class="section-anchor"> <a rel="bookmark" href="#requirements"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<ul>
+<li>A software wallet and a hardware signer derive the same key and the same
+receiver from the same seed and key origin.</li>
+<li>No party can compute a key at one key origin from keys at other key
+origins without the seed. The one exception is a Testnet origin and a
+Regtest origin that agree in every other field: they give the same key.</li>
+<li>A signer can recognize a change output from its key origin.</li>
+<li>A full wallet and a watch-only wallet derive the same Unified Address at
+each diversifier index below the length of the watch-only wallet&#8217;s PQ
+list.</li>
+<li>A wallet restored from the seed watches every receiver that the original
+wallet gave out or paid change to.</li>
+<li>A change of the window size or the settlement depth changes no key.</li>
+</ul>
+
+<h1 id="non-requirements"><span class="section-heading">Non-requirements</span><span class="section-anchor"> <a rel="bookmark" href="#non-requirements"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<ul>
+<li>Bodies other than the single-key body, such as threshold bodies for
+multisignature wallets.</li>
+<li>The protocol by which a wallet finds payments to its receivers.</li>
+<li>Accounting for the signing budget of a Bonsai key. The draft ZIP
+&#8220;Post-Quantum Transparent Wallets: Rules and Conformance Properties&#8221;
+<a href="#fn:8" id="fnref:8" title="see footnote" class="footnote"><sup>8</sup></a> covers it.</li>
+<li>Keys that do not come from a wallet seed, such as imported keys.</li>
+</ul>
+
+<h1 id="specification"><span class="section-heading">Specification</span><span class="section-anchor"> <a rel="bookmark" href="#specification"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<h2 id="parameters"><span class="section-heading">Parameters</span><span class="section-anchor"> <a rel="bookmark" href="#parameters"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A provisional value in the following table can change before this ZIP
+leaves Draft status.</p>
+
+<table>
+<colgroup>
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Name </th>
+	<th> Value </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <span class="math">\(\mathsf{ContextString}\)</span> </td>
+	<td> The 25 ASCII bytes <code>Zcash PQ transparent keys</code>, with no terminating zero byte. Provisional. </td>
+</tr>
+<tr>
+	<td> <span class="math">\(\mathsf{SettlementDepth}\)</span> </td>
+	<td> 100 blocks. Provisional. </td>
+</tr>
+<tr>
+	<td> <span class="math">\(W_\mathsf{external}\)</span> </td>
+	<td> 10. Provisional. </td>
+</tr>
+<tr>
+	<td> <span class="math">\(W_\mathsf{internal}\)</span> </td>
+	<td> 5. Provisional. </td>
+</tr>
+</tbody>
+</table>
+
+<h2 id="keyorigin"><span class="section-heading">Key origin</span><span class="section-anchor"> <a rel="bookmark" href="#keyorigin"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A key origin has the following fields. This ZIP assigns the numeric values
+of <span class="math">\(\mathit{scope}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathit{scheme}\)</span> and <span class="math">\(\mathit{mode}\kern-0.05em\textsf{.}\)</span></p>
+
+<table>
+<colgroup>
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Values </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <span class="math">\(\mathit{network}\)</span> </td>
+	<td> Mainnet, Testnet or Regtest </td>
+</tr>
+<tr>
+	<td> <span class="math">\(\mathit{account}\)</span> </td>
+	<td> The ZIP 32 account, from <span class="math">\(0\)</span> to <span class="math">\(2^{31} - 1\)</span> inclusive </td>
+</tr>
+<tr>
+	<td> <span class="math">\(\mathit{scope}\)</span> </td>
+	<td> 0 for the external scope, 1 for the internal scope </td>
+</tr>
+<tr>
+	<td> <span class="math">\(\mathit{index}\)</span> </td>
+	<td> The key index, from <span class="math">\(0\)</span> to <span class="math">\(2^{31} - 1\)</span> inclusive </td>
+</tr>
+<tr>
+	<td> <span class="math">\(\mathit{scheme}\)</span> </td>
+	<td> 1, for Bonsai </td>
+</tr>
+<tr>
+	<td> <span class="math">\(\mathit{mode}\)</span> </td>
+	<td> 0 for regular, 1 for high-volume </td>
+</tr>
+</tbody>
+</table>
+
+<p>The coin type <span class="math">\(\mathit{coin\_type}\)</span> of a key origin is the SLIP 44 coin type
+<a href="#fn:9" id="fnref:9" title="see footnote" class="footnote"><sup>9</sup></a> of its network: 133 on Mainnet, and 1 on Testnet and Regtest.</p>
+
+<p>A wallet MUST give the PQ keys of an account the same account number as the
+shielded keys of that account.</p>
+
+<p>All keys of one account use one mode. The following rules apply to the mode
+of an account:</p>
+
+<ul>
+<li>A wallet MUST use the regular mode for an account unless its user has
+chosen the high-volume mode for that account.</li>
+<li>A wallet MUST record the mode of each account.</li>
+<li>A wallet that restores an account from the seed MUST use the regular mode
+for that account unless its user states that the account uses the
+high-volume mode.</li>
+</ul>
+
+<h2 id="keyderivation"><span class="section-heading">Key derivation</span><span class="section-anchor"> <a rel="bookmark" href="#keyderivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>The keys of this ZIP form the ZIP 32 Registered Key Derivation tree
+<a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a> with the following parameters:</p>
+
+<ul>
+<li><span class="math">\(\mathsf{ContextString}\kern-0.05em\textsf{,}\)</span> as given in <a href="#parameters">Parameters</a></li>
+<li><span class="math">\(\mathsf{ZipNumber} = 333\)</span></li>
+</ul>
+
+<p>For a wallet seed <span class="math">\(\mathit{seed}\)</span> and a key origin, let <span class="math">\(\mathit{tag}\)</span> be
+the 2 bytes <span class="math">\([\mathit{scheme}, \mathit{mode}]\kern-0.05em\textsf{,}\)</span> in that order. A signer
+derives the 64-byte cryptovalue <span class="math">\(C\)</span> of the key origin
+<a href="#fn:11" id="fnref:11" title="see footnote" class="footnote"><sup>11</sup></a> as:</p>
+
+<p><span class="math">\(C = \mathsf{derive\_child\_cryptovalue}(\mathsf{CKDreg}(\mathsf{CKDreg}(\mathsf{CKDreg}(\mathsf{RegKD}(\mathsf{ContextString}, \mathit{seed}, 333), \mathit{coin\_type} + 2^{31}, [\,]), \mathit{account} + 2^{31}, [\,]), \mathit{scope} + 2^{31}, [\,]), \mathit{index} + 2^{31}, \mathit{tag})\)</span></p>
+
+<p>or, in path notation:</p>
+
+<pre><code>m_pq / 333' / coin_type' / account' / scope' / (index', tag)
+</code></pre>
+
+<p>where <code>m_pq</code> is the key <span class="math">\((\mathsf{sk}_m, \mathsf{c}_m)\)</span> that
+<span class="math">\(\mathsf{RegKD}\)</span> computes from <span class="math">\(\mathsf{ContextString}\)</span> and <span class="math">\(\mathit{seed}\kern-0.05em\textsf{.}\)</span></p>
+
+<p>The signer then splits <span class="math">\(C\)</span> into the Bonsai key-generation inputs. The
+secret <span class="math">\(K\)</span> is bytes 0 to 39 of <span class="math">\(C\kern-0.05em\textsf{,}\)</span> and the public seed <span class="math">\(S\)</span> is bytes 40 to
+59 of <span class="math">\(C\kern-0.05em\textsf{.}\)</span> The signer discards bytes 60 to 63. The signer generates the
+Bonsai key from <span class="math">\(K\kern-0.05em\textsf{,}\)</span> <span class="math">\(S\kern-0.05em\textsf{,}\)</span> and the mode of the key origin, as specified in
+ZIP 274 <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.</p>
+
+<p>A signer MUST refuse to derive a key in each of the following cases:</p>
+
+<ul>
+<li>The seed does not meet the requirements for a wallet seed in ZIP 32
+<a href="#fn:12" id="fnref:12" title="see footnote" class="footnote"><sup>12</sup></a>.</li>
+<li>The account or the key index is <span class="math">\(2^{31}\)</span> or more.</li>
+<li>A field of the key origin has a value that the table in <a href="#keyorigin">Key origin</a> does
+not list.</li>
+</ul>
+
+<p>A signer MUST keep <span class="math">\(\mathit{seed}\kern-0.05em\textsf{,}\)</span> every intermediate <span class="math">\(\mathsf{sk}\)</span> and
+<span class="math">\(\mathsf{c}\kern-0.05em\textsf{,}\)</span> <span class="math">\(C\)</span> and <span class="math">\(K\)</span> secret.</p>
+
+<h2 id="provisionalconstants"><span class="section-heading">Provisional constants</span><span class="section-anchor"> <a rel="bookmark" href="#provisionalconstants"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>While <span class="math">\(\mathsf{ContextString}\)</span> is provisional, a signer MUST NOT derive a
+Mainnet key under this ZIP, and a wallet MUST NOT give out a Mainnet
+receiver for a key derived under this ZIP.</p>
+
+<h2 id="initialrestrictions"><span class="section-heading">Initial restrictions</span><span class="section-anchor"> <a rel="bookmark" href="#initialrestrictions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>The following rules apply under this version of this ZIP. The owners of
+this ZIP intend to remove them in a later revision.</p>
+
+<ul>
+<li>A signer MUST NOT derive a key with <span class="math">\(\mathit{scope} \geq 1\kern-0.05em\textsf{.}\)</span> A wallet
+MUST NOT request a key with <span class="math">\(\mathit{scope} \geq 1\)</span> from a signer.</li>
+<li>The rules in <a href="#window">Window</a> apply to the external scope only, with <span class="math">\(W = 1\)</span> in
+place of <span class="math">\(W_\mathsf{external}\kern-0.05em\textsf{.}\)</span></li>
+<li>It is RECOMMENDED that a wallet issue no external key index other than 0.</li>
+<li>When a wallet pays change to a PQ receiver, the wallet MUST pay it to the
+receiver of an issued external key index. That key MUST belong to the
+account of a PQ output that the transaction spends.</li>
+</ul>
+
+<h2 id="receiverderivation"><span class="section-heading">Receiver derivation</span><span class="section-anchor"> <a rel="bookmark" href="#receiverderivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A full wallet derives the PQ receiver of a key from the key&#8217;s Bonsai public
+key <span class="math">\(\mathsf{pk}\)</span> as follows:</p>
+
+<ol>
+<li>Let <span class="math">\(\mathsf{body}\)</span> be the single-key body of <span class="math">\(\mathsf{pk}\kern-0.05em\textsf{.}\)</span></li>
+<li>The receiver data is the byte <span class="math">\(\mathit{scheme}\)</span> followed by the 32 bytes
+<span class="math">\(\mathsf{BLAKE2b\text{-}256}(\texttt{&quot;ZcashIP273Script&quot;}, \mathsf{body})\kern-0.05em\textsf{,}\)</span>
+the format 0 commitment of ZIP 273 <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>.</li>
+</ol>
+
+<p>A full wallet MUST derive in this way every receiver that it gives out for
+a key derived under this ZIP.</p>
+
+<h2 id="unifiedaddresses"><span class="section-heading">Unified Addresses</span><span class="section-anchor"> <a rel="bookmark" href="#unifiedaddresses"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>For each account and each diversifier index <span class="math">\(j &lt; 2^{31}\kern-0.05em\textsf{,}\)</span> a full wallet
+derives the Unified Address at index <span class="math">\(j\)</span> that contains a PQ receiver as
+follows:</p>
+
+<ul>
+<li>The PQ receiver is the receiver of the external key with key index <span class="math">\(j\kern-0.05em\textsf{.}\)</span></li>
+<li>The address MAY also contain an Orchard receiver. If it does, the Orchard
+receiver MUST be the account&#8217;s Orchard receiver at diversifier index <span class="math">\(j\kern-0.05em\textsf{.}\)</span>
+ZIP 316 requires every receiver of such an address to use the same
+diversifier index <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</li>
+<li>A wallet MUST NOT include an Orchard receiver at diversifier index <span class="math">\(j\)</span> if
+the wallet has shown that Orchard receiver in any other address.</li>
+</ul>
+
+<p>A wallet MUST NOT include the receiver of an internal key in a Unified
+Address.</p>
+
+<h2 id="pqlistexport"><span class="section-heading">PQ list export</span><span class="section-anchor"> <a rel="bookmark" href="#pqlistexport"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>When a full wallet exports a UIVK with a PQ list for an account, the wallet
+MUST set entry <span class="math">\(e_j\)</span> to the receiver of the external key with key index
+<span class="math">\(j\kern-0.05em\textsf{,}\)</span> for each <span class="math">\(j\)</span> from <span class="math">\(0\)</span> to <span class="math">\(N - 1\kern-0.05em\textsf{.}\)</span> A wallet MUST NOT include the
+receiver of an internal key in a PQ list. A full wallet SHOULD export every
+entry below the window end of the external scope.</p>
+
+<h2 id="window"><span class="section-heading">Window</span><span class="section-anchor"> <a rel="bookmark" href="#window"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A wallet keeps one window for each account and scope. Let <span class="math">\(W\)</span> be
+<span class="math">\(W_\mathsf{external}\)</span> for the external scope and <span class="math">\(W_\mathsf{internal}\)</span> for
+the internal scope. Let <span class="math">\(P\)</span> be the set of key indices in the scope whose
+receivers have received a settled payment. The wallet computes the window
+start as follows:</p>
+
+<ol>
+<li>Let <span class="math">\(\mathit{start} = 0\kern-0.05em\textsf{.}\)</span></li>
+<li>If no index <span class="math">\(p \in P\)</span> satisfies
+<span class="math">\(\mathit{start} \leq p &lt; \mathit{start} + W\kern-0.05em\textsf{,}\)</span> the window start is
+<span class="math">\(\mathit{start}\kern-0.05em\textsf{.}\)</span> Stop.</li>
+<li>Otherwise, let <span class="math">\(\mathit{start}\)</span> be one more than the largest such <span class="math">\(p\kern-0.05em\textsf{,}\)</span>
+and go to step 2.</li>
+</ol>
+
+<p>The window is <span class="math">\([\mathit{start}, \mathit{start} + W)\kern-0.05em\textsf{.}\)</span></p>
+
+<p>A full wallet MUST follow these rules in each scope:</p>
+
+<ul>
+<li>The wallet MUST NOT issue an external key index, or reserve an internal
+key index, at or beyond the window end.</li>
+<li>The wallet MUST watch the receiver of every key index below the window
+end.</li>
+<li>A wallet that restores an account from the seed MUST watch the receiver
+of every key index below the window end. It MUST compute the window again
+each time it finds a settled payment.</li>
+</ul>
+
+<p>A watch-only wallet MUST watch every entry of its PQ list.</p>
+
+<h2 id="externalkeyindices"><span class="section-heading">External key indices</span><span class="section-anchor"> <a rel="bookmark" href="#externalkeyindices"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A full wallet MUST store the record of each issued key index before it
+shows the receiver of that index to any person or party. The record MUST
+survive a restart of the wallet.</p>
+
+<p>If every external key index below the window end is issued, a wallet has
+no new receiver to give out. The wallet SHOULD tell its user that it can
+give out a new receiver only after a payment settles. A wallet MUST NOT
+show an issued receiver again unless the wallet has told its user that
+payments to that receiver are publicly linked, and the user has agreed.
+Once the user has agreed for a receiver, the wallet MAY show that receiver
+again without telling its user again.</p>
+
+<h2 id="reservationofinternalkeyindices"><span class="section-heading">Reservation of internal key indices</span><span class="section-anchor"> <a rel="bookmark" href="#reservationofinternalkeyindices"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A wallet that creates a transaction which pays change to a PQ receiver
+MUST pay that change to the receiver of an internal key, except while the
+rules in <a href="#initialrestrictions">Initial restrictions</a> apply.</p>
+
+<p>A signer MUST NOT present an output to its user as change unless both of
+the following hold:</p>
+
+<ul>
+<li>The signing request contains a key origin with scope 1 for the output.</li>
+<li>The signer derives a receiver from that key origin, and that receiver&#8217;s
+scheme and commitment equal the output&#8217;s scheme and commitment.</li>
+</ul>
+
+<p>When a wallet creates a transaction that pays change to an internal key
+index, the wallet reserves that index. The index stays reserved until one
+of the following release conditions holds:</p>
+
+<ul>
+<li>The wallet discards the transaction, and the transaction is not signed.</li>
+<li>The transaction is signed, it has a non-zero expiry height <span class="math">\(E\kern-0.05em\textsf{,}\)</span> and the
+block at height <span class="math">\(E\)</span> has at least <span class="math">\(\mathsf{SettlementDepth}\)</span>
+confirmations.</li>
+</ul>
+
+<p>A signed transaction with an expiry height of zero meets neither release
+condition, so its index stays reserved.</p>
+
+<p>A wallet MUST NOT pay change to an internal key index in either of the
+following cases:</p>
+
+<ul>
+<li>The index is reserved for another transaction.</li>
+<li>A mined transaction pays the receiver of the index.</li>
+</ul>
+
+<p>A wallet MUST store the record of each reserved key index before it gives a
+signing request for the transaction to a signer. The record MUST survive a
+restart of the wallet.</p>
+
+<h2 id="testvectors"><span class="section-heading">Test vectors</span><span class="section-anchor"> <a rel="bookmark" href="#testvectors"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>Test vectors will be added once <span class="math">\(\mathsf{ContextString}\)</span> is fixed.</p>
+
+<h1 id="rationale"><span class="section-heading">Rationale</span><span class="section-anchor"> <a rel="bookmark" href="#rationale"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<details>
+<summary>
+
+<h2 id="rationaleforregisteredkeyderivation"><span class="section-heading">Rationale for registered key derivation</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforregisteredkeyderivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>Registered key derivation gives PQ keys a subtree of their own, apart from
+every other ZIP 32 tree <a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a>. Every level is hardened.
+No public derivation exists for Bonsai keys, so a level without hardening
+would offer nothing.</p>
+
+<p>The derivation path ends in a tag. The tag holds the scheme and the mode.
+A scheme that a later ZIP defines in the same output format gives new keys
+under the same path. The full-width cryptovalue supplies all 60 bytes of
+key-generation input in one operation.</p>
+
+<p>Bonsai key generation already gives different public keys in the two modes
+from the same inputs <span class="math">\(K\)</span> and <span class="math">\(S\)</span> <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. The mode is in the tag to
+keep the public seed <span class="math">\(S\)</span> apart. A Bonsai public key is
+<span class="math">\(S \,\|\, \mathsf{PK.root}\kern-0.05em\textsf{.}\)</span> Without the mode in the tag, one key index
+would give the same <span class="math">\(S\)</span> in both modes. The two public keys would then share
+their first 20 bytes, and any observer could link them. ZIP 274
+also requires the public seed of each key to be chosen independently of
+every other key <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.</p>
+
+<p>The tag holds no derivation version. Registered key derivation gives each
+ZIP number its own subtree <a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a>. A different derivation
+would come from a new ZIP with a number of its own, and so would use a
+different subtree. A revision of Bonsai key generation changes the keys without any
+change to this derivation, because ZIP 274 requires such a
+revision to change its own key label <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. A version byte would
+also be one more field of the key origin. A wallet that restores a seed
+would have to record that field for each account, or try every value.</p>
+
+<p>The coin type level gives Mainnet keys a subtree apart from the keys of the
+test networks. Testnet and Regtest share coin type 1, so one seed gives the
+same PQ keys on both networks. ZIP 32 keys and BIP 44 keys of one seed are
+also the same on Testnet and Regtest. Neither network holds value, so the
+shared keys put no funds at risk. A signature does not carry over from one
+network to the other unless the two networks use the same consensus branch
+ID, because the transaction digest that a signature covers includes that
+ID. A wallet therefore needs no network-specific value beyond the coin
+type, and a local test network needs no value of its own.</p>
+
+<p>The path and the tag follow the closed draft valargroup/zips#27
+<a href="#fn:13" id="fnref:13" title="see footnote" class="footnote"><sup>13</sup></a>, with three changes: a scope level, and neither a version byte
+nor a network byte in the tag. The derivation in the draft ZIP
+&#8220;Post-Quantum Transparent Wallets: Rules and Conformance Properties&#8221;
+<a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a> has none of these changes, and so gives different keys.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationaleforthedefaultmode"><span class="section-heading">Rationale for the default mode</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforthedefaultmode"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>A verifier cannot tell the two modes apart, and a receiver hides its public
+key. A wallet that restores an account from the seed therefore cannot learn
+the account&#8217;s mode from the block chain.</p>
+
+<p>Watching a key requires its public key. A hardware signer sets up a regular
+key in about 10 seconds. The same device needs about 20 minutes for a
+high-volume key <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. A restore that watched the windows of both
+modes would be impractical on such a device.</p>
+
+<p>A regular key can make <span class="math">\(2^{21}\)</span> signatures within its signing budget
+<a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. Each spend of a coin uses one signature from the key of
+the coin&#8217;s receiver. A wallet that gives out a new receiver for each payment
+therefore stays far below that budget. The high-volume mode serves a
+receiver that takes a very large number of payments, such as the deposit
+receiver of an exchange or the payout receiver of a mining pool. The
+operators of such wallets keep the configuration of their accounts.</p>
+
+<p>The regular mode is therefore the default, and a restore uses it unless the
+user states otherwise.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationaleforthescopelevel"><span class="section-heading">Rationale for the scope level</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforthescopelevel"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>BIP 44 <a href="#fn:7" title="see footnote" class="footnote"><sup>7</sup></a> has a change level in its path. ZIP 32 <a href="#fn:3" title="see footnote" class="footnote"><sup>3</sup></a> has
+external and internal scopes. The scope level of this ZIP follows both.
+The scope level gives change keys of its own, for three reasons:</p>
+
+<ul>
+<li>A hardware signer can verify that an output is change. The signer derives
+a receiver from the key origin in the signing request and compares it
+with the output. A signer that finds scope 1 in a matching key origin can
+treat the output as change. The signer can then show each payment to the
+user&#8217;s own external receivers, and hide change.</li>
+<li>Each scope has its own window. Change therefore cannot fill the window of
+the external scope while the wallet waits for payments to settle.</li>
+<li>A party that holds a PQ list learns no change receivers, because a PQ
+list holds external receivers only.</li>
+</ul>
+
+<p>A wallet restored from the seed watches two windows instead of one. The
+cost is small, because each window holds few keys.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationalefortheaddressindex"><span class="section-heading">Rationale for the address index</span><span class="section-anchor"> <a rel="bookmark" href="#rationalefortheaddressindex"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>Under ZIP 273, diversifier index <span class="math">\(j\)</span> selects entry <span class="math">\(j\)</span> of a PQ list
+<a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>. Suppose a full
+wallet put the receiver of key <span class="math">\(j\)</span> in the address at some other diversifier
+index. A watch-only wallet would then show a different address for key <span class="math">\(j\)</span>
+than the full wallet. Both wallets would still find the payments, but they
+would disagree on the address of each payment. Under this ZIP, external key
+<span class="math">\(j\kern-0.05em\textsf{,}\)</span> entry <span class="math">\(e_j\)</span> and diversifier index <span class="math">\(j\)</span> always name the same receiver.</p>
+
+<p>Under ZIP 316, an Orchard receiver in the same address uses diversifier
+index <span class="math">\(j\)</span> too <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>. A wallet may already have shown the Orchard
+receiver at index <span class="math">\(j\)</span> in another address, such as a Unified Address that
+also holds a P2PKH receiver. A wallet that showed that Orchard receiver
+again would let an observer link the two addresses.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationaleforthewindowandsettlement"><span class="section-heading">Rationale for the window and settlement</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforthewindowandsettlement"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>A restore watches only the indices that the payments on the block chain
+justify. Suppose that a payment without enough confirmations could move the
+window, and that <span class="math">\(W = 2\kern-0.05em\textsf{.}\)</span> After a payment to index 1, a wallet could issue
+index 3. A reorganization could then remove the payment to index 1, and a
+later payment could pay index 3. A restore would watch indices 0 and 1
+only, and would never find the payment to index 3. A settled payment stays
+on the block chain. A restore that follows settled payments therefore
+reaches at least the window of the original wallet.</p>
+
+<p>A restore can search for payments, compute the window again, and repeat
+until it finds no new settled payment below the window end. The procedure
+in <a href="#window">Window</a> gives the same window start as that search. The window start is
+also the start of the first run of at least <span class="math">\(W\)</span> indices without a settled
+payment, as in the address gap limit of BIP 44 <a href="#fn:7" title="see footnote" class="footnote"><sup>7</sup></a>. Consider a
+settled payment to an index beyond such a run. That payment does not move
+the window, because a restore would not find that payment.</p>
+
+<p>The settlement depth of 100 blocks equals the depth at which the protocol
+lets a coinbase output be spent <a href="#fn:14" id="fnref:14" title="see footnote" class="footnote"><sup>14</sup></a>. The protocol
+uses that depth so that a chain reorganization is unlikely to remove the
+coinbase transaction after a transaction spends its output. The zebrad node accepts reorganizations of
+up to 1,000 blocks (<code>MAX_BLOCK_REORG_HEIGHT</code> <a href="#fn:15" id="fnref:15" title="see footnote" class="footnote"><sup>15</sup></a>). After a
+reorganization between 100 and 1,000 blocks deep, a wallet may have issued
+receivers beyond the window that a restore watches. A restore with a larger
+window still finds the payments to those receivers, so the funds are not
+lost.</p>
+
+<p>Once a wallet has issued every index in a window, it
+issues no new index in that scope until a payment to an index in the window
+has <span class="math">\(\mathsf{SettlementDepth}\)</span> confirmations.</p>
+
+<p>The window and the settlement depth do not enter the derivation. A later
+change to either value therefore changes no key.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationaleforthewindowsizes"><span class="section-heading">Rationale for the window sizes</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforthewindowsizes"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>The external window bounds the number of receivers that a server can link
+when a wallet asks it for the payments to each receiver. The external window
+also bounds how many receivers a wallet can give out before a payment
+settles.</p>
+
+<p>The internal window is small because a wallet pays an internal receiver in
+a transaction that the wallet creates itself. An internal index receives no
+payment only if that transaction is never mined. The release conditions in
+<a href="#reservationofinternalkeyindices">Reservation of internal key indices</a> let the wallet pay change to such an
+index again.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationaleforreservationofinternalkeyindices"><span class="section-heading">Rationale for reservation of internal key indices</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforreservationofinternalkeyindices"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>Suppose a wallet never released an internal index after it created a
+transaction that pays change to the index. The indices of abandoned
+transactions would then fill the internal window. No payment to those
+indices would ever settle, so the window would never move, and the wallet
+could no longer pay change. Abandoned transactions are common with hardware
+signers, where a user can decline to sign.</p>
+
+<p>A wallet can pay change to an index again once no transaction that pays the
+index can be mined. Nobody can mine an unsigned transaction. A signed
+transaction can be mined in a block at or below its expiry height. After
+that height, a reorganization of up to <span class="math">\(\mathsf{SettlementDepth}\)</span> blocks
+can still include it. A signed transaction with an expiry height of zero
+never expires, so it keeps its reservation.</p>
+
+<p>An unsigned transaction reveals its change receiver to no party except the
+signer. A signed transaction that expires unmined may have revealed its
+change receiver to the nodes that relayed it. A later payment to the same
+receiver then links two transactions, of which the block chain holds only
+one. A wallet therefore pays change to a released index without asking its
+user. A wallet never releases an external index, because another person may
+hold its receiver.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationaleforrefusingtoreuseanexternalreceiver"><span class="section-heading">Rationale for refusing to reuse an external receiver</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforrefusingtoreuseanexternalreceiver"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>The block chain records every payment to a transparent receiver publicly
+and permanently, so every party can link the payments to one reused
+receiver. Under ZIP 315, a wallet obtains its user&#8217;s consent before it
+reveals such information <a href="#fn:16" id="fnref:16" title="see footnote" class="footnote"><sup>16</sup></a>.
+</details></p>
+
+<details>
+<summary>
+
+<h2 id="rationalefortheinitialrestrictions"><span class="section-heading">Rationale for the initial restrictions</span><span class="section-anchor"> <a rel="bookmark" href="#rationalefortheinitialrestrictions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+</summary>
+
+<p>A signer computes the Bonsai public key of each key that a wallet issues,
+watches or pays change to. On some hardware signers, the computation of one
+regular-mode key can take more than 8 seconds <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. A wallet
+that issued a new external key index for each payment, or paid change to a
+new internal key in each transaction, would make its user wait that long
+for each new key.</p>
+
+<p>Under the rules in <a href="#initialrestrictions">Initial restrictions</a>, a wallet derives no internal
+key. The wallet pays change to an issued external receiver, so the wallet
+derives no new key for a transaction. A signing request then holds no key
+origin with <span class="math">\(\mathit{scope} \geq 1\kern-0.05em\textsf{,}\)</span> so the signer presents no output as
+change. The signer shows the change output as a payment to the account&#8217;s
+own external receiver.</p>
+
+<p>The window of size 1 bounds the keys that a wallet watches. A wallet that
+follows the recommendation watches external key index 0. Once a payment to
+index 0 settles, the window end moves to 2, and the wallet also watches
+index 1. Its signer therefore computes at most 2 keys for the account. A
+wallet that restores the account from the seed computes the same keys. A
+wallet that does not follow the recommendation can issue one new external
+key index each time a payment to its last issued index settles.</p>
+
+<p>The rules in <a href="#initialrestrictions">Initial restrictions</a> have the following costs:</p>
+
+<ul>
+<li>A wallet that follows the recommendation pays every payment and every
+change output of an account to the receiver of external key index 0.
+Every party can link those outputs to each other.</li>
+<li>All spends of such an account use the signing budget of one key. A
+regular-mode key can make <span class="math">\(2^{21}\)</span> signatures <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.</li>
+<li>Under <a href="#externalkeyindices">External key indices</a>, a wallet shows an issued receiver again
+only after its user has agreed once to the reuse of that receiver.</li>
+<li>A signer cannot tell change apart from a payment to its user&#8217;s own
+external receiver.</li>
+<li>A watch-only wallet with the account&#8217;s PQ list sees the account&#8217;s
+change.</li>
+</ul>
+
+<p>The derivation takes no input from these rules. The removal of these rules
+in a later revision therefore changes no key. A receiver that a wallet
+issued under these rules remains the receiver of the same key.
+</details></p>
+
+<h1 id="openquestions"><span class="section-heading">Open questions</span><span class="section-anchor"> <a rel="bookmark" href="#openquestions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<ul>
+<li><strong>Context string.</strong> <span class="math">\(\mathsf{ContextString}\)</span> is provisional. Every
+change to it changes every key.</li>
+<li><strong>Public seed.</strong> valargroup/zips#38 <a href="#fn:17" id="fnref:17" title="see footnote" class="footnote"><sup>17</sup></a> proposes that Bonsai key
+generation derive <span class="math">\(S\)</span> from <span class="math">\(K\)</span> and the mode. If that proposal is adopted,
+a signer derives only <span class="math">\(K\)</span> under <a href="#keyderivation">Key derivation</a>.</li>
+<li><strong>Settlement depth.</strong> A wallet that has issued every index in a window
+waits <span class="math">\(\mathsf{SettlementDepth}\)</span> blocks after the next payment before it
+can issue another index in that scope. A larger depth lengthens that
+wait. A smaller depth makes a restore miss payments after shallower
+reorganizations. The value of 100 blocks is below the 1,000-block
+reorganization limit of zebrad <a href="#fn:15" title="see footnote" class="footnote"><sup>15</sup></a>.</li>
+<li><strong>Confirmations from the server.</strong> A wallet that takes the chain tip
+height from its server can treat a recent payment as settled if the
+server reports a false tip. The draft ZIP &#8220;Post-Quantum Transparent
+Wallets: Rules and Conformance Properties&#8221; requires a wallet to count
+confirmations only over blocks that it has scanned itself, each block
+naming the block below it as its parent <a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a>. It is open
+whether this ZIP should require the same.</li>
+<li><strong>Window sizes.</strong> The values of <span class="math">\(W_\mathsf{external}\)</span> and
+<span class="math">\(W_\mathsf{internal}\)</span> await review.</li>
+<li><strong>Location of the window rule.</strong> ZIP 315 <a href="#fn:16" title="see footnote" class="footnote"><sup>16</sup></a> specifies no gap
+limit for transparent addresses. The window and settlement rules of this
+ZIP could move to ZIP 315, which would apply them to legacy transparent
+addresses as well.</li>
+<li><strong>End of the initial restrictions.</strong> The owners of this ZIP have not
+decided when to remove the rules in <a href="#initialrestrictions">Initial restrictions</a>. One possible
+condition is faster key generation on hardware signers.</li>
+<li><strong>Full viewing capability.</strong> A UFVK may not hold a PQ item
+<a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>, and under this ZIP a PQ list holds no internal
+receivers. A watch-only wallet therefore cannot see change from any key
+that a full wallet exports. A later proposal could add a list of internal
+receivers to the UFVK.</li>
+</ul>
+
+<h1 id="deployment"><span class="section-heading">Deployment</span><span class="section-anchor"> <a rel="bookmark" href="#deployment"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<p>This ZIP specifies no consensus change. A wallet can use it on a network
+once ZIP 273 <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a> is active there. Under <a href="#provisionalconstants">Provisional constants</a>, no
+wallet or signer uses this ZIP on Mainnet until <span class="math">\(\mathsf{ContextString}\)</span> is
+fixed. Every wallet and signer that implements this version of this ZIP
+follows the rules in <a href="#initialrestrictions">Initial restrictions</a>.</p>
+
+<h1 id="referenceimplementation"><span class="section-heading">Reference implementation</span><span class="section-anchor"> <a rel="bookmark" href="#referenceimplementation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<p>None yet.</p>
+
+<h1 id="references"><span class="section-heading">References</span><span class="section-anchor"> <a rel="bookmark" href="#references"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
+
+<div class="footnotes">
+<hr />
+<ol>
+
+<li id="fn:1">
+<p><a href="https://www.rfc-editor.org/info/bcp14">Information on BCP 14 — &#8220;RFC 2119: Key words for use in RFCs to Indicate Requirement Levels&#8221; and &#8220;RFC 8174: Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words&#8221;</a> <a href="#fnref:1" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:2">
+<p><a href="protocol/protocol.pdf">Zcash Protocol Specification, Version 2026.8.0 [NU6.3] or later</a> <a href="#fnref:2" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:3">
+<p><a href="zip-0032">ZIP 32: Shielded Hierarchical Deterministic Wallets</a> <a href="#fnref:3" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:4">
+<p><a href="zip-0316">ZIP 316: Unified Addresses and Unified Viewing Keys</a> <a href="#fnref:4" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:5">
+<p><a href="zip-0274">ZIP 274: Bonsai: A Post-Quantum Transparent Signature Scheme</a> <a href="#fnref:5" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:6">
+<p><a href="zip-0273">ZIP 273: Post-Quantum Transparent Protocol</a> <a href="#fnref:6" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:7">
+<p><a href="https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki">BIP 44: Multi-Account Hierarchy for Deterministic Wallets</a> <a href="#fnref:7" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:8">
+<p><a href="https://github.com/valargroup/zips/pull/45">Draft ZIP: Post-Quantum Transparent Wallets: Rules and Conformance Properties (valargroup/zips#45)</a> <a href="#fnref:8" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:9">
+<p><a href="https://github.com/satoshilabs/slips/blob/master/slip-0044.md">SLIP 44: Registered coin types for BIP-0044</a> <a href="#fnref:9" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:10">
+<p><a href="zip-0032#specification-registered-key-derivation">ZIP 32: Shielded Hierarchical Deterministic Wallets. Section: Specification: Registered key derivation</a> <a href="#fnref:10" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:11">
+<p><a href="zip-0032#full-width-child-cryptovalue-derivation">ZIP 32: Shielded Hierarchical Deterministic Wallets. Section: Full-width child cryptovalue derivation</a> <a href="#fnref:11" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:12">
+<p><a href="zip-0032#specification-wallet-seeds">ZIP 32: Shielded Hierarchical Deterministic Wallets. Section: Specification: Wallet seeds</a> <a href="#fnref:12" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:13">
+<p><a href="https://github.com/valargroup/zips/pull/27">Draft ZIP: Post-Quantum Transparent Key Derivation (valargroup/zips#27, closed)</a> <a href="#fnref:13" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:14">
+<p><a href="protocol/protocol.pdf#txnconsensus">Zcash Protocol Specification, Version 2026.8.0 [NU6.3] or later. Section 7.1.2: Transaction Consensus Rules</a> <a href="#fnref:14" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:15">
+<p><a href="https://github.com/ZcashFoundation/zebra/blob/main/zebra-chain/src/parameters/constants.rs">Zebra: <code>MAX_BLOCK_REORG_HEIGHT</code> in <code>zebra-chain/src/parameters/constants.rs</code></a> <a href="#fnref:15" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:16">
+<p><a href="zip-0315">ZIP 315: Best Practices for Wallet Implementations</a> <a href="#fnref:16" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:17">
+<p><a href="https://github.com/valargroup/zips/pull/38">Derive the public seed in key generation (valargroup/zips#38)</a> <a href="#fnref:17" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+</ol>
+</div>
+</body>
+</html>
