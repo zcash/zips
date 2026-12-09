@@ -598,10 +598,10 @@ Parsing Rules
 -------------
 
 The rules in this section are requirements on the byte encoding of a v7
-transaction. A byte stream that violates any of these rules is not a
-well-formed v7 transaction and MUST be rejected by any parser, regardless
-of which bundle types the parser understands. Enforcement of these rules
-is what makes it safe for a wallet to parse, identify, and compute the
+transaction. A byte stream that violates any rule in the following list is
+not a well-formed v7 transaction and MUST be rejected by any parser,
+regardless of which bundle types the parser understands. Enforcement of these
+rules is what makes it safe for a wallet to parse, identify, and compute the
 transaction identifier for a transaction containing bundle types that the
 wallet does not itself implement.
 
@@ -621,6 +621,23 @@ wallet does not itself implement.
 
 * For each ``bundleType`` that appears in ``mAuthBundles``, a corresponding
   entry with the same ``bundleVariant`` MUST exist in ``mEffectBundles``.
+
+The following rule applies only to a parser that decodes a bundle's
+authorizing data. A parser that does not understand a bundle's type and
+variant does not decode that bundle's authorizing data, and does not apply
+this rule to that authorizing data. A full validator decodes the authorizing
+data of every bundle in a transaction that it accepts, and so applies this
+rule to every ``sighashInfo`` field.
+
+* A parser that decodes a bundle's authorizing data MUST reject the
+  transaction if any ``sighashInfo`` field in that data has one of these
+  encodings:
+
+  * zero bytes, so that the field has no ``sighashVariant``;
+  * ``sighashVariant = 0`` with nonempty ``associatedData``.
+
+  Neither encoding is well-formed. The ``associatedData`` of sighash variant 0
+  is empty for every bundle type, as specified in `Sighash Variants`_.
 
 A wallet that successfully parses a v7 transaction under these rules is
 guaranteed to be able to compute the transaction identifier (given, for each
@@ -768,6 +785,13 @@ that the rule applies to.
 
 * Every Sapling, Orchard, or Ironwood effecting bundle MUST have a corresponding
   entry in ``mAuthBundles``.
+
+* For each bundle, every ``sighashInfo`` field in the bundle's authorizing data
+  MUST specify a ``sighashVariant`` that is defined for the bundle's
+  ``(bundleType, bundleVariant)`` pair. The specified ``sighashVariant`` MUST
+  be activated for the consensus epoch of the block containing the
+  transaction. The field's ``associatedData`` MUST have the form defined for
+  that ``sighashVariant``.
 
 * A coinbase transaction MUST NOT spend any transparent output. If a
   transparent bundle is present in a coinbase transaction, its effecting data
@@ -1179,7 +1203,8 @@ signers, the ``associatedData`` that each variant requires, and the digest that
 a signature using it commits to. Those definitions are given for the bundle
 types registered by this ZIP in `Bundle Definitions`_.
 
-Variant 0 is the "commit to all effecting data" sighash algorithm.
+Variant 0 is the "commit to all effecting data" sighash algorithm. For every
+bundle type, the ``associatedData`` of variant 0 is the empty byte string.
 Other variants can define different commitments, including partial commitments
 across bundles, within a given transaction version. Consensus rules choose the
 digest algorithm for each signer based on ``sighashVariant``.
@@ -1624,6 +1649,21 @@ instead depends on the supplied bundle digests being correct.
 Recognizing a bundle type identifies the affected value pool or protocol
 component, but does not imply that the wallet understands or can operate
 under the semantics of an unsupported variant.
+
+A new sighash variant for an existing ``(bundleType, bundleVariant)`` pair
+can become available in a later network upgrade, without a new transaction
+version. A wallet can therefore find a ``sighashInfo`` field with a nonzero
+``sighashVariant`` that the wallet does not implement, in a bundle whose type
+and variant the wallet understands. `Parsing Rules`_ permit such a field, so
+the wallet can parse the transaction. Under `Bundle-local rules`_, a full
+validator rejects a ``sighashVariant`` that is not defined and activated for
+the bundle. A wallet that is not a full validator does not need to apply that
+``sighashVariant`` rule in order to parse the transaction.
+
+A wallet cannot compute the digest for a signature that uses an unrecognized
+sighash variant. A variant 0 digest commits to effecting data and spent
+outputs, but not to authorizing data. A wallet can therefore still compute
+the digest for each signature whose ``sighashInfo`` specifies variant 0.
 
 A wallet MUST NOT construct or sign a transaction containing a bundle type or
 variant that it does not fully understand.
