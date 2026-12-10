@@ -8,7 +8,7 @@
     Created: 2026-12-10
     License: MIT
     Discussions-To: <https://github.com/zcash/zips/issues/1539>
-    Pull-Request: <https://github.com/zcash/zips/pull/???>
+    Pull-Request: <https://github.com/zcash/zips/pull/1540>
 
 
 # Terminology
