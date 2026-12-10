@@ -3,7 +3,6 @@
 <head>
     <title>ZIP 274: Bonsai: A Post-Quantum Transparent Signature Scheme</title>
     <meta charset="utf-8" />
-    <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11.12.3/dist/mermaid.min.js" integrity="sha384-jFhLSLFn4m565eRAS0CDMWubMqOtfZWWbE8kqgGdU+VHbJ3B2G/4X8u+0BM8MtdU" crossorigin="anonymous" onload="mermaid.initialize({ startOnLoad: true });"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/katex.min.css" integrity="sha384-fgYS3VC1089n2J3rVcEbXDHlnDLQ9B2Y1hvpQ720q1NvxCduQqT4JoGc4u2QCnzE" crossorigin="anonymous">
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/katex.min.js" integrity="sha384-YPHNAPyrxGS8BNnA7Q4ommqra8WQPEjooVSLzFgwgs8OXJBvadbyvx4QpfiFurGr" crossorigin="anonymous"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.33/dist/contrib/auto-render.min.js" integrity="sha384-JKXHIJf8PKPyDFptuKZoUyMRQJAmQKj4B4xyOca62ebJhciMYGiDdq/9twUUWyZH" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script>
@@ -34,14 +33,14 @@ FIPS 205 <a href="#fn:2" id="fnref:2" title="see footnote" class="footnote"><sup
 form the message digest.</li>
 <li><strong>Position</strong>: the bottom-layer one-time key, and the FORS instance under
 it, that the message digest selects.</li>
-<li><strong>FORS instance</strong>: the k small hash trees of height a at one position,
+<li><strong>FORS instance</strong>: the <span class="math">\(k\)</span> small hash trees of height <span class="math">\(a\)</span> at one position,
 which together sign a message digest. FORS is a few-time signature
 scheme.</li>
 <li><strong>One-time key</strong>: a Winternitz key that signs exactly one value.</li>
 <li><strong>XMSS tree</strong>: a hash tree whose leaves are one-time keys.</li>
-<li><strong>Hypertree</strong>: d layers of XMSS trees, in which each one-time key signs
+<li><strong>Hypertree</strong>: <span class="math">\(d\)</span> layers of XMSS trees, in which each one-time key signs
 the root of a tree in the layer below, or a FORS public key in the bottom
-layer. The root of the single top tree is the public key.</li>
+layer. The root of the single top tree is the second field of the public key.</li>
 <li><strong>Hypertree pruning</strong>: a signer-side choice to sign only from a fixed
 subset of positions, retrying the randomizer until the message digest
 selects one. Verifiers accept both kinds of signature the same way (see
@@ -49,8 +48,10 @@ selects one. Verifiers accept both kinds of signature the same way (see
 <li><strong>Regular profile</strong>: the pruned signer, for hardware wallets and phones.</li>
 <li><strong>High-volume profile</strong>: the unpruned signer, for exchanges, mining pools
 and other very active servers.</li>
-<li><strong>Public seed</strong>: the first half of a public key. Every tree and chain
-hash of the key takes it as input.</li>
+<li><strong>Public seed</strong>: the first of two 20-byte fields in the public key, followed
+by the hypertree root. Every tree and chain hash takes the public seed as
+an input. The owner samples it uniformly at random or derives it from the
+wallet&#8217;s secrets as specified in &#8220;Key generation&#8221;.</li>
 <li><strong>Signing budget</strong>: the number of signatures a key may make: 2²¹ for a
 regular key and 2²⁸ for a high-volume key.</li>
 </ul>
@@ -61,7 +62,7 @@ regular key and 2²⁸ for a high-volume key.</li>
 from SPHINCS+, for authorizing spends of Zcash transparent outputs once
 ECDSA can no longer be trusted. A public key is 40 bytes and a signature is
 7,812 bytes. A hardware wallet sets up a key in under 10 seconds and signs
-in about 9.</p>
+in about 9. <a href="#fn:4" id="fnref:4" title="see footnote" class="footnote"><sup>4</sup></a></p>
 
 <p>Bonsai keeps the structure of SLH-DSA with parameters sized for Zcash:
 160-bit hash values from BLAKE2s and BLAKE2b, 18 FORS trees of height 10,
@@ -70,11 +71,11 @@ and a three-layer hypertree of heights 16, 8 and 8 from the top.</p>
 <p>Hash-based signatures have a key lifetime property which establishes a
 number of signatures threshold at which security starts to gradually
 degrade. For this reason, we make one scheme serve two kinds of signer.
-A regular signer has a shorter lifetime; it builds only part of the structure,
-leading to faster key setup and signing. A high-volume signer performs full hashing;
+A regular signer has a smaller <a href="#profile-budgets">signing budget</a> and builds
+only part of the structure, leading to faster key setup and signing. A high-volume signer performs full hashing;
 it is tailored for exchanges, mining pools and other servers. Verifiers treat both the same.</p>
 
-<p>ZIP 273 <a href="#fn:4" id="fnref:4" title="see footnote" class="footnote"><sup>4</sup></a> specifies the application of this scheme.</p>
+<p>ZIP 273 <a href="#fn:5" id="fnref:5" title="see footnote" class="footnote"><sup>5</sup></a> specifies the application of this scheme.</p>
 
 <h1 id="motivation"><span class="section-heading">Motivation</span><span class="section-anchor"> <a rel="bookmark" href="#motivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
@@ -87,7 +88,7 @@ custody funds whose spending authority survives that exposure.</p>
 <p>Hash-based signatures are the conservative choice for this. Their security
 rests only on properties of hash functions, and Zcash already relies on
 BLAKE2b for its transaction digests and proof of work, and on BLAKE2s in
-Sapling <a href="#fn:5" id="fnref:5" title="see footnote" class="footnote"><sup>5</sup></a>. Lattice signatures such as ML-DSA are smaller, but rest on newer assumptions, and the
+Sapling <a href="#fn:6" id="fnref:6" title="see footnote" class="footnote"><sup>6</sup></a>. Lattice signatures such as ML-DSA are smaller, but rest on newer assumptions, and the
 stateful hash-based schemes XMSS and LMS are unsafe when a wallet is
 restored from its seed onto a second device, which wallets do routinely.
 A stateless scheme in the SPHINCS+ family needs no record of past
@@ -124,18 +125,21 @@ devices signs safely.</li>
 <li>A key keeps that security, on average over the signing histories it could
 have, for at least 2²¹ signatures made by a hardware wallet or phone, and
 at least 2²⁸ made by a server.</li>
-<li>On a Ledger Nano S Plus, key setup and 90% of signatures each take at most
-15 seconds, including transfer over USB.</li>
+<li>On a regular-profile hardware wallet, key setup and 90th-percentile signing
+time SHOULD each be at most 15 seconds, including transfer. The benchmark
+device is a Ledger Nano S Plus connected over USB.</li>
 <li>A key generated on a phone can be imported into a hardware wallet.</li>
-<li>A signature is under 8,500 bytes, and verification takes the same amount of hashing
-for all valid signatures with the same message and context lengths.</li>
+<li>An encoded signature MUST be smaller than 8,500 bytes (see the
+<a href="#bandwidth-rationale">bandwidth rationale</a>).</li>
+<li>Verification SHOULD require the same amount of hashing for all valid
+signatures with the same message and context lengths.</li>
 </ul>
 
 <h1 id="non-requirements"><span class="section-heading">Non-Requirements</span><span class="section-anchor"> <a rel="bookmark" href="#non-requirements"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
 <ul>
 <li>Transaction formats, scripts, address encodings, fees and limits. Those
-are specified by ZIP 273 <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</li>
+are specified by ZIP 273 <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.</li>
 <li>Derivation of keys from a wallet&#8217;s seed phrase, and how a wallet
 generates addresses in advance and scans for them on recovery.</li>
 </ul>
@@ -158,15 +162,44 @@ hypertree, which verifiers do not see (see &#8220;Hypertree pruning&#8221;).</p>
 and uses FORS to sign the digest. A hypertree of one-time-signature XMSS
 trees then binds that FORS public key to the public key.</p>
 
-<pre><code class="mermaid">flowchart BT
-  MSG[&quot;Message + randomizer&quot;]
-  FORS[&quot;FORS instance&quot;]
-  HT[&quot;Hypertree of XMSS trees&quot;]
-  PK[&quot;Public key&quot;]
-  MSG --&gt;|&quot;digest&quot;| FORS
-  FORS --&gt;|&quot;FORS public key&quot;| HT
-  HT --&gt;|&quot;top root&quot;| PK
+<pre><code>                        PK.root
+                           /\
+                          /  \
+                         /    \
+                        /      \
+  layer 2              / h'=16  \
+                      /#_________\                path       320 B
+                       o                          WOTS+C   1,064 B
+                       |
+                       /\
+                      /  \
+                     /    \
+  layer 1           / h'=8 \
+                   /####____\                     path       160 B
+                     o                            WOTS+C   1,064 B
+                     |
+                     /\
+                    /  \
+                   /    \
+  layer 0         / h'=8 \
+                 /####____\                       path       160 B
+                   o                              WOTS+C   1,064 B
+                   |
+                FORS pk
+                   |
+     +---------+---+-----+----------------+
+     |         |         |                |
+     /\        /\        /\               /\
+    /  \      /  \      /  \             /  \
+   /a=10\    /a=10\    /a=10\   ...     /a=10\
+  /______\  /______\  /______\         /______\   FORS     3,960 B
+  |&lt;------------- k = 18 trees --------------&gt;|
+
+  # leaves that a regular key builds      o one-time key on the signing path
 </code></pre>
+
+<p>The paths, one-time signatures and FORS proof shown above account for 7,792
+bytes. The 20-byte randomizer brings the encoded signature to 7,812 bytes.</p>
 
 <p><strong>FORS signs the message.</strong> The message, the randomizer and the public key
 are hashed into a digest. The digest is used in two ways:</p>
@@ -196,7 +229,7 @@ cover every FORS instance while signing rebuilds only a few small trees.</p>
 <p><strong>The verifier walks up from the message to the public key.</strong> It rebuilds
 the FORS public key from the revealed leaves, recovers the one-time public
 key from its signature, rebuilds that tree&#8217;s root from its neighbouring
-hashes, and repeats up the layers until it reaches the public key. It
+hashes, and repeats up the layers until it reaches the root in the public key. It
 follows one path per tree and never rebuilds a whole tree. A signature
 therefore contains the randomizer, then for each FORS tree the revealed
 leaf secret and its neighbouring hashes, then for each layer from the
@@ -225,7 +258,7 @@ in big-endian order using exactly <span class="math">\(\ell/8\)</span> bytes, in
 bytes. This ZIP uses <span class="math">\(\ell = 32\)</span> and <span class="math">\(\ell = 64\kern-0.05em\textsf{.}\)</span></li>
 <li><span class="math">\(\mathsf{zeros}(n)\)</span> is <span class="math">\(n\)</span> zero bytes.</li>
 <li><span class="math">\(\mathsf{BLAKE2s}\)</span> and <span class="math">\(\mathsf{BLAKE2b}\)</span> are the sequential hash functions
-BLAKE2s and BLAKE2b of RFC 7693 <a href="#fn:6" id="fnref:6" title="see footnote" class="footnote"><sup>6</sup></a>, with outputs of 32 and 64
+BLAKE2s and BLAKE2b of RFC 7693 <a href="#fn:7" id="fnref:7" title="see footnote" class="footnote"><sup>7</sup></a>, with outputs of 32 and 64
 bytes and zero salt. A superscript identifies the personalization in the table below;
 a call without a superscript uses the all-zero field. The output length is never
 configured shorter: where 20 bytes are needed, <span class="math">\(\mathsf{truncate}_{20}\)</span> is
@@ -843,9 +876,9 @@ that impossible.</p>
 own keyed mode rather than HMAC. HMAC pads a short key with zeros, so to
 it a 20-byte key and the same key followed by 20 zero bytes are one key.
 BLAKE2 sets the key length in its parameter block, so they give different
-functions <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>. No weakness of HMAC is assumed, and none is known to
+functions <a href="#fn:7" title="see footnote" class="footnote"><sup>7</sup></a>. No weakness of HMAC is assumed, and none is known to
 affect this scheme. The keyed mode is the one the analysis of BLAKE2&#8217;s
-modes covers <a href="#fn:7" id="fnref:7" title="see footnote" class="footnote"><sup>7</sup></a>, and it takes one pass over its input where HMAC
+modes covers <a href="#fn:8" id="fnref:8" title="see footnote" class="footnote"><sup>8</sup></a>, and it takes one pass over its input where HMAC
 takes two. Key generation and signing use these keyed calls. Verification uses only
 unkeyed calls.
 </details></p>
@@ -884,7 +917,7 @@ height 16 is <span class="math">\(\mathsf{PK.root}\kern-0.05em\textsf{.}\)</span
 <p>A signature is computed from <span class="math">\(\mathsf{SK.seed}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathsf{SK.prf}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathsf{PK}\kern-0.05em\textsf{,}\)</span>
 the mode, message bytes <span class="math">\(M\)</span> and context bytes <span class="math">\(\mathsf{ctx}\kern-0.05em\textsf{.}\)</span> Form <span class="math">\(M'\)</span> as
 specified under “Message digest” and use it for both the randomizer and <span class="math">\(I\kern-0.05em\textsf{.}\)</span>
-For transparent spends, ZIP 273 <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a> specifies the digest supplied as
+For transparent spends, ZIP 273 <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a> specifies the digest supplied as
 <span class="math">\(M\)</span> and the context supplied separately by the caller.</p>
 
 <ol>
@@ -1036,7 +1069,7 @@ There are no headers, length prefixes, optional fields or trailing bytes.</p>
 <h1 id="deployment"><span class="section-heading">Deployment</span><span class="section-anchor"> <a rel="bookmark" href="#deployment"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
 <p>Deployment of this scheme for transparent spends is specified by
-ZIP 273 <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>, which schedules it as part of NU8. An external audit of this scheme is in
+ZIP 273 <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>, which schedules it as part of NU8. An external audit of this scheme is in
 progress, and deployment depends on its outcome.</p>
 
 <h1 id="rationale"><span class="section-heading">Rationale</span><span class="section-anchor"> <a rel="bookmark" href="#rationale"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
@@ -1049,7 +1082,7 @@ hand-written Thumb-2 code for <span class="math">\(\mathsf{F}\)</span> and <span
 regular key in 9.6 s, the median of three setups, and signed ten messages in
 8.4 s at the median and 9.5 s at the 90th percentile, including the transfer
 over USB
-<a href="#fn:8" id="fnref:8" title="see footnote" class="footnote"><sup>8</sup></a>. Key setup builds the 512 one-time keys of the top
+<a href="#fn:9" id="fnref:9" title="see footnote" class="footnote"><sup>9</sup></a>. Key setup builds the 512 one-time keys of the top
 tree. The device streams them to the host as it builds them, and before each
 signature it checks the path the host returns against its own root (see
 &#8220;Signing&#8221;).</p>
@@ -1062,7 +1095,8 @@ figures above.</p>
 <p>On a laptop, the reference implementation signs in 16 ms with a regular key
 and 25 ms with a high-volume key at the median, sets up a high-volume key in
 0.2 s on all its cores, and verifies a signature in 62 µs on one
-<a href="#fn:9" id="fnref:9" title="see footnote" class="footnote"><sup>9</sup></a>.</p>
+<a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a>. The cited benchmarks do not report phone signing or
+verification times.</p>
 
 <h2 id="securityanalysis"><span class="section-heading">Security analysis</span><span class="section-anchor"> <a rel="bookmark" href="#securityanalysis"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -1075,14 +1109,14 @@ attacker assumed in &#8220;Why 160-bit internal hash values?&#8221;.</p>
 
 <p>SPHINCS+ is proven unforgeable, including against quantum attackers, from
 a few properties of its hash functions and of the pseudorandom function
-that derives its secrets <a href="#fn:3" title="see footnote" class="footnote"><sup>3</sup></a> <a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a>. Bonsai keeps that
+that derives its secrets <a href="#fn:3" title="see footnote" class="footnote"><sup>3</sup></a> <a href="#fn:11" id="fnref:11" title="see footnote" class="footnote"><sup>11</sup></a>. Bonsai keeps that
 construction and changes the four things listed in &#8220;Overview of the
 construction&#8221;. The argument here is the SPHINCS+ one, with a step added
 for each change. It assumes of BLAKE2 what that proof assumes of its
 hashes: <span class="math">\(\mathsf{F}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathsf{H}\)</span> and <span class="math">\(\mathsf{T}\kern-0.05em\textsf{,}\)</span> with the public seed and address as
 part of their input, resist preimages and second preimages when the
 attacker has many targets at once, in the forms that proof defines
-<a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a>; the keyed calls and <span class="math">\(\mathsf{F}\)</span> on a secret input are
+<a href="#fn:11" title="see footnote" class="footnote"><sup>11</sup></a>; the keyed calls and <span class="math">\(\mathsf{F}\)</span> on a secret input are
 pseudorandom functions; and the message digest behaves as a random
 function of its input. Two smaller differences come with the four changes
 and are covered where they arise: the randomizer is always derived from
@@ -1112,7 +1146,7 @@ parent value.</li>
 <li><strong>Separation.</strong> Each node has a unique address. The verifier hashes
 that address together with the children. A match at a different
 address is useless, so each guess can target only the honest value
-at that address <a href="#fn:11" id="fnref:11" title="see footnote" class="footnote"><sup>11</sup></a>.</li>
+at that address <a href="#fn:12" id="fnref:12" title="see footnote" class="footnote"><sup>12</sup></a>.</li>
 </ul>
 
 <p>Under the ideal compression model, a fresh guess at that address succeeds
@@ -1120,11 +1154,11 @@ with probability <span class="math">\(2^{-b}\kern-0.05em\textsf{.}\)</span> Find
 <span class="math">\(2^b\)</span> classical evaluations, or <span class="math">\(2^{160}\)</span> for a Bonsai parent. FIPS 205 makes
 the same assumption about its truncated hashes <a href="#fn:2" title="see footnote" class="footnote"><sup>2</sup></a>. Published
 analyses of BLAKE2 reach reduced-round versions or its compression
-function taken alone <a href="#fn:12" id="fnref:12" title="see footnote" class="footnote"><sup>12</sup></a> <a href="#fn:13" id="fnref:13" title="see footnote" class="footnote"><sup>13</sup></a>.</p></li>
+function taken alone <a href="#fn:13" id="fnref:13" title="see footnote" class="footnote"><sup>13</sup></a> <a href="#fn:14" id="fnref:14" title="see footnote" class="footnote"><sup>14</sup></a>.</p></li>
 <li><p><strong>Internal state (DM-SPR).</strong> When a hash processes several blocks, an
 attacker may be able to make inputs with different addresses reach the
 same intermediate state. The attacker can then append the same suffix
-to each and share the search across targets <a href="#fn:14" id="fnref:14" title="see footnote" class="footnote"><sup>14</sup></a>.</p>
+to each and share the search across targets <a href="#fn:15" id="fnref:15" title="see footnote" class="footnote"><sup>15</sup></a>.</p>
 
 <p><strong>Why BLAKE2s is sufficient for tree nodes.</strong> After processing the public
 seed, <span class="math">\(\mathsf{H}\)</span> hashes the 22-byte address and both 20-byte children
@@ -1139,11 +1173,11 @@ levels, where it no longer fits <a href="#fn:2" title="see footnote" class="foot
 
 <p>The 18 FORS roots and the 53 chain ends of a one-time key each span
 several blocks. Bonsai uses BLAKE2b for <span class="math">\(\mathsf{T}\)</span> to give these
-longer inputs a wider margin <a href="#fn:7" title="see footnote" class="footnote"><sup>7</sup></a>. A generic collision in the
+longer inputs a wider margin <a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a>. A generic collision in the
 512-bit chaining state costs about <span class="math">\(2^{256}\)</span> evaluations, compared
 with <span class="math">\(2^{128}\)</span> for a 256-bit state. The SHA-256 SPHINCS+ parameter
 sets for NIST category 5 lost about 40 bits through their internal
-state <a href="#fn:14" title="see footnote" class="footnote"><sup>14</sup></a>.</p>
+state <a href="#fn:15" title="see footnote" class="footnote"><sup>15</sup></a>.</p>
 
 <p>Deriving a chain or leaf secret also takes one BLAKE2s compression
 after the public seed block. The digit hash&#8217;s first block holds the public seed, address,
@@ -1163,7 +1197,7 @@ that (see &#8220;Measuring FORS reuse&#8221;).</p></li>
 value whose digit hash agrees with a signed one in all 160 bits: the
 leading zero bit and the 53 digits. Any other valid digits lower at least
 one chain, which needs a preimage of <span class="math">\(\mathsf{F}\kern-0.05em\textsf{.}\)</span> This is the argument
-of SPHINCS+C <a href="#fn:15" id="fnref:15" title="see footnote" class="footnote"><sup>15</sup></a>. It holds while each one-time key releases a
+of SPHINCS+C <a href="#fn:16" id="fnref:16" title="see footnote" class="footnote"><sup>16</sup></a>. It holds while each one-time key releases a
 single set of digits, which the smallest-counter rule guarantees (see
 &#8220;Fixed digit sum&#8221;).</p></li>
 <li><p><strong>Derived siblings of a regular key.</strong> The forger has signed at a
@@ -1199,7 +1233,7 @@ attacker can predict it no better than it can a high-volume signer&#8217;s.</p>
 
 <p><strong>A dishonest key owner.</strong> Unforgeability protects a key owner from
 everyone else. Properties against the owner, such as one signature
-verifying for only one message <a href="#fn:16" id="fnref:16" title="see footnote" class="footnote"><sup>16</sup></a>, are outside the goal. A key owner
+verifying for only one message <a href="#fn:17" id="fnref:17" title="see footnote" class="footnote"><sup>17</sup></a>, are outside the goal. A key owner
 can make one signature valid for two messages by finding two whose digests
 agree in the 212 bits that verification reads, about 2¹⁰⁶ work by generic
 collision search, however wide the digest&#8217;s first stage is. ECDSA, which
@@ -1239,7 +1273,7 @@ substantially over the coming decades. Budgeting an aggressive 100,000-fold
 cost improvement, and an attacker spending $1 trillion a year in today&#8217;s
 dollars, gives about 2¹¹⁸·⁹ SHA-2 invocations a year. As a physical ceiling
 we also consider 2¹³³·⁸ a year: all sunlight reaching Earth, spent at the
-minimum energy a bit operation can cost <a href="#fn:17" id="fnref:17" title="see footnote" class="footnote"><sup>17</sup></a>. The
+minimum energy a bit operation can cost <a href="#fn:18" id="fnref:18" title="see footnote" class="footnote"><sup>18</sup></a>. The
 model counts SHA-2 invocations because that is what mining hardware
 computes. We take it as the measure of what one hash evaluation costs an
 attacker, whichever hash is attacked.</p>
@@ -1248,13 +1282,13 @@ attacker, whichever hash is attacked.</p>
 per year, which we consider inappropriate once a margin for cryptanalysis
 is added. 160-bit values leave a 1 in 2.4 trillion chance per year against
 the assumed attacker, and 1 in 76 million against the physical ceiling
-<a href="#fn:17" title="see footnote" class="footnote"><sup>17</sup></a>.</p>
+<a href="#fn:18" title="see footnote" class="footnote"><sup>18</sup></a>.</p>
 
 <p>Using 192-bit values adds 32 bits of ideal fixed-target preimage margin,
 but grows the signature faster than the width: every hash value gets 20%
 longer, and each one-time signature also needs more chains to sign the
 longer value. In one candidate layout built at both widths, the signature
-grew 31%, from 8,536 to 11,200 bytes <a href="#fn:18" id="fnref:18" title="see footnote" class="footnote"><sup>18</sup></a>.</p>
+grew 31%, from 8,536 to 11,200 bytes <a href="#fn:19" id="fnref:19" title="see footnote" class="footnote"><sup>19</sup></a>.</p>
 
 <h2 id="choiceofhashfunctions"><span class="section-heading">Choice of hash functions</span><span class="section-anchor"> <a rel="bookmark" href="#choiceofhashfunctions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -1270,15 +1304,15 @@ narrow one <a href="#fn:2" title="see footnote" class="footnote"><sup>2</sup></a
 
 <ul>
 <li><strong>Zcash already depends on both.</strong> BLAKE2b hashes transaction digests
-and the proof of work, and Sapling uses BLAKE2s <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. Nodes,
+and the proof of work, and Sapling uses BLAKE2s <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>. Nodes,
 wallets and hardware wallets already carry both, so the scheme adds no
 hash function to any of them.</li>
 <li><strong>Signatures are meant to be verified inside proofs.</strong> In a design under
 study for post-quantum shielded spends, the signature is made outside
-the transaction&#8217;s proof and verified inside it <a href="#fn:19" id="fnref:19" title="see footnote" class="footnote"><sup>19</sup></a>.
+the transaction&#8217;s proof and verified inside it <a href="#fn:20" id="fnref:20" title="see footnote" class="footnote"><sup>20</sup></a>.
 Verifying a signature on a 32-byte message with an empty context takes 654 BLAKE2s and 33
 BLAKE2b compressions, the public seed&#8217;s block included once for each. By
-that study&#8217;s cost per compression <a href="#fn:20" id="fnref:20" title="see footnote" class="footnote"><sup>20</sup></a>, a BLAKE2s
+that study&#8217;s cost per compression <a href="#fn:21" id="fnref:21" title="see footnote" class="footnote"><sup>21</sup></a>, a BLAKE2s
 compression takes 12% less prover work than a SHA-256 compression, and a
 BLAKE2b compression 17% less than a SHA-512 one. BLAKE2s commits 6% more
 digits than SHA-256, and BLAKE2b the same number as SHA-512 to within
@@ -1295,7 +1329,7 @@ A verification hashes 212 tree nodes. Hashed with BLAKE2b, as this scheme
 first did, they made the count 442 BLAKE2s and 245 BLAKE2b compressions,
 and moving them to BLAKE2s cuts the modeled prover work by 29%. On the
 Ledger the move cut median signing time by a quarter, from 11.25 s to
-8.38 s, and left key setup unchanged <a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a>. A signature
+8.38 s, and left key setup unchanged <a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a>. A signature
 hashes 18 × 1,023 FORS nodes, and the device now hashes them with the
 hand-written BLAKE2s code it already used for the chain steps. Both
 figures compare complete signers on one device and the same ten
@@ -1305,7 +1339,7 @@ node stays at <span class="math">\(2^{160}\)</span> (see &#8220;Internal state&#
 </ul>
 
 <p>We compared the options on a Ledger Nano S Plus, in one benchmark with
-library code for every option <a href="#fn:21" id="fnref:21" title="see footnote" class="footnote"><sup>21</sup></a>. The benchmark was
+library code for every option <a href="#fn:22" id="fnref:22" title="see footnote" class="footnote"><sup>22</sup></a>. The benchmark was
 run when tree nodes still used BLAKE2b, so that is its baseline, and times
 are relative to it:</p>
 
@@ -1363,9 +1397,9 @@ are relative to it:</p>
 <p>Hand-written assembly brings SHA-2 to 0.64 and 0.69 of the baseline&#8217;s
 library-code times in that benchmark. The complete signer, with
 hand-written BLAKE2s code for <span class="math">\(\mathsf{F}\)</span> and <span class="math">\(\mathsf{H}\kern-0.05em\textsf{,}\)</span> runs at 0.56
-and 0.51 of them <a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a>. SHAKE256 and Keccak-256 were not
+and 0.51 of them <a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a>. SHAKE256 and Keccak-256 were not
 candidates: SHAKE256 took 4.47 times as long as SHA-2 in an earlier
-comparison on the device <a href="#fn:22" id="fnref:22" title="see footnote" class="footnote"><sup>22</sup></a>, and
+comparison on the device <a href="#fn:23" id="fnref:23" title="see footnote" class="footnote"><sup>23</sup></a>, and
 Keccak-256 is built on the same permutation.</p>
 
 <h2 id="fixeddigitsum"><span class="section-heading">Fixed digit sum</span><span class="section-anchor"> <a rel="bookmark" href="#fixeddigitsum"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
@@ -1389,7 +1423,7 @@ instead of about 202, because a sum above the average leaves fewer steps
 to finish each chain.</p>
 
 <p>This construction is WOTS+C from SPHINCS+C, which gives a security proof for
-it <a href="#fn:15" title="see footnote" class="footnote"><sup>15</sup></a>. Our instance differs from that paper&#8217;s in two details. It
+it <a href="#fn:16" title="see footnote" class="footnote"><sup>16</sup></a>. Our instance differs from that paper&#8217;s in two details. It
 forces one leading bit of the digit hash to zero, where SPHINCS+C may force
 whole digits to zero: the same kind of condition on fewer bits. And it
 separates the digit hash from <span class="math">\(\mathsf{F}\)</span> by personalization and by input length,
@@ -1405,7 +1439,7 @@ on every implementation and every run. This is what keeps the key
 one-time. If a key released two different sets of digits, an attacker
 would know each chain at the lower of its two digits, and forging under
 that key would take about 2⁶² hash evaluations instead of 2¹⁶⁰
-<a href="#fn:23" id="fnref:23" title="see footnote" class="footnote"><sup>23</sup></a>. The rule costs a signer nothing, since a search from
+<a href="#fn:24" id="fnref:24" title="see footnote" class="footnote"><sup>24</sup></a>. The rule costs a signer nothing, since a search from
 zero upward finds the smallest counter first.</p>
 
 <p>Verifiers do not check the rule. Checking it means recomputing the digit
@@ -1417,24 +1451,26 @@ the same in both cases, a deterministic rule that every signer follows.</p>
 
 <p>A fault during signing is the known weakness of this family on hardware:
 one corrupted tree computation makes a one-time key sign two different
-values, and a few such signatures allow a forgery <a href="#fn:24" id="fnref:24" title="see footnote" class="footnote"><sup>24</sup></a>. A one-time
+values, and a few such signatures allow a forgery <a href="#fn:25" id="fnref:25" title="see footnote" class="footnote"><sup>25</sup></a>. A one-time
 signature that splits the checksum into segments, WOTS+CS, has been
 proposed against this, together with a signer-side cache of the nodes
-below each subtree root <a href="#fn:25" id="fnref:25" title="see footnote" class="footnote"><sup>25</sup></a>. We keep WOTS+C. A segmented checksum
+below each subtree root <a href="#fn:26" id="fnref:26" title="see footnote" class="footnote"><sup>26</sup></a>. We keep WOTS+C. A segmented checksum
 is still a checksum: it would change what every verifier checks and bring
 back checksum chains, which the fixed digit sum removes. Signer-side
 defences, such as caching or computing each tree twice and comparing,
-leave signatures and verification unchanged <a href="#fn:26" id="fnref:26" title="see footnote" class="footnote"><sup>26</sup></a>, so a signer can
+leave signatures and verification unchanged <a href="#fn:27" id="fnref:27" title="see footnote" class="footnote"><sup>27</sup></a>, so a signer can
 add them without a change to this specification. Computing every tree
-twice roughly doubles signing time <a href="#fn:23" title="see footnote" class="footnote"><sup>23</sup></a>. The timings in this
+twice roughly doubles signing time <a href="#fn:24" title="see footnote" class="footnote"><sup>24</sup></a>. The timings in this
 document are for a signer without that defence.</p>
+
+<p><a id="profile-budgets"></a></p>
 
 <h2 id="signerprofilesandsigningbudget"><span class="section-heading">Signer profiles and signing budget</span><span class="section-anchor"> <a rel="bookmark" href="#signerprofilesandsigningbudget"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
 <p>Most keys sign rarely: 99% of Zcash transparent keys have signed at most
-321 times <a href="#fn:27" id="fnref:27" title="see footnote" class="footnote"><sup>27</sup></a>. The keys that sign the most, up to
+321 times <a href="#fn:28" id="fnref:28" title="see footnote" class="footnote"><sup>28</sup></a>. The keys that sign the most, up to
 about 2²⁶ times, belong to exchanges, mining pools and funds, which run
-servers <a href="#fn:27" title="see footnote" class="footnote"><sup>27</sup></a> <a href="#fn:28" id="fnref:28" title="see footnote" class="footnote"><sup>28</sup></a>. We
+servers <a href="#fn:28" title="see footnote" class="footnote"><sup>28</sup></a> <a href="#fn:29" id="fnref:29" title="see footnote" class="footnote"><sup>29</sup></a>. We
 therefore define two signer profiles over one signature format. A regular
 signer, for hardware wallets and phones, prunes the hypertree. A
 high-volume signer, for exchanges, mining pools and other very active
@@ -1445,9 +1481,9 @@ servers, builds every tree.</p>
 of FORS security, averaged over the signing histories it could have had.
 The chosen layout holds 162.8 bits at the regular budget and 163.5 at the
 high-volume budget, and reaches 160 at about 2.9 million signatures
-(2²¹·⁵) and 462 million (2²⁸·⁸) <a href="#fn:29" id="fnref:29" title="see footnote" class="footnote"><sup>29</sup></a>. NIST&#8217;s additional
+(2²¹·⁵) and 462 million (2²⁸·⁸) <a href="#fn:30" id="fnref:30" title="see footnote" class="footnote"><sup>30</sup></a>. NIST&#8217;s additional
 SLH-DSA parameter sets limit a key in the same way, to 2²⁴ signatures
-<a href="#fn:30" id="fnref:30" title="see footnote" class="footnote"><sup>30</sup></a>. Past its budget a key loses security gradually rather than
+<a href="#fn:31" id="fnref:31" title="see footnote" class="footnote"><sup>31</sup></a>. Past its budget a key loses security gradually rather than
 failing. A Ledger signing without pause would need about seven months to
 use up the regular budget.</p>
 
@@ -1544,10 +1580,10 @@ keys and shared authorization of same-address inputs should keep real
 usage far below either budget.</p>
 
 <p>Signature counts come from a full Zcash mainnet scan to height 3,615,768
-(2026&#8211;11&#8211;27), covering 9,306,377 public keys <a href="#fn:27" title="see footnote" class="footnote"><sup>27</sup></a>,
+(2026&#8211;11&#8211;27), covering 9,306,377 public keys <a href="#fn:28" title="see footnote" class="footnote"><sup>28</sup></a>,
 and from Ethereum mainnet senders over the whole history, covering 328.4
-million keys <a href="#fn:28" title="see footnote" class="footnote"><sup>28</sup></a>. The bits are computed with the
-formula in &#8220;Measuring FORS reuse&#8221; <a href="#fn:29" title="see footnote" class="footnote"><sup>29</sup></a>.</p>
+million keys <a href="#fn:29" title="see footnote" class="footnote"><sup>29</sup></a>. The bits are computed with the
+formula in &#8220;Measuring FORS reuse&#8221; <a href="#fn:30" title="see footnote" class="footnote"><sup>30</sup></a>.</p>
 
 <p><strong>Phones share the hardware-wallet profile.</strong> A phone could afford a
 larger slice, but we give hardware wallets and phones the same regular
@@ -1558,7 +1594,7 @@ key generated on a phone from being imported into a hardware wallet.</p>
 
 <p>The top tree&#8217;s 2¹⁶ one-time keys would take a Ledger Nano S Plus about 20
 minutes to build, scaled from the 9.6 s it takes to build 2⁹ of them
-<a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a>. A regular signer therefore fixes some bits of the
+<a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a>. A regular signer therefore fixes some bits of the
 position and signs only from positions that have them. It builds only the
 parts of the trees those positions use, and retries the randomizer until
 the message digest selects one of them.</p>
@@ -1638,7 +1674,7 @@ nothing it publishes helps, and the forger is left to invert <span class="math">
 a random target at about <span class="math">\(2^{160}\)</span> tries. One-time chains already rely on
 the same property of <span class="math">\(\mathsf{F}\kern-0.05em\textsf{.}\)</span> Searching the randomizer until the digest
 meets a condition is the technique SPHINCS+C uses to drop a FORS tree
-<a href="#fn:15" title="see footnote" class="footnote"><sup>15</sup></a>. Here the condition is on the position, and verifiers do not
+<a href="#fn:16" title="see footnote" class="footnote"><sup>16</sup></a>. Here the condition is on the position, and verifiers do not
 check it, which is what the second case covers.</p>
 
 <p>Pruning has three further consequences:</p>
@@ -1670,30 +1706,30 @@ an instance whose needed secrets are all public.</p>
 
 <p>We express it in bits: 160 bits means a forger&#8217;s single guess succeeds
 with probability 2⁻¹⁶⁰. We average over signing randomness, as the
-SPHINCS+ specification does when choosing its parameters <a href="#fn:31" id="fnref:31" title="see footnote" class="footnote"><sup>31</sup></a>:
+SPHINCS+ specification does when choosing its parameters <a href="#fn:32" id="fnref:32" title="see footnote" class="footnote"><sup>32</sup></a>:
 the figure is the expected forgery probability across the signing
 histories a key could have had.</p>
 
-<p>Let h be the hypertree&#8217;s total height, k the number of FORS trees in one
-instance, and a the height of each of those trees. For a key that has
-signed N messages, let rᵢ be the number of signatures that used position
-i, out of 2ʰ positions. A position used r times has revealed each tree&#8217;s
-chosen leaf with probability 1 − (1 − 2⁻ᵃ)ʳ, and a forger&#8217;s message
-landing there needs all k trees revealed. So</p>
+<p>Let <span class="math">\(h\)</span> be the hypertree&#8217;s total height, <span class="math">\(k\)</span> the number of FORS trees in one
+instance, and <span class="math">\(a\)</span> the height of each of those trees. For a key that has
+signed <span class="math">\(N\)</span> messages, let <span class="math">\(r_i\)</span> be the number of signatures that used position
+<span class="math">\(i\kern-0.05em\textsf{,}\)</span> out of <span class="math">\(2^h\)</span> positions. A position used <span class="math">\(r\)</span> times has revealed each tree&#8217;s
+chosen leaf with probability <span class="math">\(1 - (1 - 2^{-a})^r\kern-0.05em\textsf{,}\)</span> and a forger&#8217;s message
+landing there needs all <span class="math">\(k\)</span> trees revealed. So</p>
 
-<p><strong>bits = −log₂ E[ 2⁻ʰ · Σᵢ (1 − (1 − 2⁻ᵃ)<sup>rᵢ</sup>)ᵏ ]</strong></p>
+<p><span class="math">\(\mathrm{bits} = -\log_2 \mathbb{E}\!\left[2^{-h} \sum_i \left(1 - (1 - 2^{-a})^{r_i}\right)^k\right]\)</span></p>
 
 <p>For an unpruned signer this is the FORS term of the bit security that the
-SPHINCS+ specification uses to choose its parameters <a href="#fn:31" title="see footnote" class="footnote"><sup>31</sup></a>
+SPHINCS+ specification uses to choose its parameters <a href="#fn:32" title="see footnote" class="footnote"><sup>32</sup></a>
 (Section 7.1.1). An unpruned signer spreads its signatures uniformly over
-all 2ʰ positions. A signer that prunes p bits uses only 2ʰ⁻ᵖ of them, so
-the same N signatures pile up on fewer positions while a forger&#8217;s message
-still lands anywhere. Each used rᵢ is then binomial with N trials and
-probability 2⁻⁽ʰ⁻ᵖ⁾, and the others are zero.</p>
+all <span class="math">\(2^h\)</span> positions. A signer that prunes <span class="math">\(p\)</span> bits uses only <span class="math">\(2^{h-p}\)</span> of them, so
+the same <span class="math">\(N\)</span> signatures pile up on fewer positions while a forger&#8217;s message
+still lands anywhere. Each used <span class="math">\(r_i\)</span> is then binomial with <span class="math">\(N\)</span> trials and
+probability <span class="math">\(2^{-(h-p)}\kern-0.05em\textsf{,}\)</span> and the others are zero.</p>
 
-<p>For the chosen layout (18 trees of height 10, h = 32), with yearly forgery
+<p>For the chosen layout (18 trees of height 10, <span class="math">\(h = 32\kern-0.15em\)</span> ), with yearly forgery
 odds per key against the two attackers from &#8220;Why 160-bit internal hash
-values?&#8221; <a href="#fn:29" title="see footnote" class="footnote"><sup>29</sup></a> <a href="#fn:17" title="see footnote" class="footnote"><sup>17</sup></a>:</p>
+values?&#8221; <a href="#fn:30" title="see footnote" class="footnote"><sup>30</sup></a> <a href="#fn:18" title="see footnote" class="footnote"><sup>18</sup></a>:</p>
 
 <table>
 <colgroup>
@@ -1756,7 +1792,7 @@ chance a year up to about 2²³·⁹ signatures, seven times its budget.</p>
 that happen to be used more often dominate a forger&#8217;s chance. In a
 simulation of 100,000 keys per row, the weakest 0.1% of keys hold 158.0
 bits (regular) and 161.2 bits (high-volume) at the budget. Past the
-budgets the keys converge on the average <a href="#fn:23" title="see footnote" class="footnote"><sup>23</sup></a>.</p>
+budgets the keys converge on the average <a href="#fn:24" title="see footnote" class="footnote"><sup>24</sup></a>.</p>
 
 <h2 id="parameterselection"><span class="section-heading">Parameter selection</span><span class="section-anchor"> <a rel="bookmark" href="#parameterselection"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -1779,6 +1815,8 @@ changed, and with BLAKE2 it meets the tighter requirement of this ZIP: 9.6 s
 and 9.5 s against 15 s (see &#8220;How the timings were taken&#8221;). &#8220;The search
 with BLAKE2 costs&#8221; below repeats the search at that requirement.</p>
 
+<p><a id="bandwidth-rationale"></a></p>
+
 <h3 id="pricingbandwidthagainstverification"><span class="section-heading">Pricing bandwidth against verification</span><span class="section-anchor"> <a rel="bookmark" href="#pricingbandwidthagainstverification"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
 <p>With the security targets and the hardware-wallet times fixed, the
@@ -1791,17 +1829,17 @@ relays and stores every signature, and every hardware wallet transfers the
 full signature over USB or QR. Verifier work is bounded by block size: the
 protocol charges each signature check against the bytes of the spend that
 carries it, so a 2,000,000-byte block holds at most about 256 checks
-<a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>, which take about 16 ms on one laptop core
-<a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a>. A later protocol could instead verify signatures inside a
+<a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>, which take about 16 ms on one laptop core
+<a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a>. A later protocol could instead verify signatures inside a
 proof. In an SP1 experiment comparing two profiles that make exactly this
 trade-off, proving cost showed no meaningful difference
-<a href="#fn:32" id="fnref:32" title="see footnote" class="footnote"><sup>32</sup></a>.</p>
+<a href="#fn:33" id="fnref:33" title="see footnote" class="footnote"><sup>33</sup></a>.</p>
 
 <p>We compare layouts at a 2:1 rate: a signature 10% smaller is worth up to
 20% more verifier hashing. A layout&#8217;s cost against another is its relative
 change in bytes plus half its relative change in verifier work; below
 zero, it is the better layout. Verifier work is counted in hash blocks, a
-wide-hash block weighing 1.7 narrow ones <a href="#fn:29" title="see footnote" class="footnote"><sup>29</sup></a>.</p>
+wide-hash block weighing 1.7 narrow ones <a href="#fn:30" title="see footnote" class="footnote"><sup>30</sup></a>.</p>
 
 <h3 id="motivationforeachparameter"><span class="section-heading">Motivation for each parameter</span><span class="section-anchor"> <a rel="bookmark" href="#motivationforeachparameter"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
@@ -1847,7 +1885,7 @@ trades bytes against signing time and verifier work:</p>
 <tr>
 	<td> FORS </td>
 	<td> 18 trees of height 10 </td>
-	<td> With h = 32, meets both signing budgets, at 3,960 bytes. </td>
+	<td> With <span class="math">\(h = 32\kern-0.05em\textsf{,}\)</span> meets both signing budgets, at 3,960 bytes. </td>
 </tr>
 <tr>
 	<td> Pruning (regular only) </td>
@@ -1933,9 +1971,9 @@ Its neighbours, all with 53 chains:</p>
 </table>
 
 <p>The three sign within half a percent of each other in the timing model. The
-search runs in the Bonsai workbench <a href="#fn:33" id="fnref:33" title="see footnote" class="footnote"><sup>33</sup></a> from the same model
-that gives the figures above <a href="#fn:29" title="see footnote" class="footnote"><sup>29</sup></a>. The implementation
-is published separately <a href="#fn:34" id="fnref:34" title="see footnote" class="footnote"><sup>34</sup></a>.</p>
+search runs in the Bonsai workbench <a href="#fn:34" id="fnref:34" title="see footnote" class="footnote"><sup>34</sup></a> from the same model
+that gives the figures above <a href="#fn:30" title="see footnote" class="footnote"><sup>30</sup></a>. The implementation
+is published separately <a href="#fn:35" id="fnref:35" title="see footnote" class="footnote"><sup>35</sup></a>.</p>
 
 <h3 id="thesearchwithblake2costs"><span class="section-heading">The search with BLAKE2 costs</span><span class="section-anchor"> <a rel="bookmark" href="#thesearchwithblake2costs"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
@@ -1944,7 +1982,7 @@ setup and 15 s for signing, with the Ledger costs refitted to the 9.6 s and
 9.5 s measured for the chosen layout, and with tree nodes counted as narrow
 blocks in verifier work. We fitted the costs in two ways: phase by phase,
 from the setup time and the ten signing times, and by scaling every earlier
-cost to the two measured times <a href="#fn:35" id="fnref:35" title="see footnote" class="footnote"><sup>35</sup></a>. Where the two differ, the
+cost to the two measured times <a href="#fn:36" id="fnref:36" title="see footnote" class="footnote"><sup>36</sup></a>. Where the two differ, the
 phase-by-phase figure is given first. The server costs were left as they
 were. About 280,000 settings across more than 1,600 layouts pass, and the
 frontier now starts at 7,492 bytes. The 2:1 rate no longer ranks the chosen
@@ -2018,11 +2056,13 @@ relied on to meet the requirement.</p>
 chosen layout could raise it to 239, or 242 under the other fit, for 3 to 4%
 less verifier work and a modelled signing time of 13.3 s or 14.3 s.</p>
 
+<p><a id="ledger-comparison"></a></p>
+
 <h2 id="alternativesconsidered"><span class="section-heading">Alternatives considered</span><span class="section-anchor"> <a rel="bookmark" href="#alternativesconsidered"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
 <p>We measured the standard SLH-DSA parameter sets and leanSPHINCS on the same
-Ledger Nano S Plus <a href="#fn:36" id="fnref:36" title="see footnote" class="footnote"><sup>36</sup></a> <a href="#fn:37" id="fnref:37" title="see footnote" class="footnote"><sup>37</sup></a>
-<a href="#fn:22" title="see footnote" class="footnote"><sup>22</sup></a>:</p>
+Ledger Nano S Plus <a href="#fn:37" id="fnref:37" title="see footnote" class="footnote"><sup>37</sup></a> <a href="#fn:38" id="fnref:38" title="see footnote" class="footnote"><sup>38</sup></a>
+<a href="#fn:23" title="see footnote" class="footnote"><sup>23</sup></a>:</p>
 
 <table>
 <colgroup>
@@ -2093,9 +2133,9 @@ Ledger Nano S Plus <a href="#fn:36" id="fnref:36" title="see footnote" class="fo
 the measurement in &#8220;How the timings were taken&#8221;, which hashes
 <span class="math">\(\mathsf{F}\)</span> and <span class="math">\(\mathsf{H}\)</span> with hand-written assembly. The SLH-DSA sets signed once each
 and leanSPHINCS ten times, all with library SHA-256. Assembly about halves
-such times on this device <a href="#fn:21" title="see footnote" class="footnote"><sup>21</sup></a>, which leaves the small
+such times on this device <a href="#fn:22" title="see footnote" class="footnote"><sup>22</sup></a>, which leaves the small
 sets at minutes and the fast sets no smaller. Verifier work is modeled in
-hash blocks <a href="#fn:29" title="see footnote" class="footnote"><sup>29</sup></a>: Bonsai&#8217;s 650 narrow and 30 wide
+hash blocks <a href="#fn:30" title="see footnote" class="footnote"><sup>30</sup></a>: Bonsai&#8217;s 650 narrow and 30 wide
 blocks weigh 701, with a wide block counted as 1.7 narrow ones.</p>
 
 <p><strong>SLH-DSA.</strong> The standard sets plan for 2⁶⁴ signatures per key, far more
@@ -2109,12 +2149,12 @@ values?&#8221;). We therefore keep the construction and choose our own sizes:
 actually made (see &#8220;Signer profiles and signing budget&#8221;).</p>
 
 <p><strong>leanSPHINCS.</strong> Ethereum&#8217;s leanSPHINCS also plans for fewer signatures
-per key <a href="#fn:38" id="fnref:38" title="see footnote" class="footnote"><sup>38</sup></a>. Its parameter sets use 128-bit hash values, and it
-is tuned for signatures aggregated into a proof <a href="#fn:39" id="fnref:39" title="see footnote" class="footnote"><sup>39</sup></a>
+per key <a href="#fn:39" id="fnref:39" title="see footnote" class="footnote"><sup>39</sup></a>. Its parameter sets use 128-bit hash values, and it
+is tuned for signatures aggregated into a proof <a href="#fn:40" id="fnref:40" title="see footnote" class="footnote"><sup>40</sup></a>
 rather than sent individually, so it favours verifier work over signature
 size. For a comparison at equal width, we widened its 2²⁶ configuration to
 160-bit values and ran it beside Bonsai, 30 signatures each with one
-SHA-256 backend <a href="#fn:40" id="fnref:40" title="see footnote" class="footnote"><sup>40</sup></a>. That is a different
+SHA-256 backend <a href="#fn:41" id="fnref:41" title="see footnote" class="footnote"><sup>41</sup></a>. That is a different
 configuration and a faster hash backend than the table&#8217;s row, so its times
 are not comparable with the 76.0 s there. Its signature is 8,388 bytes,
 7% larger than Bonsai&#8217;s. Its key setup took 1.7 times as long as Bonsai&#8217;s
@@ -2127,8 +2167,8 @@ figures compare cost, not an identical security level.</p>
 
 <p><strong>SPHINCS-G.</strong> Project Eleven&#8217;s SPHINCS-G prepares signing positions in
 advance, and at signing time searches randomizers until the message hash
-lands on one of them <a href="#fn:41" id="fnref:41" title="see footnote" class="footnote"><sup>41</sup></a>. On a Nano S Plus this cut signing to
-0.94 s at the median <a href="#fn:42" id="fnref:42" title="see footnote" class="footnote"><sup>42</sup></a>. We do not adopt it, for
+lands on one of them <a href="#fn:42" id="fnref:42" title="see footnote" class="footnote"><sup>42</sup></a>. On a Nano S Plus this cut signing to
+0.94 s at the median <a href="#fn:43" id="fnref:43" title="see footnote" class="footnote"><sup>43</sup></a>. We do not adopt it, for
 three reasons. It keeps state: each prepared position must be used once and
 then retired, so the wallet, and every device restored from the same seed,
 must track which positions are spent. The work moves rather than shrinks:
@@ -2138,13 +2178,13 @@ too slow for the device, so the host runs it, and a host that chooses the
 randomizer can find a harmless and a malicious transaction with the same
 message hash for about 2⁹⁸ to 2¹⁰² work. SPHINCS-G closes this with a STARK
 that the device checks, which at a 2³⁰ signature limit takes 15.06 s and a
-167 KB proof per signature <a href="#fn:41" title="see footnote" class="footnote"><sup>41</sup></a>. Its measured signature, 10,165
+167 KB proof per signature <a href="#fn:42" title="see footnote" class="footnote"><sup>42</sup></a>. Its measured signature, 10,165
 bytes, is also 30% larger than Bonsai&#8217;s.</p>
 
-<p><strong>BLINCS.</strong> BLINCS is a SPHINCS-style scheme built on BLAKE3 <a href="#fn:43" id="fnref:43" title="see footnote" class="footnote"><sup>43</sup></a>.
+<p><strong>BLINCS.</strong> BLINCS is a SPHINCS-style scheme built on BLAKE3 <a href="#fn:44" id="fnref:44" title="see footnote" class="footnote"><sup>44</sup></a>.
 Its BLINCS-48-X suite produces 3,990-byte signatures, about half Bonsai&#8217;s
 size, and targets 128 bits up to 2⁴⁸ signatures per key. Like Bonsai, it
-uses one-time signatures with a fixed digit sum <a href="#fn:15" title="see footnote" class="footnote"><sup>15</sup></a>. Its smaller
+uses one-time signatures with a fixed digit sum <a href="#fn:16" title="see footnote" class="footnote"><sup>16</sup></a>. Its smaller
 size comes from a lower security target and from the verifier. It uses
 128-bit hash values, below what our attacker model allows. BLAKE3 carries a
 256-bit chaining value between blocks, and compressing a one-time public
@@ -2157,7 +2197,7 @@ bandwidth against verification&#8221;).</p>
 
 <h1 id="referenceimplementation"><span class="section-heading">Reference implementation</span><span class="section-anchor"> <a rel="bookmark" href="#referenceimplementation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
-<p>The Bonsai repository <a href="#fn:34" title="see footnote" class="footnote"><sup>34</sup></a> holds a Rust implementation, the
+<p>The Bonsai repository <a href="#fn:35" title="see footnote" class="footnote"><sup>35</sup></a> holds a Rust implementation, the
 <code>zpq-blake2-160</code> crate, with reference test vectors for both key modes, empty and nonempty
 contexts, the maximum context length, and rejection of a changed or oversized context.</p>
 
@@ -2180,163 +2220,167 @@ contexts, the maximum context length, and rejection of a changed or oversized co
 </li>
 
 <li id="fn:4">
-<p><a href="zip-0273">ZIP 273: Post-Quantum Transparent Protocol</a> <a href="#fnref:4" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p>On the same Ledger model, SLH-DSA-SHA2&#8211;128s signed in 332 seconds and leanSPHINCS with SHA-256 in 76 seconds. The implementations used different hash optimizations. See the <a href="#ledger-comparison">benchmark comparison</a> for the parameter sets, sample counts and implementation details. <a href="#fnref:4" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:5">
-<p><a href="protocol/protocol.pdf">Zcash Protocol Specification, Version 2025.6.2 [NU6.1] or later</a> <a href="#fnref:5" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="zip-0273">ZIP 273: Post-Quantum Transparent Protocol</a> <a href="#fnref:5" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:6">
-<p><a href="https://www.rfc-editor.org/rfc/rfc7693">RFC 7693: The BLAKE2 Cryptographic Hash and Message Authentication Code (MAC). November 2015.</a> <a href="#fnref:6" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="protocol/protocol.pdf">Zcash Protocol Specification, Version 2025.6.2 [NU6.1] or later</a> <a href="#fnref:6" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:7">
-<p><a href="https://eprint.iacr.org/2016/827">Atul Luykx, Bart Mennink and Samuel Neves. &#8220;Security Analysis of BLAKE2&#8217;s Modes of Operation&#8221;. IACR Transactions on Symmetric Cryptology, 2016(1).</a> <a href="#fnref:7" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://www.rfc-editor.org/rfc/rfc7693">RFC 7693: The BLAKE2 Cryptographic Hash and Message Authentication Code (MAC). November 2015.</a> <a href="#fnref:7" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:8">
-<p><a href="https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/measurements.md">Bonsai: measurements and vectors. valargroup/bonsai repository, docs/measurements.md, commit 55798eb.</a> <a href="#fnref:8" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2016/827">Atul Luykx, Bart Mennink and Samuel Neves. &#8220;Security Analysis of BLAKE2&#8217;s Modes of Operation&#8221;. IACR Transactions on Symmetric Cryptology, 2016(1).</a> <a href="#fnref:8" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:9">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/f826f89fd5cb83d31522af2c52245ab508d4ba31/bonsai-laptop-timing">Bonsai on a laptop: key setup, signing and verification with the reference implementation on an Apple M4 Max, three runs of 30 signatures with each profile and 1,200 verifications on one core, before and after tree nodes moved to BLAKE2s. The figures are the same within the spread of the runs. valargroup/sphincs-evidence repository, bonsai-laptop-timing/, commit f826f89.</a> <a href="#fnref:9" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/measurements.md">Bonsai: measurements and vectors. valargroup/bonsai repository, docs/measurements.md, commit 55798eb.</a> <a href="#fnref:9" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:10">
-<p><a href="https://eprint.iacr.org/2022/346">Andreas Hülsing and Mikhail Kudinov. &#8220;Recovering the Tight Security Proof of SPHINCS+&#8221;. ASIACRYPT 2022.</a> <a href="#fnref:10" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/f826f89fd5cb83d31522af2c52245ab508d4ba31/bonsai-laptop-timing">Bonsai on a laptop: key setup, signing and verification with the reference implementation on an Apple M4 Max, three runs of 30 signatures with each profile and 1,200 verifications on one core, before and after tree nodes moved to BLAKE2s. The figures are the same within the spread of the runs. valargroup/sphincs-evidence repository, bonsai-laptop-timing/, commit f826f89.</a> <a href="#fnref:10" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:11">
-<p><a href="https://eprint.iacr.org/2015/1256">Andreas Hülsing, Joost Rijneveld and Fang Song. &#8220;Mitigating Multi-Target Attacks in Hash-based Signatures&#8221;. PKC 2016.</a> <a href="#fnref:11" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2022/346">Andreas Hülsing and Mikhail Kudinov. &#8220;Recovering the Tight Security Proof of SPHINCS+&#8221;. ASIACRYPT 2022.</a> <a href="#fnref:11" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:12">
-<p><a href="https://eprint.iacr.org/2013/467">Jian Guo, Pierre Karpman, Ivica Nikolić, Lei Wang and Shuang Wu. &#8220;Analysis of BLAKE2&#8221;. CT-RSA 2014.</a> <a href="#fnref:12" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2015/1256">Andreas Hülsing, Joost Rijneveld and Fang Song. &#8220;Mitigating Multi-Target Attacks in Hash-based Signatures&#8221;. PKC 2016.</a> <a href="#fnref:12" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:13">
-<p><a href="https://eprint.iacr.org/2015/515">Thomas Espitau, Pierre-Alain Fouque and Pierre Karpman. &#8220;Higher-Order Differential Meet-in-the-Middle Preimage Attacks on SHA-1 and BLAKE&#8221;. CRYPTO 2015.</a> <a href="#fnref:13" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2013/467">Jian Guo, Pierre Karpman, Ivica Nikolić, Lei Wang and Shuang Wu. &#8220;Analysis of BLAKE2&#8221;. CT-RSA 2014.</a> <a href="#fnref:13" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:14">
-<p><a href="https://eprint.iacr.org/2022/1061">Ray Perlner, John Kelsey and David Cooper. &#8220;Breaking Category Five SPHINCS+ with SHA-256&#8221;. PQCrypto 2022.</a> <a href="#fnref:14" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2015/515">Thomas Espitau, Pierre-Alain Fouque and Pierre Karpman. &#8220;Higher-Order Differential Meet-in-the-Middle Preimage Attacks on SHA-1 and BLAKE&#8221;. CRYPTO 2015.</a> <a href="#fnref:14" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:15">
-<p><a href="https://eprint.iacr.org/2022/778">Andreas Hülsing, Mikhail Kudinov, Eyal Ronen and Eylon Yogev. &#8220;SPHINCS+C: Compressing SPHINCS+ With (Almost) No Cost&#8221;. IEEE Symposium on Security and Privacy 2023.</a> <a href="#fnref:15" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2022/1061">Ray Perlner, John Kelsey and David Cooper. &#8220;Breaking Category Five SPHINCS+ with SHA-256&#8221;. PQCrypto 2022.</a> <a href="#fnref:15" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:16">
-<p><a href="https://eprint.iacr.org/2020/1525">Cas Cremers, Samed Düzlü, Rune Fiedler, Marc Fischlin and Christian Janson. &#8220;BUFFing signature schemes beyond unforgeability and the case of post-quantum signatures&#8221;. IEEE Symposium on Security and Privacy 2021.</a> <a href="#fnref:16" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2022/778">Andreas Hülsing, Mikhail Kudinov, Eyal Ronen and Eylon Yogev. &#8220;SPHINCS+C: Compressing SPHINCS+ With (Almost) No Cost&#8221;. IEEE Symposium on Security and Privacy 2023.</a> <a href="#fnref:16" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:17">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/attacker-models">Attacker models: yearly forgery odds per key. valargroup/sphincs-evidence repository, attacker-models/, commit 1ff39bf.</a> <a href="#fnref:17" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2020/1525">Cas Cremers, Samed Düzlü, Rune Fiedler, Marc Fischlin and Christian Janson. &#8220;BUFFing signature schemes beyond unforgeability and the case of post-quantum signatures&#8221;. IEEE Symposium on Security and Privacy 2021.</a> <a href="#fnref:17" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:18">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-width-18x9">192-bit against 160-bit hash values at an 18×9 layout on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-width-18x9/, commit 1ff39bf.</a> <a href="#fnref:18" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/attacker-models">Attacker models: yearly forgery odds per key. valargroup/sphincs-evidence repository, attacker-models/, commit 1ff39bf.</a> <a href="#fnref:18" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:19">
-<p><a href="https://github.com/zcash/pqzcash/blob/15c56ece95f4dd7d745f87c719612d095c2048a4/ragu-pcs/auth-bonsai.md">Bonsai spend authorization. zcash/pqzcash repository, ragu-pcs/auth-bonsai.md, commit 15c56ec.</a> <a href="#fnref:19" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-width-18x9">192-bit against 160-bit hash values at an 18×9 layout on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-width-18x9/, commit 1ff39bf.</a> <a href="#fnref:19" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:20">
-<p><a href="https://github.com/zcash/pqzcash/blob/15c56ece95f4dd7d745f87c719612d095c2048a4/ragu-pcs/kishu-circuits.md">Kishu circuits: cost of each hash compression. zcash/pqzcash repository, ragu-pcs/kishu-circuits.md, commit 15c56ec.</a> <a href="#fnref:20" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/zcash/pqzcash/blob/15c56ece95f4dd7d745f87c719612d095c2048a4/ragu-pcs/auth-bonsai.md">Bonsai spend authorization. zcash/pqzcash repository, ragu-pcs/auth-bonsai.md, commit 15c56ec.</a> <a href="#fnref:20" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:21">
-<p><a href="https://github.com/valargroup/bonsai/pull/31">Compare SHA-2, BLAKE2 and BLAKE3 on the Ledger Nano S Plus. valargroup/bonsai repository, pull request 31.</a> <a href="#fnref:21" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/zcash/pqzcash/blob/15c56ece95f4dd7d745f87c719612d095c2048a4/ragu-pcs/kishu-circuits.md">Kishu circuits: cost of each hash compression. zcash/pqzcash repository, ragu-pcs/kishu-circuits.md, commit 15c56ec.</a> <a href="#fnref:21" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:22">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-hash-alternatives">BLAKE2b, BLAKE3 and SHAKE256 against SHA-2 on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-hash-alternatives/, commit 1ff39bf.</a> <a href="#fnref:22" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/bonsai/pull/31">Compare SHA-2, BLAKE2 and BLAKE3 on the Ledger Nano S Plus. valargroup/bonsai repository, pull request 31.</a> <a href="#fnref:22" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:23">
-<p><a href="https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/security.md">Bonsai security notes: what is proven, signing lifetimes and unlucky keys. valargroup/bonsai repository, docs/security.md, commit 55798eb.</a> <a href="#fnref:23" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-hash-alternatives">BLAKE2b, BLAKE3 and SHAKE256 against SHA-2 on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-hash-alternatives/, commit 1ff39bf.</a> <a href="#fnref:23" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:24">
-<p><a href="https://eprint.iacr.org/2018/102">Laurent Castelnovi, Ange Martinelli and Thomas Prest. &#8220;Grafting Trees: a Fault Attack against the SPHINCS framework&#8221;. PQCrypto 2018.</a> <a href="#fnref:24" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/security.md">Bonsai security notes: what is proven, signing lifetimes and unlucky keys. valargroup/bonsai repository, docs/security.md, commit 55798eb.</a> <a href="#fnref:24" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:25">
-<p><a href="https://tches.iacr.org/index.php/TCHES/article/view/13073">&#8220;Fault Attack Countermeasures for SPHINCS+: WOTS+ with Checksum Segmentation and Subtree Root Children Caching&#8221;. IACR Transactions on Cryptographic Hardware and Embedded Systems, 2026(3), pp. 1–23.</a> <a href="#fnref:25" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2018/102">Laurent Castelnovi, Ange Martinelli and Thomas Prest. &#8220;Grafting Trees: a Fault Attack against the SPHINCS framework&#8221;. PQCrypto 2018.</a> <a href="#fnref:25" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:26">
-<p><a href="https://eprint.iacr.org/2023/042">Aymeric Genêt. &#8220;On Protecting SPHINCS+ Against Fault Attacks&#8221;. IACR Transactions on Cryptographic Hardware and Embedded Systems, 2023(2).</a> <a href="#fnref:26" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://tches.iacr.org/index.php/TCHES/article/view/13073">&#8220;Fault Attack Countermeasures for SPHINCS+: WOTS+ with Checksum Segmentation and Subtree Root Children Caching&#8221;. IACR Transactions on Cryptographic Hardware and Embedded Systems, 2026(3), pp. 1–23.</a> <a href="#fnref:26" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:27">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/key-lifetime-usage">Zcash transparent key lifetime usage: a full mainnet scan to height 3,615,768. valargroup/sphincs-evidence repository, key-lifetime-usage/, commit 1ff39bf.</a> <a href="#fnref:27" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://eprint.iacr.org/2023/042">Aymeric Genêt. &#8220;On Protecting SPHINCS+ Against Fault Attacks&#8221;. IACR Transactions on Cryptographic Hardware and Embedded Systems, 2023(2).</a> <a href="#fnref:27" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:28">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ethereum-key-usage">Ethereum sending key lifetime usage: every mainnet transaction to 2026&#8211;11&#8211;30. valargroup/sphincs-evidence repository, ethereum-key-usage/, commit 1ff39bf.</a> <a href="#fnref:28" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/key-lifetime-usage">Zcash transparent key lifetime usage: a full mainnet scan to height 3,615,768. valargroup/sphincs-evidence repository, key-lifetime-usage/, commit 1ff39bf.</a> <a href="#fnref:28" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:29">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/bonsai-model">Bonsai model figures: lifetimes, security of real keys, Ledger timing model and verifier work. valargroup/sphincs-evidence repository, bonsai-model/, commit 1ff39bf.</a> <a href="#fnref:29" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ethereum-key-usage">Ethereum sending key lifetime usage: every mainnet transaction to 2026&#8211;11&#8211;30. valargroup/sphincs-evidence repository, ethereum-key-usage/, commit 1ff39bf.</a> <a href="#fnref:29" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:30">
-<p><a href="https://csrc.nist.gov/pubs/sp/800/230/ipd">NIST SP 800&#8211;230 (Initial Public Draft): Additional SLH-DSA Parameter Sets for Limited Signature Use Cases. National Institute of Standards and Technology, 2026.</a> <a href="#fnref:30" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/bonsai-model">Bonsai model figures: lifetimes, security of real keys, Ledger timing model and verifier work. valargroup/sphincs-evidence repository, bonsai-model/, commit 1ff39bf.</a> <a href="#fnref:30" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:31">
-<p><a href="https://sphincs.org/data/sphincs+-r3.1-specification.pdf">Jean-Philippe Aumasson, Daniel J. Bernstein, Ward Beullens, Christoph Dobraunig, Maria Eichlseder, Scott Fluhrer, Stefan-Lukas Gazdag, Andreas Hülsing, Panos Kampanakis, Stefan Kölbl, Tanja Lange, Martin M. Lauridsen, Florian Mendel, Ruben Niederhagen, Christian Rechberger, Joost Rijneveld, Peter Schwabe and Bas Westerbaan. &#8220;SPHINCS+: Submission to the NIST post-quantum project, v.3.1&#8221;. June 2022.</a> <a href="#fnref:31" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://csrc.nist.gov/pubs/sp/800/230/ipd">NIST SP 800&#8211;230 (Initial Public Draft): Additional SLH-DSA Parameter Sets for Limited Signature Use Cases. National Institute of Standards and Technology, 2026.</a> <a href="#fnref:31" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:32">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/sp1-aggregation">SP1 signature aggregation: the bandwidth crossover. valargroup/sphincs-evidence repository, sp1-aggregation/, commit 1ff39bf.</a> <a href="#fnref:32" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://sphincs.org/data/sphincs+-r3.1-specification.pdf">Jean-Philippe Aumasson, Daniel J. Bernstein, Ward Beullens, Christoph Dobraunig, Maria Eichlseder, Scott Fluhrer, Stefan-Lukas Gazdag, Andreas Hülsing, Panos Kampanakis, Stefan Kölbl, Tanja Lange, Martin M. Lauridsen, Florian Mendel, Ruben Niederhagen, Christian Rechberger, Joost Rijneveld, Peter Schwabe and Bas Westerbaan. &#8220;SPHINCS+: Submission to the NIST post-quantum project, v.3.1&#8221;. June 2022.</a> <a href="#fnref:32" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:33">
-<p><a href="https://bonsai.zakura.com/lab/#search">Bonsai workbench: layout search and timing model.</a> <a href="#fnref:33" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/sp1-aggregation">SP1 signature aggregation: the bandwidth crossover. valargroup/sphincs-evidence repository, sp1-aggregation/, commit 1ff39bf.</a> <a href="#fnref:33" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:34">
-<p><a href="https://github.com/valargroup/bonsai/tree/a501c23f777b02e37f31af8c46231b5f0ce5f46f">Bonsai: specification and reference implementation. valargroup/bonsai repository, commit a501c23.</a> <a href="#fnref:34" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://bonsai.zakura.com/lab/#search">Bonsai workbench: layout search and timing model.</a> <a href="#fnref:34" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:35">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/f826f89fd5cb83d31522af2c52245ab508d4ba31/bonsai-search-blake2s-nodes">Bonsai layout search with BLAKE2s tree nodes: the search at 15 s limits, with the Ledger costs fitted in two ways to the measurement in &#8220;How the timings were taken&#8221; and tree nodes counted as narrow blocks. The two fits pass 277,836 and 284,779 settings across 1,819 and 1,643 layouts. valargroup/sphincs-evidence repository, bonsai-search-blake2s-nodes/, commit f826f89.</a> <a href="#fnref:35" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/bonsai/tree/a501c23f777b02e37f31af8c46231b5f0ce5f46f">Bonsai: specification and reference implementation. valargroup/bonsai repository, commit a501c23.</a> <a href="#fnref:35" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:36">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/site-benchmarks">Bonsai, SLH-DSA and leanSPHINCS signing on a Ledger Nano S Plus and an x86&#8211;64 server. valargroup/sphincs-evidence repository, site-benchmarks/, commit 1ff39bf.</a> <a href="#fnref:36" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/f826f89fd5cb83d31522af2c52245ab508d4ba31/bonsai-search-blake2s-nodes">Bonsai layout search with BLAKE2s tree nodes: the search at 15 s limits, with the Ledger costs fitted in two ways to the measurement in &#8220;How the timings were taken&#8221; and tree nodes counted as narrow blocks. The two fits pass 277,836 and 284,779 settings across 1,819 and 1,643 layouts. valargroup/sphincs-evidence repository, bonsai-search-blake2s-nodes/, commit f826f89.</a> <a href="#fnref:36" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:37">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-slh-dsa-sha2">SLH-DSA-SHA2&#8211;192f and SHA2&#8211;128s signing on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-slh-dsa-sha2/, commit 1ff39bf.</a> <a href="#fnref:37" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/site-benchmarks">Bonsai, SLH-DSA and leanSPHINCS signing on a Ledger Nano S Plus and an x86&#8211;64 server. valargroup/sphincs-evidence repository, site-benchmarks/, commit 1ff39bf.</a> <a href="#fnref:37" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:38">
-<p><a href="https://github.com/leanEthereum/leanVM/blob/e92bc9308e08a8aeca361c4b10c29153d168264f/doc/lean_sphincs/main.tex">leanSPHINCS specification. leanVM repository, doc/lean_sphincs/main.tex, commit e92bc93.</a> <a href="#fnref:38" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-slh-dsa-sha2">SLH-DSA-SHA2&#8211;192f and SHA2&#8211;128s signing on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-slh-dsa-sha2/, commit 1ff39bf.</a> <a href="#fnref:38" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:39">
-<p><a href="https://github.com/leanEthereum/leanVM/blob/e92bc9308e08a8aeca361c4b10c29153d168264f/README.md#leansphincs-aggregation">leanVM: leanSPHINCS aggregation. leanVM repository, README, commit e92bc93.</a> <a href="#fnref:39" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/leanEthereum/leanVM/blob/e92bc9308e08a8aeca361c4b10c29153d168264f/doc/lean_sphincs/main.tex">leanSPHINCS specification. leanVM repository, doc/lean_sphincs/main.tex, commit e92bc93.</a> <a href="#fnref:39" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:40">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-lean160">leanSPHINCS at 160-bit hash values on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-lean160/, commit 1ff39bf.</a> <a href="#fnref:40" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/leanEthereum/leanVM/blob/e92bc9308e08a8aeca361c4b10c29153d168264f/README.md#leansphincs-aggregation">leanVM: leanSPHINCS aggregation. leanVM repository, README, commit e92bc93.</a> <a href="#fnref:40" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:41">
-<p><a href="https://research.projecteleven.com/articles/sphincs-g-benchmarks">Project Eleven. &#8220;Benchmarking SPHINCS-like signatures on hardware wallets and MPC&#8221;.</a> <a href="#fnref:41" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-lean160">leanSPHINCS at 160-bit hash values on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-lean160/, commit 1ff39bf.</a> <a href="#fnref:41" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:42">
-<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-sphincs-g">SPHINCS-G online signing and slot refill on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-sphincs-g/, commit 1ff39bf.</a> <a href="#fnref:42" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://research.projecteleven.com/articles/sphincs-g-benchmarks">Project Eleven. &#8220;Benchmarking SPHINCS-like signatures on hardware wallets and MPC&#8221;.</a> <a href="#fnref:42" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:43">
-<p><a href="https://github.com/servil-software-factory/blincs/blob/b348a51aa387896d6179d0b14c11d142db7a6a4b/SPEC.md">BLINCS: stateless hash-based signatures on BLAKE3. Specification of BLINCS-48-X, draft 0.6.0. servil-software-factory/blincs repository, SPEC.md, commit b348a51.</a> <a href="#fnref:43" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://github.com/valargroup/sphincs-evidence/tree/1ff39bf6527c42b4d593db7d86d516ac81a29a03/ledger-sphincs-g">SPHINCS-G online signing and slot refill on a Ledger Nano S Plus. valargroup/sphincs-evidence repository, ledger-sphincs-g/, commit 1ff39bf.</a> <a href="#fnref:43" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+</li>
+
+<li id="fn:44">
+<p><a href="https://github.com/servil-software-factory/blincs/blob/b348a51aa387896d6179d0b14c11d142db7a6a4b/SPEC.md">BLINCS: stateless hash-based signatures on BLAKE3. Specification of BLINCS-48-X, draft 0.6.0. servil-software-factory/blincs repository, SPEC.md, commit b348a51.</a> <a href="#fnref:44" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 </ol>
