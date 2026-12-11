@@ -223,31 +223,38 @@ different encoding scheme). Fields that are only present in a specific PCZT
 version will be annotated with a version (or version range, or set of versions)
 below; any non-annotated field is present in all PCZT versions.</p>
 
-<p>The following versions are currently specified:</p>
+<p>A PCZT version does not determine the transaction version. One PCZT version
+can carry more than one transaction version, subject to the rules for
+<code>Global.tx_version</code>.</p>
+
+<p>The versions that are currently specified are as follows.</p>
+
+<h3 id="pcztv1"><span class="section-heading">PCZT v1</span><span class="section-anchor"> <a rel="bookmark" href="#pcztv1"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
+
+<p>A v1 PCZT can carry only a v5 transaction <a href="#fn:9" id="fnref:9" title="see footnote" class="footnote"><sup>9</sup></a>.</p>
+
+<h3 id="pcztv2"><span class="section-heading">PCZT v2</span><span class="section-anchor"> <a rel="bookmark" href="#pcztv2"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
+
+<p>A v2 PCZT can carry a v5 transaction <a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a> or a v6 transaction
+<a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>. PCZT v2 differs from PCZT v1 in the following ways:</p>
 
 <ul>
-<li>v1</li>
-<li> Supports creation of v5 transactions <a href="#fn:9" id="fnref:9" title="see footnote" class="footnote"><sup>9</sup></a>.</li>
-<li>v2</li>
-<li> Supports creation of v5 transactions <a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a> and v6 transactions
+<li>A v2 PCZT has an <code>IronwoodBundle</code>, which holds the <em>Ironwood-pool</em> component
+of a v6 transaction.</li>
+<li>The <code>OrchardBundle</code> and the <code>IronwoodBundle</code> of a v2 PCZT each have a
+<code>note_version</code> field. The <code>note_version</code> field of a bundle identifies the
+note plaintext format of the bundle&#8217;s notes. An <code>IronwoodBundle</code> holds notes
+in the ZIP 2005 <a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a> quantum-recoverable note plaintext format. Under
+ZIP 229, an <code>OrchardBundle</code> cannot hold notes in the ZIP 2005 format
 <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</li>
-<li> Adds an <code>IronwoodBundle</code> carrying the <em>Ironwood-pool</em> component of a v6
-transaction.</li>
-<li> Adds a <code>note_version</code> field to the Orchard-protocol bundles, so that an
-<code>IronwoodBundle</code> can carry notes using the ZIP 2005 <a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a>
-quantum-recoverable note plaintext format. (An <code>OrchardBundle</code> is not
-permitted to use that format <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>; the field makes the shared
-bundle structure self-describing.)</li>
-<li> Makes the shielded bundle anchors optional, so that (for v6 transactions)
-a PCZT can be signed before its anchors are chosen, and re-anchored
-without invalidating signatures.</li>
-<li> Omits canonically-empty bundles from the encoding, reducing the size of
-the byte streams exchanged with constrained signing devices.</li>
+<li>The shielded bundle anchors of a v2 PCZT are optional. A v6 signature does
+not commit to the anchors <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>. For a v6 transaction, an Updater can
+therefore set or replace an anchor after a Signer has signed (see &#8220;Anchors
+and pre-authorization&#8221;).</li>
+<li>A v2 encoder encodes as <code>None</code> each bundle that is equal to its canonical
+empty bundle (see &#8220;v2 Encoding&#8221;). Omitting these bundles reduces the size of
+the data that a wallet sends to a constrained signing device.</li>
 </ul>
-
-<p>A PCZT version does not pin a transaction version: a v2 PCZT may carry either
-a v5 or a v6 transaction, subject to the per-field rules below. A v1 PCZT can
-only carry a v5 transaction.</p>
 
 <h2 id="encoding"><span class="section-heading">Encoding</span><span class="section-anchor"> <a rel="bookmark" href="#encoding"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -403,27 +410,27 @@ type encodings&#8221; section above, and differs from the v1 encoding as follows
 </code></pre>
 
 <ul>
-<li>Each bundle is wrapped in an <code>Option</code>. A bundle that is exactly equal to the
+<li><p>Each bundle is wrapped in an <code>Option</code>. A bundle that is exactly equal to the
 <strong>canonical empty bundle</strong> for its slot MUST be encoded as <code>None</code>, and a
 parser encountering <code>None</code> MUST reconstruct exactly the canonical empty
 bundle, so that re-serialization round-trips and copies of a PCZT that take
 different serialization paths continue to be combinable. A bundle that
 differs from the canonical empty bundle in any field (including its <code>flags</code>,
-<code>note_version</code>, or <code>anchor</code>) MUST be encoded as <code>Some</code>.</li>
-</ul>
+<code>note_version</code>, or <code>anchor</code>) MUST be encoded as <code>Some</code>.</p>
 
 <p>The canonical empty bundles are:</p>
 
 <ul>
-<li><p> <code>TransparentBundle</code>: empty <code>inputs</code> and <code>outputs</code> lists.</p></li>
-<li><p> <code>SaplingBundle</code>: empty <code>spends</code> and <code>outputs</code> lists, <code>value_sum = 0</code>,
-<code>anchor = None</code>, <code>bsk = None</code>.</p></li>
-<li><p> <code>OrchardBundle</code>: empty <code>actions</code> list, <code>flags = 0b00000011</code> (spends and
+<li><code>TransparentBundle</code>: empty <code>inputs</code> and <code>outputs</code> lists.</li>
+<li><code>SaplingBundle</code>: empty <code>spends</code> and <code>outputs</code> lists, <code>value_sum = 0</code>,
+<code>anchor = None</code>, <code>bsk = None</code>.</li>
+<li><code>OrchardBundle</code>: empty <code>actions</code> list, <code>flags = 0b00000011</code> (spends and
 outputs enabled), <code>value_sum = (0, false)</code>, <code>anchor = None</code>,
-<code>note_version = V2</code>, <code>zkproof = None</code>, <code>bsk = None</code>.</p></li>
-<li><p> <code>IronwoodBundle</code>: empty <code>actions</code> list, <code>flags = 0b00000111</code> (spends,
+<code>note_version = V2</code>, <code>zkproof = None</code>, <code>bsk = None</code>.</li>
+<li><code>IronwoodBundle</code>: empty <code>actions</code> list, <code>flags = 0b00000111</code> (spends,
 outputs, and cross-address transfers enabled), <code>value_sum = (0, false)</code>,
-<code>anchor = None</code>, <code>note_version = V3</code>, <code>zkproof = None</code>, <code>bsk = None</code>.</p></li>
+<code>anchor = None</code>, <code>note_version = V3</code>, <code>zkproof = None</code>, <code>bsk = None</code>.</li>
+</ul></li>
 <li><p>The <code>IronwoodBundle</code> slot is new; it has the same structure as
 <code>OrchardBundle</code> (see the <code>IronwoodBundle</code> section below).</p></li>
 <li><p>The <code>OrchardBundle</code> and <code>IronwoodBundle</code> structures gain a <code>note_version</code>
@@ -466,33 +473,96 @@ determined whether there are protocol-specific inputs or outputs. (The v2
 a parser reconstructs those values, so every PCZT logically contains all of
 the bundle substructures.)</p>
 
+<p>In each of the following subsections, a table lists the fields of the
+structure in encoding order (see &#8220;Data type encodings&#8221;), and the specification
+of each field follows the table. The &#8220;Set by&#8221; column lists the roles that set
+the field, according to the field&#8217;s specification. A &#8220;—&#8221; entry means that the
+field&#8217;s specification names no role that sets the field.</p>
+
 <h3 id="global"><span class="section-heading"><code>Global</code></span><span class="section-anchor"> <a rel="bookmark" href="#global"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
 <p>The <code>Global</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>tx_version</code> </td>
+	<td> <code>u32</code> </td>
+	<td> Creator </td>
+</tr>
+<tr>
+	<td> <code>version_group_id</code> </td>
+	<td> <code>u32</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>consensus_branch_id</code> </td>
+	<td> <code>u32</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>fallback_lock_time</code> </td>
+	<td> <code>Option&lt;u32&gt;</code> </td>
+	<td> Creator </td>
+</tr>
+<tr>
+	<td> <code>expiry_height</code> </td>
+	<td> <code>u32</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>coin_type</code> </td>
+	<td> <code>u32</code> </td>
+	<td> Creator </td>
+</tr>
+<tr>
+	<td> <code>tx_modifiable</code> </td>
+	<td> <code>u8</code> </td>
+	<td> Creator; updated by the Constructor, IO Finalizer, and Signers; merged by the Combiner </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>tx_version: u32</code></li>
-</ul>
+<li><p><code>tx_version: u32</code></p>
 
 <p>The version of the transaction being created.</p>
 
 <ul>
-<li><p> This is set by the Creator.</p></li>
-<li><p> This is checked by the Constructor before adding inputs or outputs, to
+<li>This is set by the Creator.</li>
+<li>This is checked by the Constructor before adding inputs or outputs, to
 confirm that the transaction version will support the payment protocol for
-those inputs or outputs.</p></li>
-<li><p> PCZT version 1: MUST be 5.</p></li>
-<li><p> PCZT version 2: MUST be 5 or 6.</p></li>
-<li><p><code>version_group_id: u32</code></p></li>
-</ul>
+those inputs or outputs.</li>
+<li>PCZT version 1: MUST be 5.</li>
+<li>PCZT version 2: MUST be 5 or 6.</li>
+</ul></li>
+<li><p><code>version_group_id: u32</code></p>
 
 <p>The version group ID of the transaction being created.</p>
 
-<p>This MUST be consistent with <code>tx_version</code> <a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a> <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</p>
-
-<ul>
-<li><code>consensus_branch_id: u32</code></li>
-</ul>
+<p>This MUST be consistent with <code>tx_version</code> <a href="#fn:9" title="see footnote" class="footnote"><sup>9</sup></a> <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</p></li>
+<li><p><code>consensus_branch_id: u32</code></p>
 
 <p>The consensus branch ID for the chain in which this transaction will be mined.</p>
 
@@ -500,25 +570,19 @@ those inputs or outputs.</p></li>
 apply to the transaction; differences therein can affect every role.</p>
 
 <p>If <code>tx_version</code> is 6, this MUST correspond to a network upgrade at which the
-v6 transaction format is supported (NU6.3 or later) <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</p>
-
-<ul>
-<li><code>fallback_lock_time: Option&lt;u32&gt;</code></li>
-</ul>
+v6 transaction format is supported (NU6.3 or later) <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</p></li>
+<li><p><code>fallback_lock_time: Option&lt;u32&gt;</code></p>
 
 <p>The transaction locktime to use if no inputs specify a required locktime.</p>
 
 <ul>
-<li><p> This is set by the Creator.</p></li>
-<li><p> If omitted, the fallback locktime is assumed to be 0.</p></li>
-<li><p><code>expiry_height: u32</code></p></li>
-</ul>
+<li>This is set by the Creator.</li>
+<li>If omitted, the fallback locktime is assumed to be 0.</li>
+</ul></li>
+<li><p><code>expiry_height: u32</code></p>
 
-<p>The ZIP 203 <a href="#fn:14" id="fnref:14" title="see footnote" class="footnote"><sup>14</sup></a> expiry height to use.</p>
-
-<ul>
-<li><code>coin_type: u32</code></li>
-</ul>
+<p>The ZIP 203 <a href="#fn:14" id="fnref:14" title="see footnote" class="footnote"><sup>14</sup></a> expiry height to use.</p></li>
+<li><p><code>coin_type: u32</code></p>
 
 <p>The SLIP 44 <a href="#fn:15" id="fnref:15" title="see footnote" class="footnote"><sup>15</sup></a> coin type, indicating the network for which this
 transaction is being constructed.</p>
@@ -530,17 +594,17 @@ Note that this field is not included in the transaction and has no consensus
 effect (<code>consensus_branch_id</code> fills that role).</p>
 
 <ul>
-<li><p> This is set by the Creator.</p></li>
-<li><p> Roles that encode network-specific information (for example, derivation paths
-for key identification) should check against this field for correctness.</p></li>
-<li><p><code>tx_modifiable: u8</code></p></li>
-</ul>
+<li>This is set by the Creator.</li>
+<li>Roles that encode network-specific information (for example, derivation paths
+for key identification) should check against this field for correctness.</li>
+</ul></li>
+<li><p><code>tx_modifiable: u8</code></p>
 
 <p>A bitfield for various transaction modification flags.</p>
 
 <ul>
-<li><p> Bit 0 is the Transparent Inputs Modifiable Flag and indicates whether
-transparent inputs can be modified.</p>
+<li>Bit 0 is the Transparent Inputs Modifiable Flag and indicates whether
+transparent inputs can be modified.
 
 <ul>
 <li>This is set to <code>true</code> by the Creator.</li>
@@ -552,8 +616,8 @@ outputs.</li>
 <code>SIGHASH_ANYONECANPAY</code> (which includes all shielded signatures).</li>
 <li>The Combiner merges this bit towards <code>false</code>.</li>
 </ul></li>
-<li><p> Bit 1 is the Transparent Outputs Modifiable Flag and indicates whether
-transparent outputs can be modified.</p>
+<li>Bit 1 is the Transparent Outputs Modifiable Flag and indicates whether
+transparent outputs can be modified.
 
 <ul>
 <li>This is set to <code>true</code> by the Creator.</li>
@@ -565,9 +629,9 @@ outputs.</li>
 <code>SIGHASH_NONE</code> (which includes all shielded signatures).</li>
 <li>The Combiner merges this bit towards <code>false</code>.</li>
 </ul></li>
-<li><p> Bit 2 is the Has <code>SIGHASH_SINGLE</code> Flag and indicates whether the transaction
+<li>Bit 2 is the Has <code>SIGHASH_SINGLE</code> Flag and indicates whether the transaction
 has a <code>SIGHASH_SINGLE</code> transparent signature who&#8217;s input and output pairing
-must be preserved.</p>
+must be preserved.
 
 <ul>
 <li>This is set to <code>false</code> by the Creator.</li>
@@ -579,9 +643,9 @@ transparent inputs to determine whether and how to add a transparent
 input.</li>
 <li>The Combiner merges this bit towards <code>true</code>.</li>
 </ul></li>
-<li><p> Bits 3&#8211;6 MUST be 0 for version 1 PCZTs.</p></li>
-<li><p> Bit 7 is the Shielded Modifiable Flag and indicates whether shielded spends
-or outputs can be modified.</p>
+<li>Bits 3&#8211;6 MUST be 0 for version 1 PCZTs.</li>
+<li>Bit 7 is the Shielded Modifiable Flag and indicates whether shielded spends
+or outputs can be modified.
 
 <ul>
 <li>This is set to <code>true</code> by the Creator.</li>
@@ -593,324 +657,605 @@ outputs.</li>
 shielded spends and outputs).</li>
 <li>The Combiner merges this bit towards <code>false</code>.</li>
 </ul></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the overall transaction. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h3 id="transparentbundle"><span class="section-heading"><code>TransparentBundle</code></span><span class="section-anchor"> <a rel="bookmark" href="#transparentbundle"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
 <p>The <code>TransparentBundle</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>inputs</code> </td>
+	<td> <code>List&lt;TransparentInput&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>outputs</code> </td>
+	<td> <code>List&lt;TransparentOutput&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>inputs: List&lt;TransparentInput&gt;</code></li>
+<li><p><code>inputs: List&lt;TransparentInput&gt;</code></p>
+
+<p>The transparent coins that will be spent by this transaction.</p></li>
+<li><p><code>outputs: List&lt;TransparentOutput&gt;</code></p>
+
+<p>The transparent coins that will be created by this transaction.</p></li>
 </ul>
-
-<p>The transparent coins that will be spent by this transaction.</p>
-
-<ul>
-<li><code>outputs: List&lt;TransparentOutput&gt;</code></li>
-</ul>
-
-<p>The transparent coins that will be created by this transaction.</p>
 
 <h4 id="transparentinput"><span class="section-heading"><code>TransparentInput</code></span><span class="section-anchor"> <a rel="bookmark" href="#transparentinput"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
 
 <p>The <code>TransparentInput</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>prevout_txid</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>prevout_index</code> </td>
+	<td> <code>u32</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>sequence</code> </td>
+	<td> <code>Option&lt;u32&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>required_time_lock_time</code> </td>
+	<td> <code>Option&lt;u32&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>required_height_lock_time</code> </td>
+	<td> <code>Option&lt;u32&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>script_sig</code> </td>
+	<td> <code>Option&lt;List&lt;u8&gt;&gt;</code> </td>
+	<td> Spend Finalizer </td>
+</tr>
+<tr>
+	<td> <code>value</code> </td>
+	<td> <code>u64</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>script_pubkey</code> </td>
+	<td> <code>List&lt;u8&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>redeem_script</code> </td>
+	<td> <code>Option&lt;List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>partial_signatures</code> </td>
+	<td> <code>Map&lt;[u8; 33], List&lt;u8&gt;&gt;</code> </td>
+	<td> Signer </td>
+</tr>
+<tr>
+	<td> <code>sighash_type</code> </td>
+	<td> <code>u8</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>bip32_derivation</code> </td>
+	<td> <code>Map&lt;[u8; 33], Zip32Derivation&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>ripemd160_preimages</code> </td>
+	<td> <code>Map&lt;[u8; 20], List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>sha256_preimages</code> </td>
+	<td> <code>Map&lt;[u8; 32], List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>hash160_preimages</code> </td>
+	<td> <code>Map&lt;[u8; 20], List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>hash256_preimages</code> </td>
+	<td> <code>Map&lt;[u8; 32], List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>prevout_txid: [u8; 32]</code></li>
-</ul>
+<li><p><code>prevout_txid: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding an input.</p>
+<p>This is filled in by the Constructor when adding an input.</p></li>
+<li><p><code>prevout_index: u32</code></p>
 
-<ul>
-<li><code>prevout_index: u32</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding an input.</p>
-
-<ul>
-<li><code>sequence: Option&lt;u32&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an input.</p></li>
+<li><p><code>sequence: Option&lt;u32&gt;</code></p>
 
 <p>The sequence number of this input.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> If omitted, the sequence number is assumed to be the final sequence number
-(<code>0xffffffff</code>).</p></li>
-<li><p><code>required_time_lock_time: Option&lt;u32&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>If omitted, the sequence number is assumed to be the final sequence number
+(<code>0xffffffff</code>).</li>
+</ul></li>
+<li><p><code>required_time_lock_time: Option&lt;u32&gt;</code></p>
 
 <p>The minimum Unix timstamp that this input requires to be set as the
 transaction&#8217;s lock time.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This MUST be greater than or equal to 500000000.</p></li>
-<li><p><code>required_height_lock_time: Option&lt;u32&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This MUST be greater than or equal to 500000000.</li>
+</ul></li>
+<li><p><code>required_height_lock_time: Option&lt;u32&gt;</code></p>
 
 <p>The minimum block height that this input requires to be set as the
 transaction&#8217;s lock time.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This MUST be greater than 0 and less than 500000000.</p></li>
-<li><p><code>script_sig: Option&lt;List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This MUST be greater than 0 and less than 500000000.</li>
+</ul></li>
+<li><p><code>script_sig: Option&lt;List&lt;u8&gt;&gt;</code></p>
 
 <p>A satisfying witness for the <code>script_pubkey</code> of the input being spent.</p>
 
-<p>This is set by the Spend Finalizer.</p>
-
-<ul>
-<li><code>value: u64</code></li>
-</ul>
+<p>This is set by the Spend Finalizer.</p></li>
+<li><p><code>value: u64</code></p>
 
 <p>This is required by the Transaction Extractor, to derive the shielded sighash
-needed for computing the binding signatures.</p>
-
-<ul>
-<li><code>script_pubkey: List&lt;u8&gt;</code></li>
-</ul>
+needed for computing the binding signatures.</p></li>
+<li><p><code>script_pubkey: List&lt;u8&gt;</code></p>
 
 <p>This is required by the Transaction Extractor, to derive the shielded sighash
-needed for computing the binding signatures.</p>
-
-<ul>
-<li><code>redeem_script: Option&lt;List&lt;u8&gt;&gt;</code></li>
-</ul>
+needed for computing the binding signatures.</p></li>
+<li><p><code>redeem_script: Option&lt;List&lt;u8&gt;&gt;</code></p>
 
 <p>The script required to spend this output, if it is P2SH.</p>
 
-<p>Set to <code>None</code> if this is a P2PKH output.</p>
-
-<ul>
-<li><code>partial_signatures: Map&lt;[u8; 33], List&lt;u8&gt;&gt;</code></li>
-</ul>
+<p>Set to <code>None</code> if this is a P2PKH output.</p></li>
+<li><p><code>partial_signatures: Map&lt;[u8; 33], List&lt;u8&gt;&gt;</code></p>
 
 <p>A map from a pubkey to a signature created by it.</p>
 
 <ul>
-<li><p> Each pubkey should appear in <code>script_pubkey</code> or <code>redeem_script</code>.</p></li>
-<li><p> Each entry is set by a Signer, and should contain an ECDSA signature that is
-valid under the corresponding pubkey.</p></li>
-<li><p> These are required by the Spend Finalizer to assemble <code>script_sig</code>.</p></li>
-<li><p><code>sighash_type: u8</code></p></li>
-</ul>
+<li>Each pubkey should appear in <code>script_pubkey</code> or <code>redeem_script</code>.</li>
+<li>Each entry is set by a Signer, and should contain an ECDSA signature that is
+valid under the corresponding pubkey.</li>
+<li>These are required by the Spend Finalizer to assemble <code>script_sig</code>.</li>
+</ul></li>
+<li><p><code>sighash_type: u8</code></p>
 
 <p>The sighash type to be used for this input.</p>
 
 <ul>
-<li><p> Signers MUST use this sighash type to produce their signatures. Signers that
-cannot produce signatures for this sighash type MUST NOT provide a signature.</p></li>
-<li><p> Spend Finalizers MUST fail to finalize inputs which have signatures not
-matching this sighash type.</p></li>
-<li><p><code>bip32_derivation: Map&lt;[u8; 33], Zip32Derivation&gt;</code></p></li>
-</ul>
+<li>Signers MUST use this sighash type to produce their signatures. Signers that
+cannot produce signatures for this sighash type MUST NOT provide a signature.</li>
+<li>Spend Finalizers MUST fail to finalize inputs which have signatures not
+matching this sighash type.</li>
+</ul></li>
+<li><p><code>bip32_derivation: Map&lt;[u8; 33], Zip32Derivation&gt;</code></p>
 
 <p>A map from a pubkey to the BIP 32 derivation path at which its corresponding
 spending key can be found.</p>
 
 <ul>
-<li><p> The pubkeys should appear in <code>script_pubkey</code> or <code>redeem_script</code>.</p></li>
-<li><p> Each entry is set by an Updater.</p></li>
-<li><p> Individual entries may be required by a Signer.</p></li>
-<li><p> It is not required that the map include entries for all of the used pubkeys.
-In particular, it is not possible to include entries for non-BIP-32 pubkeys.</p></li>
-<li><p><code>ripemd160_preimages: Map&lt;[u8; 20], List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>The pubkeys should appear in <code>script_pubkey</code> or <code>redeem_script</code>.</li>
+<li>Each entry is set by an Updater.</li>
+<li>Individual entries may be required by a Signer.</li>
+<li>It is not required that the map include entries for all of the used pubkeys.
+In particular, it is not possible to include entries for non-BIP-32 pubkeys.</li>
+</ul></li>
+<li><p><code>ripemd160_preimages: Map&lt;[u8; 20], List&lt;u8&gt;&gt;</code></p>
 
 <p>Mappings of the form <code>key = RIPEMD160(value)</code>.</p>
 
 <ul>
-<li><p> These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
-<code>redeem_script</code>.</p></li>
-<li><p><code>sha256_preimages: Map&lt;[u8; 32], List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
+<code>redeem_script</code>.</li>
+</ul></li>
+<li><p><code>sha256_preimages: Map&lt;[u8; 32], List&lt;u8&gt;&gt;</code></p>
 
 <p>Mappings of the form <code>key = SHA256(value)</code>.</p>
 
 <ul>
-<li><p> These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
-<code>redeem_script</code>.</p></li>
-<li><p><code>hash160_preimages: Map&lt;[u8; 20], List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
+<code>redeem_script</code>.</li>
+</ul></li>
+<li><p><code>hash160_preimages: Map&lt;[u8; 20], List&lt;u8&gt;&gt;</code></p>
 
 <p>Mappings of the form <code>key = RIPEMD160(SHA256(value))</code>.</p>
 
 <ul>
-<li><p> These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
-<code>redeem_script</code>.</p></li>
-<li><p><code>hash256_preimages: Map&lt;[u8; 32], List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
+<code>redeem_script</code>.</li>
+</ul></li>
+<li><p><code>hash256_preimages: Map&lt;[u8; 32], List&lt;u8&gt;&gt;</code></p>
 
 <p>Mappings of the form <code>key = SHA256(SHA256(value))</code>.</p>
 
 <ul>
-<li><p> These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
-<code>redeem_script</code>.</p></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>These may be used by the Signer to inspect parts of <code>script_pubkey</code> or
+<code>redeem_script</code>.</li>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the coin being spent. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h4 id="transparentoutput"><span class="section-heading"><code>TransparentOutput</code></span><span class="section-anchor"> <a rel="bookmark" href="#transparentoutput"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
 
 <p>The <code>TransparentOutput</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>value</code> </td>
+	<td> <code>u64</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>script_pubkey</code> </td>
+	<td> <code>List&lt;u8&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>redeem_script</code> </td>
+	<td> <code>Option&lt;List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>bip32_derivation</code> </td>
+	<td> <code>Map&lt;[u8; 33], Zip32Derivation&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>user_address</code> </td>
+	<td> <code>Option&lt;UTF8String&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>value: u64</code></li>
-</ul>
+<li><p><code>value: u64</code></p>
 
-<p>This is filled in by the Constructor when adding an output.</p>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>script_pubkey: List&lt;u8&gt;</code></p>
 
-<ul>
-<li><code>script_pubkey: List&lt;u8&gt;</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding an output.</p>
-
-<ul>
-<li><code>redeem_script: Option&lt;List&lt;u8&gt;&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>redeem_script: Option&lt;List&lt;u8&gt;&gt;</code></p>
 
 <p>The script required to spend this output, if it is P2SH.</p>
 
-<p>Set to <code>None</code> if this is a P2PKH output.</p>
-
-<ul>
-<li><code>bip32_derivation: Map&lt;[u8; 33], Zip32Derivation&gt;</code></li>
-</ul>
+<p>Set to <code>None</code> if this is a P2PKH output.</p></li>
+<li><p><code>bip32_derivation: Map&lt;[u8; 33], Zip32Derivation&gt;</code></p>
 
 <p>A map from a pubkey to the BIP 32 derivation path at which its corresponding
 spending key can be found.</p>
 
 <ul>
-<li><p> The pubkeys should appear in <code>script_pubkey</code> or <code>redeem_script</code>.</p></li>
-<li><p> Each entry is set by an Updater.</p></li>
-<li><p> Individual entries may be required by a Signer.</p></li>
-<li><p> It is not required that the map include entries for all of the used pubkeys.
-In particular, it is not possible to include entries for non-BIP-32 pubkeys.</p></li>
-<li><p><code>user_address: Option&lt;UTF8String&gt;</code></p></li>
-</ul>
+<li>The pubkeys should appear in <code>script_pubkey</code> or <code>redeem_script</code>.</li>
+<li>Each entry is set by an Updater.</li>
+<li>Individual entries may be required by a Signer.</li>
+<li>It is not required that the map include entries for all of the used pubkeys.
+In particular, it is not possible to include entries for non-BIP-32 pubkeys.</li>
+</ul></li>
+<li><p><code>user_address: Option&lt;UTF8String&gt;</code></p>
 
 <p>The user-facing address to which this output is being sent, if any.</p>
 
 <ul>
-<li><p> This is set by an Updater.</p></li>
-<li><p> Signers MUST parse this address (if present) and confirm that it contains
+<li>This is set by an Updater.</li>
+<li>Signers MUST parse this address (if present) and confirm that it contains
 <code>recipient</code> (either directly, or e.g. as a receiver within a Unified
-Address).</p></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+Address).</li>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the coin being created. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h3 id="saplingbundle"><span class="section-heading"><code>SaplingBundle</code></span><span class="section-anchor"> <a rel="bookmark" href="#saplingbundle"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
 <p>The <code>SaplingBundle</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>spends</code> </td>
+	<td> <code>List&lt;SaplingSpend&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>outputs</code> </td>
+	<td> <code>List&lt;SaplingOutput&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>value_sum</code> </td>
+	<td> <code>i128</code> </td>
+	<td> Creator; updated by the Constructor </td>
+</tr>
+<tr>
+	<td> <code>anchor</code> </td>
+	<td> <code>[u8; 32]</code> (v1), <code>Option&lt;[u8; 32]&gt;</code> (v2) </td>
+	<td> Creator (v5); Creator or Updater (v6) </td>
+</tr>
+<tr>
+	<td> <code>bsk</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> IO Finalizer </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>spends: List&lt;SaplingSpend&gt;</code></li>
-</ul>
+<li><p><code>spends: List&lt;SaplingSpend&gt;</code></p>
 
-<p>The Sapling notes that will be spent by this transaction.</p>
+<p>The Sapling notes that will be spent by this transaction.</p></li>
+<li><p><code>outputs: List&lt;SaplingOutput&gt;</code></p>
 
-<ul>
-<li><code>outputs: List&lt;SaplingOutput&gt;</code></li>
-</ul>
-
-<p>The Sapling notes that will be created by this transaction.</p>
-
-<ul>
-<li><code>value_sum: i128</code></li>
-</ul>
+<p>The Sapling notes that will be created by this transaction.</p></li>
+<li><p><code>value_sum: i128</code></p>
 
 <p>The net value of Sapling spends minus outputs.</p>
 
 <p>This is initialized by the Creator, and updated by the Constructor as spends
 or outputs are added to the PCZT. It enables per-spend and per-output values
-to be redacted from the PCZT after they are no longer necessary.</p>
-
-<ul>
-<li><code>anchor: [u8; 32]</code> (PCZT v1) / <code>anchor: Option&lt;[u8; 32]&gt;</code> (PCZT v2)</li>
-</ul>
+to be redacted from the PCZT after they are no longer necessary.</p></li>
+<li><p><code>anchor: [u8; 32]</code> (PCZT v1) / <code>anchor: Option&lt;[u8; 32]&gt;</code> (PCZT v2)</p>
 
 <p>The Sapling anchor for this transaction.</p>
 
 <ul>
-<li><p> If <code>tx_version</code> is 5, this MUST be set by the Creator, and MUST NOT
+<li>If <code>tx_version</code> is 5, this MUST be set by the Creator, and MUST NOT
 subsequently change: the v5 signature hash commits to the anchor, so
-changing it would invalidate signatures.</p></li>
-<li><p> If <code>tx_version</code> is 6, this is set by the Creator or by an Updater, and MAY
+changing it would invalidate signatures.</li>
+<li>If <code>tx_version</code> is 6, this is set by the Creator or by an Updater, and MAY
 be replaced by an Updater at any time before proving (see &#8220;Anchors and
-pre-authorization&#8221;). It MUST be set before the Prover runs.</p></li>
-<li><p><code>bsk: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+pre-authorization&#8221;). It MUST be set before the Prover runs.</li>
+</ul></li>
+<li><p><code>bsk: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The Sapling binding signature signing key.</p>
 
 <ul>
-<li> This is <code>None</code> until it is set by the IO Finalizer.</li>
-<li> The Transaction Extractor uses this to produce the binding signature.</li>
+<li>This is <code>None</code> until it is set by the IO Finalizer.</li>
+<li>The Transaction Extractor uses this to produce the binding signature.</li>
+</ul></li>
 </ul>
 
 <h4 id="saplingspend"><span class="section-heading"><code>SaplingSpend</code></span><span class="section-anchor"> <a rel="bookmark" href="#saplingspend"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
 
 <p>The <code>SaplingSpend</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>cv</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>nullifier</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rk</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>zkproof</code> </td>
+	<td> <code>Option&lt;[u8; 192]&gt;</code> </td>
+	<td> Prover </td>
+</tr>
+<tr>
+	<td> <code>spend_auth_sig</code> </td>
+	<td> <code>Option&lt;[u8; 64]&gt;</code> </td>
+	<td> Signer </td>
+</tr>
+<tr>
+	<td> <code>recipient</code> </td>
+	<td> <code>Option&lt;[u8; 43]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>value</code> </td>
+	<td> <code>Option&lt;u64&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>rcm</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rseed</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rcv</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>proof_generation_key</code> </td>
+	<td> <code>Option&lt;([u8; 32], [u8; 32])&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>witness</code> </td>
+	<td> <code>Option&lt;(u32, [[u8; 32]; 32])&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>alpha</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>zip32_derivation</code> </td>
+	<td> <code>Option&lt;Zip32Derivation&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>dummy_ask</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>cv: [u8; 32]</code></li>
-</ul>
+<li><p><code>cv: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding a spend.</p>
+<p>This is filled in by the Constructor when adding a spend.</p></li>
+<li><p><code>nullifier: [u8; 32]</code></p>
 
-<ul>
-<li><code>nullifier: [u8; 32]</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding a spend.</p></li>
+<li><p><code>rk: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding a spend.</p>
-
-<ul>
-<li><code>rk: [u8; 32]</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding a spend.</p>
-
-<ul>
-<li><code>zkproof: Option&lt;[u8; 192]&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding a spend.</p></li>
+<li><p><code>zkproof: Option&lt;[u8; 192]&gt;</code></p>
 
 <p>The Sapling Spend proof.</p>
 
-<p>This is set by the Prover.</p>
-
-<ul>
-<li><code>spend_auth_sig: Option&lt;[u8; 64]&gt;</code></li>
-</ul>
+<p>This is set by the Prover.</p></li>
+<li><p><code>spend_auth_sig: Option&lt;[u8; 64]&gt;</code></p>
 
 <p>The spend authorization signature.</p>
 
-<p>This is set by the Signer.</p>
-
-<ul>
-<li><code>recipient: Option&lt;[u8; 43]&gt;</code></li>
-</ul>
+<p>This is set by the Signer.</p></li>
+<li><p><code>recipient: Option&lt;[u8; 43]&gt;</code></p>
 
 <p>The raw encoding <a href="#fn:18" id="fnref:18" title="see footnote" class="footnote"><sup>18</sup></a> of the Sapling payment
 address that received the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>value: Option&lt;u64&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>value: Option&lt;u64&gt;</code></p>
 
 <p>The value of the input being spent.</p>
 
@@ -918,118 +1263,191 @@ address that received the note being spent.</p>
 confirm the values and change involved in the transaction.</p>
 
 <p>This exposes the input value to all participants. For Signers who don&#8217;t need
-this information, or after signatures have been applied, this can be redacted.</p>
-
-<ul>
-<li><code>rcm: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+this information, or after signatures have been applied, this can be redacted.</p></li>
+<li><p><code>rcm: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The note commitment randomness.</p>
 
 <ul>
-<li><p> This is set by the Constructor. It MUST NOT be set if the note has an <code>rseed</code>
-(i.e. was created after ZIP 212 <a href="#fn:19" id="fnref:19" title="see footnote" class="footnote"><sup>19</sup></a> activation).</p></li>
-<li><p> The Prover requires either this or <code>rseed</code>.</p></li>
-<li><p><code>rseed: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor. It MUST NOT be set if the note has an <code>rseed</code>
+(i.e. was created after ZIP 212 <a href="#fn:19" id="fnref:19" title="see footnote" class="footnote"><sup>19</sup></a> activation).</li>
+<li>The Prover requires either this or <code>rseed</code>.</li>
+</ul></li>
+<li><p><code>rseed: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The seed randomness for the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Constructor. It MUST NOT be set if the note has no
-<code>rseed</code> (i.e. was created before ZIP 212 <a href="#fn:19" title="see footnote" class="footnote"><sup>19</sup></a> activation).</p></li>
-<li><p> The Prover requires either this or <code>rcm</code>.</p></li>
-<li><p><code>rcv: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor. It MUST NOT be set if the note has no
+<code>rseed</code> (i.e. was created before ZIP 212 <a href="#fn:19" title="see footnote" class="footnote"><sup>19</sup></a> activation).</li>
+<li>The Prover requires either this or <code>rcm</code>.</li>
+</ul></li>
+<li><p><code>rcv: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The value commitment randomness.</p>
 
 <ul>
-<li> This is set by the Constructor.</li>
-<li> The IO Finalizer compresses it into <code>bsk</code>.</li>
-<li> This is required by the Prover.</li>
-<li> This may be used by Signers to verify that the value correctly matches <code>cv</code>.</li>
+<li>This is set by the Constructor.</li>
+<li>The IO Finalizer compresses it into <code>bsk</code>.</li>
+<li>This is required by the Prover.</li>
+<li>This may be used by Signers to verify that the value correctly matches <code>cv</code>.</li>
 </ul>
 
 <p>This opens <code>cv</code> for all participants. For Signers who don&#8217;t need this
 information, or after proofs / signatures have been applied, this can be
-redacted.</p>
-
-<ul>
-<li><code>proof_generation_key: Option&lt;([u8; 32], [u8; 32])&gt;</code></li>
-</ul>
+redacted.</p></li>
+<li><p><code>proof_generation_key: Option&lt;([u8; 32], [u8; 32])&gt;</code></p>
 
 <p>The proof generation key <code>(ak, nsk)</code> corresponding to the recipient that
 received the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Updater.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>witness: Option&lt;(u32, [[u8; 32]; 32])&gt;</code></p></li>
-</ul>
+<li>This is set by the Updater.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>witness: Option&lt;(u32, [[u8; 32]; 32])&gt;</code></p>
 
 <p>A witness from the note to the bundle&#8217;s anchor.</p>
 
 <ul>
-<li><p> This is set by the Updater.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>alpha: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+<li>This is set by the Updater.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>alpha: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The spend authorization randomizer.</p>
 
 <ul>
-<li><p> This is chosen by the Constructor.</p></li>
-<li><p> This is required by the Signer for creating <code>spend_auth_sig</code>, and may be
-used to validate <code>rk</code>.</p></li>
-<li><p> After <code>zkproof</code> / <code>spend_auth_sig</code> has been set, this can be redacted.</p></li>
-<li><p><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></p></li>
-</ul>
+<li>This is chosen by the Constructor.</li>
+<li>This is required by the Signer for creating <code>spend_auth_sig</code>, and may be
+used to validate <code>rk</code>.</li>
+<li>After <code>zkproof</code> / <code>spend_auth_sig</code> has been set, this can be redacted.</li>
+</ul></li>
+<li><p><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></p>
 
 <p>The ZIP 32 derivation path at which the spending key can be found for the note
-being spent.</p>
-
-<ul>
-<li><code>dummy_ask: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+being spent.</p></li>
+<li><p><code>dummy_ask: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The spend authorizing key for this spent note, if it is a dummy note.</p>
 
 <ul>
-<li><p> This is chosen by the Constructor.</p></li>
-<li><p> This is required by the IO Finalizer, and is cleared by it once used.</p></li>
-<li><p> Signers MUST reject PCZTs that contain <code>dummy_ask</code> values.</p></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>This is chosen by the Constructor.</li>
+<li>This is required by the IO Finalizer, and is cleared by it once used.</li>
+<li>Signers MUST reject PCZTs that contain <code>dummy_ask</code> values.</li>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the note being spent. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h4 id="saplingoutput"><span class="section-heading"><code>SaplingOutput</code></span><span class="section-anchor"> <a rel="bookmark" href="#saplingoutput"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
 
 <p>The <code>SaplingOutput</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>cv</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>cmu</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>ephemeral_key</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>enc_ciphertext</code> </td>
+	<td> <code>List&lt;u8&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>out_ciphertext</code> </td>
+	<td> <code>List&lt;u8&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>zkproof</code> </td>
+	<td> <code>Option&lt;[u8; 192]&gt;</code> </td>
+	<td> Prover </td>
+</tr>
+<tr>
+	<td> <code>recipient</code> </td>
+	<td> <code>Option&lt;[u8; 43]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>value</code> </td>
+	<td> <code>Option&lt;u64&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>rseed</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rcv</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>ock</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>zip32_derivation</code> </td>
+	<td> <code>Option&lt;Zip32Derivation&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>user_address</code> </td>
+	<td> <code>Option&lt;UTF8String&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>cv: [u8; 32]</code></li>
-</ul>
+<li><p><code>cv: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding an output.</p>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>cmu: [u8; 32]</code></p>
 
-<ul>
-<li><code>cmu: [u8; 32]</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>ephemeral_key: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding an output.</p>
-
-<ul>
-<li><code>ephemeral_key: [u8; 32]</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding an output.</p>
-
-<ul>
-<li><code>enc_ciphertext: List&lt;u8&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>enc_ciphertext: List&lt;u8&gt;</code></p>
 
 <p>The encrypted note plaintext for the output.</p>
 
@@ -1039,39 +1457,30 @@ fields&#8221; below.</p>
 version.</p>
 
 <p>Once we have memo bundles <a href="#fn:20" id="fnref:20" title="see footnote" class="footnote"><sup>20</sup></a>, we will be able to set memos
-independently of Outputs. For now, the Constructor sets both at the same time.</p>
-
-<ul>
-<li><code>out_ciphertext: List&lt;u8&gt;</code></li>
-</ul>
+independently of Outputs. For now, the Constructor sets both at the same time.</p></li>
+<li><p><code>out_ciphertext: List&lt;u8&gt;</code></p>
 
 <p>The encrypted note plaintext for the output.</p>
 
 <p>This is filled in by the Constructor when adding an output.</p>
 
 <p>Represented as a <code>List&lt;u8&gt;</code> because its length depends on the transaction
-version.</p>
-
-<ul>
-<li><code>zkproof: Option&lt;[u8; 192]&gt;</code></li>
-</ul>
+version.</p></li>
+<li><p><code>zkproof: Option&lt;[u8; 192]&gt;</code></p>
 
 <p>The Sapling Output proof.</p>
 
-<p>This is set by the Prover.</p>
-
-<ul>
-<li><code>recipient: Option&lt;[u8; 43]&gt;</code></li>
-</ul>
+<p>This is set by the Prover.</p></li>
+<li><p><code>recipient: Option&lt;[u8; 43]&gt;</code></p>
 
 <p>The raw encoding <a href="#fn:18" title="see footnote" class="footnote"><sup>18</sup></a> of the Sapling payment
 address that will receive the output.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>value: Option&lt;u64&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>value: Option&lt;u64&gt;</code></p>
 
 <p>The value of the output.</p>
 
@@ -1079,149 +1488,181 @@ address that will receive the output.</p>
 confirm the values and change involved in the transaction.</p>
 
 <p>This exposes the output value to all participants. For Signers who don&#8217;t need
-this information, or after signatures have been applied, this can be redacted.</p>
-
-<ul>
-<li><code>rseed: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+this information, or after signatures have been applied, this can be redacted.</p></li>
+<li><p><code>rseed: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The seed randomness for the output.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover, instead of disclosing <code>shared_secret</code> to
-them.</p></li>
-<li><p><code>rcv: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover, instead of disclosing <code>shared_secret</code> to
+them.</li>
+</ul></li>
+<li><p><code>rcv: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The value commitment randomness.</p>
 
 <ul>
-<li> This is set by the Constructor.</li>
-<li> The IO Finalizer compresses it into <code>bsk</code>.</li>
-<li> This is required by the Prover.</li>
-<li> This may be used by Signers to verify that the value correctly matches <code>cv</code>.</li>
+<li>This is set by the Constructor.</li>
+<li>The IO Finalizer compresses it into <code>bsk</code>.</li>
+<li>This is required by the Prover.</li>
+<li>This may be used by Signers to verify that the value correctly matches <code>cv</code>.</li>
 </ul>
 
 <p>This opens <code>cv</code> for all participants. For Signers who don&#8217;t need this
 information, or after proofs / signatures have been applied, this can be
-redacted.</p>
-
-<ul>
-<li><code>ock: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+redacted.</p></li>
+<li><p><code>ock: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The <code>ock</code> value used to encrypt <code>out_ciphertext</code>.</p>
 
 <p>This enables Signers to verify that <code>out_ciphertext</code> is correctly encrypted.</p>
 
 <p>This may be <code>None</code> if the Constructor added the output using an OVK policy of
-&#8220;None&#8221;, to make the output unrecoverable from the chain by the sender.</p>
-
-<ul>
-<li><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></li>
-</ul>
+&#8220;None&#8221;, to make the output unrecoverable from the chain by the sender.</p></li>
+<li><p><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></p>
 
 <p>The ZIP 32 derivation path at which the spending key can be found for the
-output.</p>
-
-<ul>
-<li><code>user_address: Option&lt;UTF8String&gt;</code></li>
-</ul>
+output.</p></li>
+<li><p><code>user_address: Option&lt;UTF8String&gt;</code></p>
 
 <p>The user-facing address to which this output is being sent, if any.</p>
 
 <ul>
-<li><p> This is set by an Updater.</p></li>
-<li><p> Signers MUST parse this address (if present) and confirm that it contains
+<li>This is set by an Updater.</li>
+<li>Signers MUST parse this address (if present) and confirm that it contains
 <code>recipient</code> (either directly, or e.g. as a receiver within a Unified
-Address).</p></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+Address).</li>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the note being created. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h3 id="orchardbundle"><span class="section-heading"><code>OrchardBundle</code></span><span class="section-anchor"> <a rel="bookmark" href="#orchardbundle"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
 <p>The <code>OrchardBundle</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>actions</code> </td>
+	<td> <code>List&lt;OrchardAction&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>flags</code> </td>
+	<td> <code>u8</code> </td>
+	<td> Creator </td>
+</tr>
+<tr>
+	<td> <code>value_sum</code> </td>
+	<td> <code>(u64, bool)</code> </td>
+	<td> Creator; updated by the Constructor </td>
+</tr>
+<tr>
+	<td> <code>anchor</code> </td>
+	<td> <code>[u8; 32]</code> (v1), <code>Option&lt;[u8; 32]&gt;</code> (v2) </td>
+	<td> Creator (v5); Creator or Updater (v6) </td>
+</tr>
+<tr>
+	<td> <code>note_version</code> </td>
+	<td> <code>NoteVersion</code> (v2 only) </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>zkproof</code> </td>
+	<td> <code>Option&lt;List&lt;u8&gt;&gt;</code> </td>
+	<td> Prover </td>
+</tr>
+<tr>
+	<td> <code>bsk</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> IO Finalizer </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>actions: List&lt;OrchardAction&gt;</code></li>
-</ul>
+<li><p><code>actions: List&lt;OrchardAction&gt;</code></p>
 
 <p>The Orchard actions in this bundle.</p>
 
 <p>Entries are added by the Constructor, and modified by an Updater, IO
-Finalizer, Signer, Combiner, or Spend Finalizer.</p>
-
-<ul>
-<li><code>flags: u8</code></li>
-</ul>
+Finalizer, Signer, Combiner, or Spend Finalizer.</p></li>
+<li><p><code>flags: u8</code></p>
 
 <p>The flags for the Orchard bundle.</p>
 
 <p>Contains:</p>
 
 <ul>
-<li> <code>enableSpends</code> flag (bit 0)</li>
-<li> <code>enableOutputs</code> flag (bit 1)</li>
-<li> <code>enableCrossAddress</code> flag (bit 2) (PCZT v2; MUST be 0 in PCZT v1, and in
+<li><code>enableSpends</code> flag (bit 0)</li>
+<li><code>enableOutputs</code> flag (bit 1)</li>
+<li><code>enableCrossAddress</code> flag (bit 2) (PCZT v2; MUST be 0 in PCZT v1, and in
 the <code>OrchardBundle</code> of any transaction that will be mined under NU6.3 or
 later <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a> <a href="#fn:21" id="fnref:21" title="see footnote" class="footnote"><sup>21</sup></a>)</li>
-<li> Reserved, zeros (bits 3..=7)</li>
+<li>Reserved, zeros (bits 3..=7)</li>
 </ul>
 
 <p>This is set by the Creator. The Constructor MUST only add spends and outputs
 that are consistent with these flags (i.e. are dummies as appropriate; and,
 when <code>enableCrossAddress</code> is 0, each action&#8217;s output is addressed to the
 same protocol-level address as its spend — see &#8220;Fabricated same-address
-outputs&#8221;).</p>
-
-<ul>
-<li><code>value_sum: (u64, bool)</code></li>
-</ul>
+outputs&#8221;).</p></li>
+<li><p><code>value_sum: (u64, bool)</code></p>
 
 <p>The net value of Orchard spends minus outputs.</p>
 
 <p>This is initialized by the Creator, and updated by the Constructor as spends
 or outputs are added to the PCZT. It enables per-spend and per-output values
-to be redacted from the PCZT after they are no longer necessary.</p>
-
-<ul>
-<li><code>anchor: [u8; 32]</code> (PCZT v1) / <code>anchor: Option&lt;[u8; 32]&gt;</code> (PCZT v2)</li>
-</ul>
+to be redacted from the PCZT after they are no longer necessary.</p></li>
+<li><p><code>anchor: [u8; 32]</code> (PCZT v1) / <code>anchor: Option&lt;[u8; 32]&gt;</code> (PCZT v2)</p>
 
 <p>The Orchard anchor for this transaction.</p>
 
 <ul>
-<li><p> If <code>tx_version</code> is 5, this MUST be set by the Creator, and MUST NOT
+<li>If <code>tx_version</code> is 5, this MUST be set by the Creator, and MUST NOT
 subsequently change: the v5 signature hash commits to the anchor, so
-changing it would invalidate signatures.</p></li>
-<li><p> If <code>tx_version</code> is 6, this is set by the Creator or by an Updater, and MAY
+changing it would invalidate signatures.</li>
+<li>If <code>tx_version</code> is 6, this is set by the Creator or by an Updater, and MAY
 be replaced by an Updater at any time before proving (see &#8220;Anchors and
-pre-authorization&#8221;). It MUST be set before the Prover runs.</p></li>
-<li><p><code>note_version: NoteVersion</code> (PCZT v2)</p></li>
-</ul>
+pre-authorization&#8221;). It MUST be set before the Prover runs.</li>
+</ul></li>
+<li><p><code>note_version: NoteVersion</code> (PCZT v2)</p>
 
 <p>The note plaintext version for notes in this bundle, where <code>NoteVersion</code> is
 <code>Enum { V2, V3 }</code>:</p>
 
 <ul>
-<li> <code>V2</code> denotes the ZIP 212 <a href="#fn:19" title="see footnote" class="footnote"><sup>19</sup></a> note plaintext format (lead byte
+<li><code>V2</code> denotes the ZIP 212 <a href="#fn:19" title="see footnote" class="footnote"><sup>19</sup></a> note plaintext format (lead byte
 <code>0x02</code>).</li>
-<li> <code>V3</code> denotes the ZIP 2005 <a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a> quantum-recoverable note plaintext
+<li><code>V3</code> denotes the ZIP 2005 <a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a> quantum-recoverable note plaintext
 format (lead byte <code>0x03</code>).</li>
 </ul>
 
 <p>Every note in a bundle has the same note version. For an <code>OrchardBundle</code>
 this MUST be <code>V2</code>; for an <code>IronwoodBundle</code> this MUST be <code>V3</code>. <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a></p>
 
-<p>In PCZT v1, the note version of the <code>OrchardBundle</code> is implicitly <code>V2</code>.</p>
-
-<ul>
-<li><code>zkproof: Option&lt;List&lt;u8&gt;&gt;</code></li>
-</ul>
+<p>In PCZT v1, the note version of the <code>OrchardBundle</code> is implicitly <code>V2</code>.</p></li>
+<li><p><code>zkproof: Option&lt;List&lt;u8&gt;&gt;</code></p>
 
 <p>The Orchard bundle proof.</p>
 
@@ -1229,194 +1670,364 @@ this MUST be <code>V2</code>; for an <code>IronwoodBundle</code> this MUST be <c
 
 <p>If <code>tx_version</code> is 6 and the bundle&#8217;s <code>anchor</code> is replaced after this field
 has been set, this field MUST be cleared (the proof commits to the anchor,
-so it is no longer valid).</p>
-
-<ul>
-<li><code>bsk: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+so it is no longer valid).</p></li>
+<li><p><code>bsk: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The Orchard binding signature signing key.</p>
 
 <ul>
-<li> This is <code>None</code> until it is set by the IO Finalizer.</li>
-<li> The Transaction Extractor uses this to produce the binding signature.</li>
+<li>This is <code>None</code> until it is set by the IO Finalizer.</li>
+<li>The Transaction Extractor uses this to produce the binding signature.</li>
+</ul></li>
 </ul>
 
 <h4 id="orchardaction"><span class="section-heading"><code>OrchardAction</code></span><span class="section-anchor"> <a rel="bookmark" href="#orchardaction"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h4>
 
 <p>The <code>OrchardAction</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>cv_net</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>spend</code> </td>
+	<td> <code>OrchardSpend</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>output</code> </td>
+	<td> <code>OrchardOutput</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rcv</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>cv_net: [u8; 32]</code></li>
-</ul>
+<li><p><code>cv_net: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding an action.</p>
+<p>This is filled in by the Constructor when adding an action.</p></li>
+<li><p><code>spend: OrchardSpend</code></p>
 
-<ul>
-<li><code>spend: OrchardSpend</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an action.</p></li>
+<li><p><code>output: OrchardOutput</code></p>
 
-<p>This is filled in by the Constructor when adding an action.</p>
-
-<ul>
-<li><code>output: OrchardOutput</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding an action.</p>
-
-<ul>
-<li><code>rcv: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an action.</p></li>
+<li><p><code>rcv: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The value commitment randomness.</p>
 
 <ul>
-<li> This is set by the Constructor.</li>
-<li> The IO Finalizer compresses it into the bsk.</li>
-<li> This is required by the Prover.</li>
-<li> This may be used by Signers to verify that the value correctly matches <code>cv</code>.</li>
+<li>This is set by the Constructor.</li>
+<li>The IO Finalizer compresses it into the bsk.</li>
+<li>This is required by the Prover.</li>
+<li>This may be used by Signers to verify that the value correctly matches <code>cv</code>.</li>
 </ul>
 
 <p>This opens <code>cv</code> for all participants. For Signers who don&#8217;t need this
 information, or after proofs / signatures have been applied, this can be
-redacted.</p>
+redacted.</p></li>
+</ul>
 
 <h5 id="orchardspend"><span class="section-heading"><code>OrchardSpend</code></span><span class="section-anchor"> <a rel="bookmark" href="#orchardspend"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
 
 <p>The <code>OrchardSpend</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>nullifier</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rk</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>spend_auth_sig</code> </td>
+	<td> <code>Option&lt;[u8; 64]&gt;</code> </td>
+	<td> Signer </td>
+</tr>
+<tr>
+	<td> <code>recipient</code> </td>
+	<td> <code>Option&lt;[u8; 43]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>value</code> </td>
+	<td> <code>Option&lt;u64&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>rho</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>rseed</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>fvk</code> </td>
+	<td> <code>Option&lt;[u8; 96]&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>witness</code> </td>
+	<td> <code>Option&lt;(u32, [[u8; 32]; 32])&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>alpha</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>zip32_derivation</code> </td>
+	<td> <code>Option&lt;Zip32Derivation&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>dummy_sk</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>nullifier: [u8; 32]</code></li>
-</ul>
+<li><p><code>nullifier: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding a spend.</p>
+<p>This is filled in by the Constructor when adding a spend.</p></li>
+<li><p><code>rk: [u8; 32]</code></p>
 
-<ul>
-<li><code>rk: [u8; 32]</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding a spend.</p>
-
-<ul>
-<li><code>spend_auth_sig: Option&lt;[u8; 64]&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding a spend.</p></li>
+<li><p><code>spend_auth_sig: Option&lt;[u8; 64]&gt;</code></p>
 
 <p>The spend authorization signature.</p>
 
-<p>This is set by the Signer.</p>
-
-<ul>
-<li><code>recipient: Option&lt;[u8; 43]&gt;</code></li>
-</ul>
+<p>This is set by the Signer.</p></li>
+<li><p><code>recipient: Option&lt;[u8; 43]&gt;</code></p>
 
 <p>The raw encoding <a href="#fn:22" id="fnref:22" title="see footnote" class="footnote"><sup>22</sup></a> of the Orchard payment
 address that received the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>value: Option&lt;u64&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>value: Option&lt;u64&gt;</code></p>
 
 <p>The value of the input being spent.</p>
 
 <ul>
-<li> This is required by the Prover.</li>
-<li> This may be used by Signers to verify that the value matches <code>cv</code>, and to
+<li>This is required by the Prover.</li>
+<li>This may be used by Signers to verify that the value matches <code>cv</code>, and to
 confirm the values and change involved in the transaction.</li>
 </ul>
 
 <p>This exposes the input value to all participants. For Signers who don&#8217;t need
-this information, or after signatures have been applied, this can be redacted.</p>
-
-<ul>
-<li><code>rho: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+this information, or after signatures have been applied, this can be redacted.</p></li>
+<li><p><code>rho: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The rho value for the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>rseed: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>rseed: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The seed randomness for the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>fvk: Option&lt;[u8; 96]&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>fvk: Option&lt;[u8; 96]&gt;</code></p>
 
 <p>The full viewing key that received the note being spent.</p>
 
 <ul>
-<li><p> This is set by the Updater.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>witness: Option&lt;(u32, [[u8; 32]; 32])&gt;</code></p></li>
-</ul>
+<li>This is set by the Updater.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>witness: Option&lt;(u32, [[u8; 32]; 32])&gt;</code></p>
 
 <p>A witness from the note to the bundle&#8217;s anchor.</p>
 
 <ul>
-<li><p> This is set by the Updater.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p> If <code>tx_version</code> is 6, this MAY be absent when the spend is signed, and
+<li>This is set by the Updater.</li>
+<li>This is required by the Prover.</li>
+<li>If <code>tx_version</code> is 6, this MAY be absent when the spend is signed, and
 added later by an Updater — including for a spend of a note that has not
 yet been added to the note commitment tree (see &#8220;Anchors and
-pre-authorization&#8221;). Signatures do not commit to it.</p></li>
-<li><p><code>alpha: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+pre-authorization&#8221;). Signatures do not commit to it.</li>
+</ul></li>
+<li><p><code>alpha: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The spend authorization randomizer.</p>
 
 <ul>
-<li><p> This is chosen by the Constructor.</p></li>
-<li><p> This is required by the Signer for creating <code>spend_auth_sig</code>, and may be
-used to validate <code>rk</code>.</p></li>
-<li><p> After <code>zkproof</code> / <code>spend_auth_sig</code> has been set, this can be redacted.</p></li>
-<li><p><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></p></li>
-</ul>
+<li>This is chosen by the Constructor.</li>
+<li>This is required by the Signer for creating <code>spend_auth_sig</code>, and may be
+used to validate <code>rk</code>.</li>
+<li>After <code>zkproof</code> / <code>spend_auth_sig</code> has been set, this can be redacted.</li>
+</ul></li>
+<li><p><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></p>
 
 <p>The ZIP 32 derivation path at which the spending key can be found for the note
-being spent.</p>
-
-<ul>
-<li><code>dummy_sk: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+being spent.</p></li>
+<li><p><code>dummy_sk: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The spending key for this spent note, if it is a dummy note.</p>
 
 <ul>
-<li><p> This is chosen by the Constructor.</p></li>
-<li><p> This is required by the IO Finalizer, and is cleared by it once used.</p></li>
-<li><p> Signers MUST reject PCZTs that contain <code>dummy_sk</code> values.</p></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+<li>This is chosen by the Constructor.</li>
+<li>This is required by the IO Finalizer, and is cleared by it once used.</li>
+<li>Signers MUST reject PCZTs that contain <code>dummy_sk</code> values.</li>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the note being spent. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h5 id="orchardoutput"><span class="section-heading"><code>OrchardOutput</code></span><span class="section-anchor"> <a rel="bookmark" href="#orchardoutput"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h5>
 
 <p>The <code>OrchardOutput</code> struct has the following fields:</p>
 
+<table>
+<colgroup>
+<col />
+<col />
+<col />
+</colgroup>
+
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+	<th> Set by </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>cmx</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>ephemeral_key</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>enc_ciphertext</code> </td>
+	<td> <code>List&lt;u8&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>out_ciphertext</code> </td>
+	<td> <code>List&lt;u8&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>recipient</code> </td>
+	<td> <code>Option&lt;[u8; 43]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>value</code> </td>
+	<td> <code>Option&lt;u64&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>rseed</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> Constructor </td>
+</tr>
+<tr>
+	<td> <code>ock</code> </td>
+	<td> <code>Option&lt;[u8; 32]&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>zip32_derivation</code> </td>
+	<td> <code>Option&lt;Zip32Derivation&gt;</code> </td>
+	<td> — </td>
+</tr>
+<tr>
+	<td> <code>user_address</code> </td>
+	<td> <code>Option&lt;UTF8String&gt;</code> </td>
+	<td> Updater </td>
+</tr>
+<tr>
+	<td> <code>proprietary</code> </td>
+	<td> <code>Map&lt;UTF8String, List&lt;u8&gt;&gt;</code> </td>
+	<td> — </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
+
 <ul>
-<li><code>cmx: [u8; 32]</code></li>
-</ul>
+<li><p><code>cmx: [u8; 32]</code></p>
 
-<p>This is filled in by the Constructor when adding an output.</p>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>ephemeral_key: [u8; 32]</code></p>
 
-<ul>
-<li><code>ephemeral_key: [u8; 32]</code></li>
-</ul>
-
-<p>This is filled in by the Constructor when adding an output.</p>
-
-<ul>
-<li><code>enc_ciphertext: List&lt;u8&gt;</code></li>
-</ul>
+<p>This is filled in by the Constructor when adding an output.</p></li>
+<li><p><code>enc_ciphertext: List&lt;u8&gt;</code></p>
 
 <p>The encrypted note plaintext for the output.</p>
 
@@ -1425,30 +2036,24 @@ fields&#8221; below.</p>
 <p>Encoded as a <code>List&lt;u8&gt;</code> because its length depends on the transaction version.</p>
 
 <p>Once we have memo bundles <a href="#fn:20" title="see footnote" class="footnote"><sup>20</sup></a>, we will be able to set memos
-independently of Outputs. For now, the Constructor sets both at the same time.</p>
-
-<ul>
-<li><code>out_ciphertext: List&lt;u8&gt;</code></li>
-</ul>
+independently of Outputs. For now, the Constructor sets both at the same time.</p></li>
+<li><p><code>out_ciphertext: List&lt;u8&gt;</code></p>
 
 <p>The encrypted note plaintext for the output.</p>
 
 <p>This is filled in by the Constructor when adding an output.</p>
 
-<p>Encoded as a <code>List&lt;u8&gt;</code> because its length depends on the transaction version.</p>
-
-<ul>
-<li><code>recipient: Option&lt;[u8; 43]&gt;</code></li>
-</ul>
+<p>Encoded as a <code>List&lt;u8&gt;</code> because its length depends on the transaction version.</p></li>
+<li><p><code>recipient: Option&lt;[u8; 43]&gt;</code></p>
 
 <p>The raw encoding <a href="#fn:22" title="see footnote" class="footnote"><sup>22</sup></a> of the Orchard payment
 address that will receive the output.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover.</p></li>
-<li><p><code>value: Option&lt;u64&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover.</li>
+</ul></li>
+<li><p><code>value: Option&lt;u64&gt;</code></p>
 
 <p>The value of the output.</p>
 
@@ -1456,50 +2061,42 @@ address that will receive the output.</p>
 confirm the values and change involved in the transaction.</p>
 
 <p>This exposes the value to all participants. For Signers who don&#8217;t need this
-information, we can drop the values and compress the rcvs into the bsk global.</p>
-
-<ul>
-<li><code>rseed: Option&lt;[u8; 32]&gt;</code></li>
-</ul>
+information, we can drop the values and compress the rcvs into the bsk global.</p></li>
+<li><p><code>rseed: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The seed randomness for the output.</p>
 
 <ul>
-<li><p> This is set by the Constructor.</p></li>
-<li><p> This is required by the Prover, instead of disclosing <code>shared_secret</code> to them.</p></li>
-<li><p><code>ock: Option&lt;[u8; 32]&gt;</code></p></li>
-</ul>
+<li>This is set by the Constructor.</li>
+<li>This is required by the Prover, instead of disclosing <code>shared_secret</code> to them.</li>
+</ul></li>
+<li><p><code>ock: Option&lt;[u8; 32]&gt;</code></p>
 
 <p>The <code>ock</code> value used to encrypt <code>out_ciphertext</code>.</p>
 
 <p>This enables Signers to verify that <code>out_ciphertext</code> is correctly encrypted.</p>
 
 <p>This may be <code>None</code> if the Constructor added the output using an OVK policy of
-&#8220;None&#8221;, to make the output unrecoverable from the chain by the sender.</p>
-
-<ul>
-<li><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></li>
-</ul>
+&#8220;None&#8221;, to make the output unrecoverable from the chain by the sender.</p></li>
+<li><p><code>zip32_derivation: Option&lt;Zip32Derivation&gt;</code></p>
 
 <p>The ZIP 32 derivation path at which the spending key can be found for the
-output.</p>
-
-<ul>
-<li><code>user_address: Option&lt;UTF8String&gt;</code></li>
-</ul>
+output.</p></li>
+<li><p><code>user_address: Option&lt;UTF8String&gt;</code></p>
 
 <p>The user-facing address to which this output is being sent, if any.</p>
 
 <ul>
-<li><p> This is set by an Updater.</p></li>
-<li><p> Signers MUST parse this address (if present) and confirm that it contains
+<li>This is set by an Updater.</li>
+<li>Signers MUST parse this address (if present) and confirm that it contains
 <code>recipient</code> (either directly, or e.g. as a receiver within a Unified
-Address).</p></li>
-<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p></li>
-</ul>
+Address).</li>
+</ul></li>
+<li><p><code>proprietary: Map&lt;UTF8String, List&lt;u8&gt;&gt;</code></p>
 
 <p>Proprietary fields related to the note being created. See &#8220;Proprietary Use
-fields&#8221; below.</p>
+fields&#8221; below.</p></li>
+</ul>
 
 <h3 id="ironwoodbundlepcztv2"><span class="section-heading"><code>IronwoodBundle</code> (PCZT v2)</span><span class="section-anchor"> <a rel="bookmark" href="#ironwoodbundlepcztv2"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
@@ -1529,15 +2126,38 @@ in a PCZT whose <code>tx_version</code> is 5; roles MUST reject such a PCZT.</p>
 
 <p>The <code>Zip32Derivation</code> struct has the following fields:</p>
 
-<ul>
-<li><code>seed_fingerprint: [u8; 32]</code></li>
-</ul>
+<table>
+<colgroup>
+<col />
+<col />
+</colgroup>
 
-<p>The ZIP 32 seed fingerprint <a href="#fn:23" id="fnref:23" title="see footnote" class="footnote"><sup>23</sup></a>.</p>
+<thead>
+<tr>
+	<th> Field </th>
+	<th> Type </th>
+</tr>
+</thead>
+
+<tbody>
+<tr>
+	<td> <code>seed_fingerprint</code> </td>
+	<td> <code>[u8; 32]</code> </td>
+</tr>
+<tr>
+	<td> <code>derivation_path</code> </td>
+	<td> <code>List&lt;u32&gt;</code> </td>
+</tr>
+</tbody>
+</table>
+
+<p>The fields are specified as follows:</p>
 
 <ul>
-<li><code>derivation_path: List&lt;u32&gt;</code></li>
-</ul>
+<li><p><code>seed_fingerprint: [u8; 32]</code></p>
+
+<p>The ZIP 32 seed fingerprint <a href="#fn:23" id="fnref:23" title="see footnote" class="footnote"><sup>23</sup></a>.</p></li>
+<li><p><code>derivation_path: List&lt;u32&gt;</code></p>
 
 <p>The sequence of indices corresponding to the shielded HD path.</p>
 
@@ -1546,7 +2166,8 @@ set). When used with a Sapling or Orchard spend, the derivation path will
 generally be entirely hardened; when used with a transparent input, the
 derivation path will generally include a non-hardened section matching either
 the BIP 44 <a href="#fn:16" title="see footnote" class="footnote"><sup>16</sup></a> path, or the path at which ephemeral addresses are
-derived for ZIP 320 <a href="#fn:24" id="fnref:24" title="see footnote" class="footnote"><sup>24</sup></a> transactions.</p>
+derived for ZIP 320 <a href="#fn:24" id="fnref:24" title="see footnote" class="footnote"><sup>24</sup></a> transactions.</p></li>
+</ul>
 
 <h2 id="interpretation"><span class="section-heading">Interpretation</span><span class="section-anchor"> <a rel="bookmark" href="#interpretation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -1941,17 +2562,14 @@ transaction effecting data such as <code>prevout_txid</code>, <code>cv</code>, <
 <li><p><strong>Optional fields</strong> merge as follows: if one side is absent, the result is
 the other side; if both sides are present, they MUST be equal, or the merge
 MUST fail. Note that this differs from BIP 174, which in some cases keeps
-one of two conflicting values; see the Rationale.</p></li>
-</ul>
+one of two conflicting values; see the Rationale.</p>
 
 <p>In PCZT v2, this rule applies to the shielded bundle anchors: an absent
 anchor merges with a set one. Two inputs whose anchors are both set MUST
-have equal anchors.</p>
-
-<ul>
-<li><strong>Map fields</strong> (<code>partial_signatures</code>, <code>bip32_derivation</code>, the preimage maps,
+have equal anchors.</p></li>
+<li><p><strong>Map fields</strong> (<code>partial_signatures</code>, <code>bip32_derivation</code>, the preimage maps,
 and the <code>proprietary</code> maps) merge by key union; if a key is present on both
-sides, the values MUST be equal, or the merge MUST fail.</li>
+sides, the values MUST be equal, or the merge MUST fail.</p></li>
 </ul>
 
 <p>A Combiner MUST NOT combine two different PCZTs — that is, two PCZTs that do
@@ -2140,11 +2758,14 @@ divergence discovered later (or not at all).</p>
 
 <ul>
 <li>Once every spend and output has its zkproof field set, PCZT equality MUST include
-the SpendDescription and OutputDescription contents being identical.</li>
-<li> In practice enforced by creating a TransactionData / CMutableTransaction from
+the SpendDescription and OutputDescription contents being identical.
+
+<ul>
+<li>In practice enforced by creating a TransactionData / CMutableTransaction from
 the PCZT, with spendAuthSigs and bindingSig empty, and then enforcing equality.</li>
-<li> This is equivalent to BIP 174&#8217;s equality definition (the partial transactions
+<li>This is equivalent to BIP 174&#8217;s equality definition (the partial transactions
 must be identical).</li>
+</ul></li>
 </ul>
 
 <h2 id="optionalanchorsinpcztv2"><span class="section-heading">Optional anchors in PCZT v2</span><span class="section-anchor"> <a rel="bookmark" href="#optionalanchorsinpcztv2"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
@@ -2202,17 +2823,29 @@ implementation of this ZIP; the ZIP itself is the canonical definition of the
 format. The v1 encoding corresponds to release <code>pczt 0.7.0</code>. <a href="#fn:13" title="see footnote" class="footnote"><sup>13</sup></a></p>
 
 <ul>
-<li>Core PCZT format and roles:</li>
-<li> https://github.com/zcash/librustzcash/tree/main/pczt</li>
-<li>Transparent-specific logic:</li>
-<li> https://github.com/zcash/librustzcash/blob/main/zcash_transparent/src/pczt.rs</li>
-<li> https://github.com/zcash/librustzcash/tree/main/zcash_transparent/src/pczt</li>
-<li>Sapling-specific logic:</li>
-<li> https://github.com/zcash/sapling-crypto/blob/main/src/pczt.rs</li>
-<li> https://github.com/zcash/sapling-crypto/tree/main/src/pczt</li>
-<li>Orchard-specific logic:</li>
-<li> https://github.com/zcash/orchard/blob/main/src/pczt.rs</li>
-<li> https://github.com/zcash/orchard/tree/main/src/pczt</li>
+<li>Core PCZT format and roles:
+
+<ul>
+<li>https://github.com/zcash/librustzcash/tree/main/pczt</li>
+</ul></li>
+<li>Transparent-specific logic:
+
+<ul>
+<li>https://github.com/zcash/librustzcash/blob/main/zcash_transparent/src/pczt.rs</li>
+<li>https://github.com/zcash/librustzcash/tree/main/zcash_transparent/src/pczt</li>
+</ul></li>
+<li>Sapling-specific logic:
+
+<ul>
+<li>https://github.com/zcash/sapling-crypto/blob/main/src/pczt.rs</li>
+<li>https://github.com/zcash/sapling-crypto/tree/main/src/pczt</li>
+</ul></li>
+<li>Orchard-specific logic:
+
+<ul>
+<li>https://github.com/zcash/orchard/blob/main/src/pczt.rs</li>
+<li>https://github.com/zcash/orchard/tree/main/src/pczt</li>
+</ul></li>
 </ul>
 
 <h1 id="references"><span class="section-heading">References</span><span class="section-anchor"> <a rel="bookmark" href="#references"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
