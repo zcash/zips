@@ -8,11 +8,11 @@
   Original-Authors: Aditya Bharadwaj
   Credits: Madars Virza
            Francisco Gindre
-  Status: [Revision 0] Active, [Revision 1: NU6.3] Active, [Revision 2] Proposed
+  Status: [Revision 0] Active, [Revision 1: NU6.3] Active, [Revision 2] Proposed, [Revision 3: NU8] Draft
   Category: Standards / Wallet
   Obsoletes: ZIP 313
   Created: 2022-08-15
-  Last-Updated: 2026-10-22
+  Last-Updated: 2026-12-11
   License: MIT
   Discussions-To: <https://forum.zcashcommunity.com/t/zip-proportional-output-fee-mechanism-pofm/42808>
   Pull-Request: <https://github.com/zcash/zips/pull/631>
@@ -120,6 +120,14 @@ Revisions
   the height of the block in which the transaction is expected to be mined.
   For a node, it is the height of the next block.
 
+.. _`Revision 3`:
+
+* Revision 3: Counts one logical action per 160 legacy transparent input
+  bytes or 800 post-quantum (PQ) transparent input bytes. It applies to all
+  transaction versions from the activation height of NU8. Wallets use the
+  height at which they expect miners to include the transaction. Nodes use
+  the height of the next block.
+
 Fee calculation
 ---------------
 
@@ -145,7 +153,8 @@ Parameter                                      Value                            
 :math:`\mathit{marginal\_fee}`                 :math:`5000` before Revision 2; |br| zatoshis per logical action (as defined below)
                                                :math:`1000` from Revision 2
 :math:`\mathit{grace\_actions}`                :math:`2`                            logical actions
-:math:`\mathit{p2pkh\_standard\_input\_size}`  :math:`150`                          bytes
+:math:`\mathit{p2pkh\_standard\_input\_size}`  :math:`150` before Revision 3; |br|  bytes
+                                               :math:`160` from Revision 3
 :math:`\mathit{p2pkh\_standard\_output\_size}` :math:`34`                           bytes
 ============================================== ==================================== ==============================================
 
@@ -171,13 +180,34 @@ protocol specification [#protocol-txnencoding]_:
 ============================================= ====== ====================================================================
 Input                                         Units  Description
 ============================================= ====== ====================================================================
-:math:`\mathit{tx\_in\_total\_size}`          bytes  total size in bytes of the ``tx_in`` field
-:math:`\mathit{tx\_out\_total\_size}`         bytes  total size in bytes of the ``tx_out`` field
+:math:`\mathit{tx\_in\_total\_size}`          bytes  size of the ``tx_in`` field before v7, or as defined below for v7
+:math:`\mathit{tx\_out\_total\_size}`         bytes  size of the ``tx_out`` field before v7, or as defined below for v7
 :math:`\mathit{nJoinSplit}`                   number the number of Sprout JoinSplits
 :math:`\mathit{nSpendsSapling}`               number the number of Sapling spends
 :math:`\mathit{nOutputsSapling}`              number the number of Sapling outputs
 :math:`\mathit{nA\kern-0.1em ctionsOrchard}`  number the number of Orchard actions
 ============================================= ====== ====================================================================
+
+For a v7 transaction [#zip-0248]_, `Revision 3`_ defines the transparent
+sizes as follows. Exclude the transparent bundle's count fields. If the
+transaction has no transparent bundle, both sizes are zero.
+
+* Let $T$ be the total size in bytes of the legacy transparent inputs.
+  Count both ``TransparentInputEffecting`` and ``TransparentInputAuth`` for
+  each input, including its ``sighashInfo`` field.
+* Let $P$ be the total encoded size in bytes of the PQ inputs, as defined
+  in ZIP 273 [#zip-0273]_. Then
+  $\mathit{tx\_in\_total\_size} = T + \mathsf{ceiling}(P / 5)$.
+* $\mathit{tx\_out\_total\_size}$ is the size in bytes of the ``tx_out``
+  field in the transparent bundle's effecting data plus 42 bytes for each
+  PQ output [#zip-0273]_.
+
+Equivalently, the input term of the transparent contribution is
+$\mathsf{ceiling}((5 T + P) / 800)$. Combine all inputs before rounding
+to whole actions. For example, 179 legacy input bytes and 1,505 PQ input
+bytes together count as three input actions. One additional PQ byte raises
+the count to four. The larger of the input and output terms determines
+the transparent contribution.
 
 As of `Revision 1`_, the $\mathit{logical\_actions}$ sum additionally includes
 a contribution for Ironwood-pool [#zip-0229]_ Actions, which use the same
@@ -283,7 +313,7 @@ However, this would allow a denial-of-service adversary to create
 transactions with transparent components containing arbitrarily large
 scripts.
 
-The chosen values for $\mathit{p2pkh\_standard\_input\_size}$ and
+The original values for $\mathit{p2pkh\_standard\_input\_size}$ and
 $\mathit{p2pkh\_standard\_output\_size}$ are based on the maximum encoded
 length for P2PKH inputs and outputs, as follows:
 
@@ -302,6 +332,17 @@ length for P2PKH inputs and outputs, as follows:
   * script: 26 bytes
 
     * 1 (script length) + 25 (P2PKH script)
+
+From `Revision 3`_, $\mathit{p2pkh\_standard\_input\_size}$ is 160 bytes.
+A v7 legacy input includes a two-byte ``TransparentSighashInfo`` for
+sighash variant 0 [#zip-0248]_. This brings the maximum P2PKH input size
+to 151 bytes. The remaining nine bytes allow a future sighash variant
+to carry additional data within one action.
+
+ZIP 273 [#zip-0273]_ gives each PQ input byte one fifth the weight of a
+legacy input byte. A single-key Bonsai input occupies 7,903 bytes and
+counts as ten input actions. Applying the weight to the whole input lets
+wallets and nodes compute the fee without parsing scripts.
 
 P2SH outputs are smaller than P2PKH outputs, but P2SH inputs
 may be larger than P2PKH inputs. For example a 2-of-3 multisig
@@ -520,6 +561,9 @@ paragraph.
 `Revision 2`_ applies from $\mathsf{FEE\_REDUCTION\_HEIGHT}$, as specified in
 ZIP 2009 [#zip-2009]_.
 
+`Revision 3`_ applies from NU8 [#zip-0248]_. It changes the transparent
+contribution and leaves the marginal fee unchanged.
+
 Deployment in zcashd
 --------------------
 
@@ -644,6 +688,13 @@ Deirdre Connolly for reviews and suggested improvements.
 Change History
 ==============
 
+2026-12-11
+----------
+
+- Added draft Revision 3 for NU8. It raises the legacy transparent input
+  size per action from 150 to 160 bytes and defines how v7 transactions
+  count legacy and PQ inputs and outputs.
+
 2026-10-22
 ----------
 
@@ -678,7 +729,9 @@ References
 .. [#sigop-limit] `zcash/zips issue #568 - Document block transparent sigops limit consensus rule <https://github.com/zcash/zips/issues/568>`_
 .. [#madars-1] `Madars concrete soft-fork proposal <https://forum.zcashcommunity.com/t/zip-reduce-default-shielded-transaction-fee-to-1000-zats/37566/89>`_
 .. [#zip-0229] `ZIP 229: Version 6 Transaction Format <zip-0229.md>`_
+.. [#zip-0248] `ZIP 248: Extensible Transaction Format <zip-0248.rst>`_
 .. [#zip-0258] `ZIP 258: Deployment of the NU6.3 Network Upgrade <zip-0258.md>`_
+.. [#zip-0273] `ZIP 273: Post-Quantum Transparent Protocol <zip-0273.md#fees>`_
 .. [#zip-0313] `ZIP 313: Reduce Conventional Transaction Fee to 1000 zatoshis <zip-0313.rst>`_
 .. [#zip-0401] `ZIP 401: Addressing Mempool Denial-of-Service <zip-0401.rst>`_
 .. [#zip-2009] `ZIP 2009: Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10 <zip-2009.md>`_
