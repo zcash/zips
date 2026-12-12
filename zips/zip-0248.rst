@@ -470,8 +470,8 @@ Transaction Format
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
 | 4                           |``nConsensusBranchId``        |``uint32``                                      |Consensus branch ID (nonzero).                                       |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
-| 4                           |``nExpiryHeight``             |``uint32``                                      |A block height in the range {1 .. 499999999} after which             |
-|                             |                              |                                                |the transaction will expire, or 0 to disable expiry. [#zip-0203]_    |
+| 4                           |``nExpiryHeight``             |``uint32``                                      |A block height after which the transaction will expire, or 0 to      |
+|                             |                              |                                                |disable expiry. [#zip-0203]_                                         |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
 | **Transaction transparent value pool balance map**                                                                                                                                |
 +-----------------------------+------------------------------+------------------------------------------------+---------------------------------------------------------------------+
@@ -708,7 +708,9 @@ entry of its ``mLockboxDeposits`` field holds the value that the funding
 streams deposit into one lockbox, as required by the
 `Cross-bundle and chain-context rules`_. In particular, the entry for
 lockbox identifier 0, if present, has value
-$\mathsf{totalDeferredOutput}(\mathsf{height})$. [#zip-0207]_
+$\mathsf{totalDeferredOutput}(\mathsf{height})$ [#zip-0207]_, and the entry
+for lockbox identifier 1, if present, has value
+$\mathsf{totalFDLDFOutput}(\mathsf{height})$. [#zip-1018]_
 
 Transaction inputs and outputs
 ``````````````````````````````
@@ -717,11 +719,12 @@ For variant 0 of the corresponding bundle types, the logical counts and flags
 used in the protocol specification are obtained from the v7 effecting data as
 follows:
 
-* $\mathtt{tx\_in\_count}$ and $\mathtt{tx\_out\_count}$ in the protocol
-  specification count both legacy and PQ transparent inputs and outputs.
-  They are the sums ``tx_in_count + pq_in_count`` and ``tx_out_count + pq_out_count``,
-  respectively. The wire fields ``tx_in_count`` and ``tx_out_count`` count only
-  legacy inputs and outputs.
+* $\mathtt{tx\_in\_count}$ and $\mathtt{tx\_out\_count}$ are the transparent
+  bundle's ``tx_in_count`` and ``tx_out_count`` fields. They count only legacy
+  transparent inputs and outputs.
+* $\mathtt{pq\_in\_count}$ and $\mathtt{pq\_out\_count}$ are the transparent
+  bundle's ``pq_in_count`` and ``pq_out_count`` fields. They count only PQ
+  inputs and outputs. For a pre-v7 transaction they are zero.
 * $\mathtt{nSpendsSapling}$ and $\mathtt{nOutputsSapling}$ are the Sapling
   bundle's ``nSpendsSapling`` and ``nOutputsSapling`` fields.
 * $\mathtt{nActionsOrchard}$ and $\mathtt{nActionsIronwood}$ are the
@@ -935,7 +938,7 @@ to:
 
   * $\mathsf{effectiveVersion} \geq 7$ and ``mEffectBundles`` contains an
     entry with ``bundleType = CoinbaseBundleId``.
-  * $\mathtt{tx\_in\_count} > 0$.
+  * $\mathtt{tx\_in\_count} > 0$ or $\mathtt{pq\_in\_count} > 0$.
   * $\mathtt{nSpendsSapling} > 0$.
   * $\mathtt{nActionsOrchard} > 0$ and $\mathtt{enableSpendsOrchard} = 1$.
   * $\mathtt{nActionsIronwood} > 0$ and $\mathtt{enableSpendsIronwood} = 1$.
@@ -943,11 +946,58 @@ to:
   [NU6.3 onward] If $\mathsf{effectiveVersion} \geq 6$, at least one of these
   output-side conditions MUST be satisfied:
 
-  * $\mathtt{tx\_out\_count} > 0$.
+  * $\mathtt{tx\_out\_count} > 0$ or $\mathtt{pq\_out\_count} > 0$.
   * $\mathtt{nOutputsSapling} > 0$.
   * $\mathtt{nActionsOrchard} > 0$ and $\mathtt{enableOutputsOrchard} = 1$.
   * $\mathtt{nActionsIronwood} > 0$ and $\mathtt{enableOutputsIronwood} = 1$.
   * $\mathsf{zip233\_amount} > 0$, as defined in ZIP 233. [#zip-0233]_
+
+Transaction version and identifiers
+```````````````````````````````````
+
+In § 7.1.2 'Transaction Consensus Rules', [#protocol-txnconsensus-nu7]_ replace:
+
+  [NU7 onward] The transaction version number MUST be 5 or 6.
+
+with:
+
+  [NU7 only, pre-NU8] The transaction version number MUST be 5 or 6.
+
+  [NU8 onward] The transaction version number MUST be 5 or 6 or 7.
+
+In the same section, after the rule that gives the version group ID of a
+version 6 transaction, add:
+
+  [NU8 onward] If the transaction version number is 7 then the version group ID
+  MUST be ``0x8787A320``.
+
+In § 7.1.1 'Transaction Identifiers', [#protocol-txnidentifiers]_ after:
+
+  The transaction ID of a version 6 transaction is as defined in ZIP 229.
+
+add:
+
+  The transaction ID of a version 7 transaction is as defined in ZIP 248.
+
+In the same section, change:
+
+  A version 5 or version 6 transaction also has a wtxid (used for example in
+  the peer-to-peer protocol) as defined in ZIP 239.
+
+to:
+
+  A version 5, version 6, or version 7 transaction also has a wtxid (used for
+  example in the peer-to-peer protocol) as defined in ZIP 239.
+
+In § 3.4 'Transactions and Treestates', [#protocol-transactions-nu7]_ change:
+
+  Transaction versions 5 and 6 also have a wtxid, which is used instead of the
+  transaction ID when gossiping transactions in the peer-to-peer protocol.
+
+to:
+
+  Transaction versions 5, 6, and 7 also have a wtxid, which is used instead of
+  the transaction ID when gossiping transactions in the peer-to-peer protocol.
 
 PQ transparent coinbase outputs
 ```````````````````````````````
@@ -955,8 +1005,8 @@ PQ transparent coinbase outputs
 In § 7.1.2 'Transaction Consensus Rules', [#protocol-txnconsensus]_ after the
 100-block maturity rule for transparent coinbase outputs, add:
 
-  Starting at $\mathsf{PQActivationHeight}$ as defined in ZIP 273 [#zip-0273]_,
-  a v7 coinbase transaction MAY create PQ outputs. If a transaction spends a
+  [NU8 onward] A v7 coinbase transaction MAY create PQ outputs, as defined in
+  ZIP 273. [#zip-0273]_ If a transaction spends a
   PQ output created by a coinbase transaction at height $h$, the block containing
   the spending transaction MUST have height at least $h + 100$.
 
@@ -1199,6 +1249,111 @@ to:
   The Ironwood chain value pool balance for a given block chain is the negation
   of the sum of all $\mathsf{v}^{\textit{IronwoodPoolBalance}}$ values for
   transactions in the block chain.
+
+Changes to ZIP 239
+------------------
+
+In the Terminology section of ZIP 239 [#zip-0239]_, change:
+
+  The term "txid" means a transaction identifier, computed as a SHA-256d hash of
+  the transaction data for v4 and earlier transactions, or as specified in
+  ZIP 244 for v5 and later transactions.
+
+  The term "authorizing data commitment" (denoted ``auth_digest``), defined only
+  for v5 and later transactions, is to be interpreted as described in ZIP 244.
+
+to:
+
+  The term "txid" means a transaction identifier, computed as a SHA-256d hash of
+  the transaction data for v4 and earlier transactions, as specified in ZIP 244
+  for v5 transactions, as specified in ZIP 229 for v6 transactions, or as
+  specified in ZIP 248 for v7 transactions.
+
+  The term "authorizing data commitment" (denoted ``auth_digest``), defined only
+  for v5 and later transactions, is to be interpreted as described in ZIP 244
+  for v5 transactions, in ZIP 229 for v6 transactions, or in ZIP 248 for v7
+  transactions.
+
+In the Specification section, change:
+
+  This inv type MUST be used when announcing v5 transactions. The ``txid`` and
+  ``auth_digest`` are as defined in ZIP 244.
+
+  In the case of ``getdata`` requests, the format of a v5 transaction obtained by
+  a ``MSG_WTX`` inv type is as given in the Zcash protocol specification.
+
+to:
+
+  This inv type MUST be used when announcing v5 and later transactions. The
+  ``txid`` and ``auth_digest`` are as defined in Terminology.
+
+  In the case of ``getdata`` requests, the format of a transaction obtained by a
+  ``MSG_WTX`` inv type is the encoding defined for its transaction version: as
+  given in the Zcash protocol specification for a v5 or v6 transaction, or in
+  ZIP 248 for a v7 transaction.
+
+and delete:
+
+  Note that ``MSG_WTX`` might also be used for future transaction versions after
+  v5. Since such versions are not currently consensus-valid, this is left
+  unspecified for now.
+
+At the end of the Deployment section, add:
+
+  v7 transactions are introduced in NU8. No new inv type or peer protocol
+  version is needed for them: every peer protocol version that a node accepts
+  once NU8 has activated is higher than 170014. Before a node has received
+  the block preceding the NU8 network upgrade, it MUST NOT advertise or
+  provide v7 transactions.
+
+Changes to ZIP 317
+------------------
+
+ZIP 317 [#zip-0317]_ computes the transparent contribution to a transaction's
+logical actions from $\mathit{tx\_in\_total\_size}$ and
+$\mathit{tx\_out\_total\_size}$, the total sizes in bytes of the ``tx_in`` and
+``tx_out`` fields. A v7 transaction has no ``tx_in`` field. After the table
+that describes these inputs in the Fee calculation section of ZIP 317, add:
+
+  For a v7 transaction, as defined in ZIP 248:
+
+  * $\mathit{tx\_in\_total\_size}$ is the sum, over the legacy transparent
+    inputs, of the size in bytes of the input's ``TransparentInputEffecting``
+    encoding and of its ``TransparentInputAuth`` encoding, plus the
+    contribution of the PQ inputs as defined in ZIP 273. The
+    ``TransparentInputAuth`` encoding includes its ``sighashInfo`` field.
+  * $\mathit{tx\_out\_total\_size}$ is the size in bytes of the ``tx_out``
+    field of the transparent bundle's effecting data, plus the contribution of
+    the PQ outputs as defined in ZIP 273.
+
+  The count fields of the transparent bundle are not included in either size.
+  If the transaction has no transparent bundle, both sizes are zero.
+
+In the Revisions section of ZIP 317, add:
+
+  * Revision 3: Raises $\mathit{p2pkh\_standard\_input\_size}$ from 150 to
+    160 bytes, and defines $\mathit{tx\_in\_total\_size}$ and
+    $\mathit{tx\_out\_total\_size}$ for v7 transactions, as specified in
+    ZIP 248. It applies from the activation height of NU8, to transactions of
+    every version. For a wallet, the height that determines whether it applies
+    is the height of the block in which the transaction is expected to be
+    mined. For a node, it is the height of the next block.
+
+In the table of parameters in the Fee calculation section, change the value
+of $\mathit{p2pkh\_standard\_input\_size}$ from $150$ to "$150$ before
+Revision 3; $160$ from Revision 3".
+
+In the rationale for logical actions, after the list that derives
+$\mathit{p2pkh\_standard\_input\_size}$ and
+$\mathit{p2pkh\_standard\_output\_size}$, add:
+
+  From Revision 3, $\mathit{p2pkh\_standard\_input\_size}$ is 160 bytes. A
+  legacy transparent input of a v7 transaction has a
+  ``TransparentSighashInfo`` in addition to the fields listed above. It is 2
+  bytes for sighash variant 0, so a P2PKH input of a v7 transaction is at most
+  151 bytes. The other 9 bytes are margin. A sighash variant defined in a
+  future network upgrade can then have a few bytes of associated data without
+  a P2PKH input that uses it counting as more than one logical action.
 
 Sighash Variants
 ----------------
@@ -1610,6 +1765,30 @@ The personalization field of this hash is set to::
 In the case that the transaction has no auth bundles, ``auth_bundles_digest`` is::
 
   BLAKE2b-256("ZTxAuthBnd__Hash", [])
+
+Block Commitments
+`````````````````
+
+The transaction identifier of a v7 transaction is its ``txid_digest``, and its
+authorizing data commitment is its ``auth_digest``. Its witnessed transaction
+identifier (wtxid), as defined in ZIP 239 [#zip-0239]_, is therefore the 64-byte
+value ``txid_digest`` || ``auth_digest``.
+
+The ``hashMerkleRoot`` field of a block header commits to the transaction
+identifiers of the transactions in the block. The ``hashAuthDataRoot``
+component of ``hashBlockCommitments`` commits to their authorizing data
+commitments, as specified in ZIP 244. [#zip-0244-block-header]_ For a v7
+transaction:
+
+* the leaf of the tree rooted at ``hashMerkleRoot`` is its ``txid_digest``, as
+  defined in `TxId Digest`_;
+* the leaf of the tree rooted at ``hashAuthDataRoot`` is its ``auth_digest``,
+  as defined in `Authorizing Data Commitment`_.
+
+The structure of both trees, the order of their leaves, and the computation of
+``hashBlockCommitments`` are unchanged. A block can contain transactions of
+more than one version; the leaves for each transaction are those defined for
+its own transaction version.
 
 Implications for Wallets
 ------------------------
@@ -2963,6 +3142,9 @@ References
 .. [#protocol-orchardbalance] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.14: Balance and Binding Signature (Orchard) <protocol/protocol.pdf#orchardbalance>`_
 .. [#protocol-chainvaluepoolbalances] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.17: Chain Value Pool Balances <protocol/protocol.pdf#chainvaluepoolbalances>`_
 .. [#protocol-txnconsensus] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 7.1.2: Transaction Consensus Rules <protocol/protocol.pdf#txnconsensus>`_
+.. [#protocol-transactions-nu7] `Zcash Protocol Specification, Version 2026.9.1 [NU7]. Section 3.4: Transactions and Treestates <protocol/protocol.pdf#transactions>`_
+.. [#protocol-txnidentifiers] `Zcash Protocol Specification, Version 2026.9.1 [NU7]. Section 7.1.1: Transaction Identifiers <protocol/protocol.pdf#txnidentifiers>`_
+.. [#protocol-txnconsensus-nu7] `Zcash Protocol Specification, Version 2026.9.1 [NU7]. Section 7.1.2: Transaction Consensus Rules <protocol/protocol.pdf#txnconsensus>`_
 .. [#protocol-bips] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 7.12: Bitcoin Improvement Proposals <protocol/protocol.pdf#bips>`_
 .. [#protocol-sighash] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.10: SIGHASH Transaction Hashing <protocol/protocol.pdf#sighash>`_
 .. [#protocol-spendauthsig] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.15: Spend Authorization Signature (Sapling and Orchard) <protocol/protocol.pdf#spendauthsig>`_
@@ -2977,6 +3159,7 @@ References
 .. [#zip-0235] `ZIP 235: Remove 60% of Transaction Fees From Circulation <zip-0235.md>`_
 .. [#zip-0239] `ZIP 239: Relay of Version 5 Transactions <zip-0239.rst>`_
 .. [#zip-0244] `ZIP 244: Transaction Identifier Non-Malleability <zip-0244.rst>`_
+.. [#zip-0244-block-header] `ZIP 244: Transaction Identifier Non-Malleability — Block Header Changes <zip-0244.rst#block-header-changes>`_
 .. [#zip-0307] `ZIP 307: Light Client Protocol for Payment Detection <zip-0307.rst>`_
 .. [#zip-1015] `ZIP 1015: Block Subsidy Allocation for Non-Direct Development Funding <zip-1015.rst>`_
 .. [#zip-1018] `ZIP 1018: Future Dev and Legal Defense Fund Lockbox, and Removal of 50,000 ZEC of ZCG Funds to the Network Sustainability Mechanism <zip-1018.md>`_
@@ -2984,5 +3167,6 @@ References
 .. [#zip-2002] `ZIP 2002: Explicit Fees <zip-2002.rst>`_
 .. [#zip-2006] `ZIP 2006: Restricting Transfers into the Orchard Pool <zip-2006.md>`_
 .. [#draft-marek-miner-sentiment-polling] `Draft ZIP: Miner Sentiment Polling <draft-marek-miner-sentiment-polling.md>`_
+.. [#zip-0317] `ZIP 317: Proportional Transfer Fee Mechanism <zip-0317.rst>`_
 .. [#zip-0273] `ZIP 273: Post-Quantum Transparent Protocol <zip-0273.md>`_
 
