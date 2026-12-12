@@ -739,20 +739,21 @@ applied to a PQ input script or to a body.</p>
 
 <h2 id="fees"><span class="section-heading">Fees</span><span class="section-anchor"> <a rel="bookmark" href="#fees"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>The conventional fee of ZIP 317 <a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a> applies, as ZIP 248 extends it
-to v7 transactions <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>, with PQ inputs and outputs counted in the
-transparent contribution:</p>
+<p>For v7 transactions <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>, Revision 3 of ZIP 317 <a href="#fn:10" id="fnref:10" title="see footnote" class="footnote"><sup>10</sup></a> sets
+the input term of the transparent contribution to
+<span class="math">\(\mathsf{ceiling}((5 T + P) / 800)\kern-0.05em\textsf{.}\)</span> Let <span class="math">\(T\)</span> be the total size in bytes
+of the legacy transparent inputs and <span class="math">\(P\)</span> the total encoded size in bytes
+of the PQ inputs.</p>
 
-<ul>
-<li>each PQ input adds <span class="math">\(36 + 4 + 2 + \mathsf{CompactSizeLen}(L) + L\)</span> bytes to
-<span class="math">\(\mathit{tx\_in\_total\_size}\kern-0.05em\textsf{:}\)</span> its outpoint, sequence number,
-<code>TransparentSighashInfo</code> and length-prefixed input script, where <span class="math">\(L\)</span> is
-the length of the input script;</li>
-<li>each PQ output adds <span class="math">\(\mathsf{PQOutputBytes} = 42\)</span> bytes to
-<span class="math">\(\mathit{tx\_out\_total\_size}\kern-0.05em\textsf{.}\)</span></li>
-</ul>
+<p>A PQ input with an input script of <span class="math">\(L\)</span> bytes contributes
+<span class="math">\(36 + 4 + 2 + \mathsf{CompactSizeLen}(L) + L\)</span> bytes to <span class="math">\(P\kern-0.05em\textsf{.}\)</span> This includes
+the outpoint, sequence number, <code>TransparentSighashInfo</code> and length-prefixed
+input script.</p>
 
-<p>There is no discount for signature bytes.</p>
+<p>Add <span class="math">\(\mathsf{PQOutputBytes} = 42\)</span> bytes to <span class="math">\(\mathit{tx\_out\_total\_size}\)</span>
+for each PQ output. ZIP 317 takes the larger of the input and output terms
+as the transparent contribution. The discount applies only to the fee
+calculation. All size limits use the actual encoded sizes.</p>
 
 <h2 id="single-keybody"><span class="section-heading">Single-key body</span><span class="section-anchor"> <a rel="bookmark" href="#single-keybody"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -990,12 +991,18 @@ Bonsai reference implementation <a href="#fn:13" id="fnref:13" title="see footno
 </code></pre>
 
 <p>Spending it takes an input script of 7,858 bytes, which allows one check.
-For the fee, the input counts <span class="math">\(36 + 4 + 2 + 3 + 7{,}858 = 7{,}903\)</span> bytes,
-which is <span class="math">\(\mathsf{ceiling}(7{,}903 / 160) = 50\)</span> logical actions.</p>
+The input occupies <span class="math">\(36 + 4 + 2 + 3 + 7{,}858 = 7{,}903\)</span> bytes.
+As the only input, it counts as <span class="math">\(\mathsf{ceiling}(7{,}903 / 800) = 10\)</span>
+logical actions.</p>
 
 <p>A 2-of-3 body is 128 bytes. Spending it with two signatures takes an input
-script of 15,761 bytes, which allows two checks, and counts 15,806 bytes or
-99 logical actions.</p>
+script of 15,761 bytes, which allows two checks. The input occupies
+15,806 bytes and counts as 20 logical actions on its own.</p>
+
+<p>For a transaction with 179 legacy transparent input bytes and 1,505 PQ
+input bytes, the input term is
+<span class="math">\(\mathsf{ceiling}((5 \cdot 179 + 1{,}505) / 800) = 3\)</span> logical actions.
+One more PQ input byte raises the input term to 4 logical actions.</p>
 
 <h2 id="openquestions"><span class="section-heading">Open questions</span><span class="section-anchor"> <a rel="bookmark" href="#openquestions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -1363,8 +1370,9 @@ pushes and a maximum-size pushed body occupy 166,303 bytes. Rounding up
 to the next whole KiB gives 166,912 bytes, leaving 609 bytes for other
 arguments. For example, a 20-of-21 spend needs one additional byte for the
 empty signature slot of the non-signing key. A smaller body leaves more
-room for arguments. The transaction-wide signature operation limit and the
-fee for the encoded bytes still apply.</p>
+room for arguments. The transaction-wide signature operation limit still
+applies. The relay limit counts every script byte at full size even
+though the fee calculation discounts PQ inputs.</p>
 
 <p>A wallet may need four confirmed 10-of-20 coins to make one payment.
 Each input requires ten signatures over its own digest, even when the
@@ -1386,19 +1394,30 @@ depends on the transaction shape and the configured relay limit.</p>
 
 <h2 id="rationaleforfees"><span class="section-heading">Rationale for fees</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforfees"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>A single-key PQ input contributes 7,903 bytes, or 50 logical actions
-under ZIP 317 <a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a>. The signature accounts for 7,812 of those bytes.
-Discounting them would undercharge for the block space, relay bandwidth
-and archival storage they consume. The spender pays for the input. The
-sender pays for a 42-byte output, compared with 34 bytes for P2PKH.</p>
+<p>A Bonsai signature occupies 7,812 of the 7,903 bytes in a single-key
+input. Charging every 160 bytes would count 50 logical actions for one
+signature check. In a single-threaded benchmark on an Apple M4 Max
+<a href="#fn:21" id="fnref:21" title="see footnote" class="footnote"><sup>21</sup></a>, median verification time was 61.3 microseconds
+for Bonsai and 13.1 microseconds for secp256k1 ECDSA. One Bonsai check
+thus took about as long as 4.7 ECDSA checks on that machine.</p>
 
-<p>In a single-threaded benchmark on an Apple M4 Max <a href="#fn:21" id="fnref:21" title="see footnote" class="footnote"><sup>21</sup></a>,
-median verification time was 61.3 microseconds for a Bonsai signature and
-13.1 microseconds for a secp256k1 ECDSA signature. Dividing by 7,903 bytes
-and the ZIP 317 standard P2PKH input size of 160 bytes, respectively,
-gives about one eleventh the verification time per input byte for Bonsai.
-These measurements cover signature verification alone and give no reason
-to add a separate verification surcharge.</p>
+<p>Counting 800 bytes per action gives the single-key input 10 actions.
+This leaves room above the measured signature verification cost to
+charge for block space, relay bandwidth and storage. The benchmark
+measures signature verification alone.</p>
+
+<p>Ironwood’s marginal fee per encoded byte remains about one quarter of
+the PQ input rate. ZIP 317 <a href="#fn:10" title="see footnote" class="footnote"><sup>10</sup></a> counts each Ironwood Action as one
+logical action. In v7, each Action adds 820 bytes of effecting data,
+2,272 bytes to the proof and 66 bytes for the spend authorization
+signature record <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>. That gives 3,158 bytes per action before
+shared bundle overhead, compared with 800 bytes for PQ inputs.</p>
+
+<p>Applying the same weight to the entire PQ input lets wallets and nodes
+calculate the fee without parsing scripts. It also discounts bodies,
+padding and arguments that carry no signatures. The <a href="#checkbudget">Check budget</a> still
+limits signature checks independently of the fee. The sender pays for
+the full 42 bytes of each PQ output.</p>
 
 <h2 id="rationalefortheunifiedaddressreceiver"><span class="section-heading">Rationale for the Unified Address receiver</span><span class="section-anchor"> <a rel="bookmark" href="#rationalefortheunifiedaddressreceiver"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
