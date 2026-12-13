@@ -14,6 +14,7 @@
   Status: [Revision 0] Active, [Revision 1] Withdrawn, [Revision 2] Draft
   Category: Standards / RPC / Wallet
   Created: 2021-04-07
+  Last-Updated: 2026-12-10
   License: MIT
   Discussions-To: <https://github.com/zcash/zips/issues/482>
 
@@ -440,26 +441,45 @@ A Receiver Encoding is the raw encoding of a Shielded Payment Address,
 or the $160$-bit script hash of a P2SH address [#P2SH]_, or the
 $160$-bit validating key hash of a P2PKH address [#P2PKH]_.
 
-Let ``padding`` be the Human-Readable Part of the Unified Address in
-US-ASCII, padded to 16 bytes with zero bytes. We append ``padding`` to
+Let ``padding`` be the lowercase US-ASCII bytes of the Human-Readable Part
+of the Unified Address, padded to 16 bytes with zero bytes. We append ``padding`` to
 the concatenated encodings, and then apply the $\mathsf{F4Jumble}$
 algorithm as described in `Jumbling`_. (In order for the limitation on
 the $\mathsf{F4Jumble}$ input size to be met, the total length of
 encodings MUST be at most $\ell^\mathsf{MAX}_M - 16$ bytes, where
 $\ell^\mathsf{MAX}_M$ is defined in `Jumbling`_.)
-The output is then encoded with Bech32m [#bip-0350]_, ignoring any length
-restrictions. This is chosen over Bech32 in order to better handle
-variable-length inputs.
+The output is then encoded with Bech32m [#bip-0350]_, following the
+encoding and case rules of ZIP 173 [#zip-0173-encoding]_
+[#zip-0173-uppercase-lowercase]_ and ignoring the 90-character length limit
+of [#bip-0173]_. As required by ZIP 173, the result MUST be all lowercase;
+an all-uppercase form can be produced externally for presentation (for
+example, in QR codes [#protocol-addressandkeyencoding]_). Bech32m is chosen
+over Bech32 in order to better handle variable-length inputs.
 
 To decode a Unified Address Encoding, a Consumer MUST use the following
 procedure:
 
-* Decode using Bech32m, rejecting any address with an incorrect checksum.
+* Decode the string using Bech32m [#bip-0350]_, following the decoding and
+  case rules of ZIP 173 [#zip-0173-decoding]_
+  [#zip-0173-uppercase-lowercase]_ and ignoring the 90-character length
+  limit of [#bip-0173]_, rejecting the string if any of the following
+  requirements is not met:
+
+  * the string MUST NOT mix uppercase and lowercase characters. An
+    all-uppercase string is treated as its lowercase form (including its
+    Human-Readable Part);
+  * the checksum MUST be a valid Bech32m checksum. A string whose checksum
+    is only valid as a Bech32 checksum [#bip-0173]_ MUST be rejected;
+  * when the data part is converted from 5-bit values to a byte sequence,
+    any incomplete group at the end MUST be 4 bits or fewer and MUST be
+    all zeroes.
+
 * Apply $\mathsf{F4Jumble}^{-1}$ (this can also reject if the input
   is not in the correct range of lengths).
-* Let ``padding`` be the Human-Readable Part, padded to 16 bytes as for
-  encoding. If the result ends in ``padding``, remove these 16 bytes;
-  otherwise reject.
+* Let ``padding`` be the lowercase US-ASCII bytes of the Human-Readable
+  Part, padded to 16 bytes as for encoding. If the result ends in
+  ``padding``, remove these 16 bytes; otherwise reject. The Consumer MUST
+  NOT retry with an uppercase Human-Readable Part.
 * Parse the result as a raw encoding as described above, rejecting the
   entire Unified Address if it does not parse correctly.
 
@@ -1589,15 +1609,15 @@ Usage for Unified Addresses, UFVKs, and UIVKs
 
 In order to prevent the generic attack against nonmalleability, there
 needs to be some redundancy in the encoding. Therefore, the Producer of
-a Unified Address, UFVK, or UIVK appends the HRP, padded to 16 bytes with
-zero bytes, to the raw encoding, then applies $\mathsf{F4Jumble}$
-before encoding the result with Bech32m.
+a Unified Address, UFVK, or UIVK appends the lowercase US-ASCII HRP,
+padded to 16 bytes with zero bytes, to the raw encoding, then applies
+$\mathsf{F4Jumble}$ before encoding the result with Bech32m.
 
 The Consumer rejects any Bech32m-decoded byte sequence that is less than
 38 bytes or greater than $\ell^\mathsf{MAX}_M$ bytes; otherwise it
 applies $\mathsf{F4Jumble}^{-1}$. It rejects any result that does
-not end in the expected 16-byte padding, before stripping these 16 bytes
-and parsing the result.
+not end in the expected 16-byte lowercase-HRP padding, before stripping
+these 16 bytes and parsing the result.
 
 Rationale for length restrictions
 '''''''''''''''''''''''''''''''''
@@ -1785,6 +1805,15 @@ unified addresses inhibit in general. `Revision 2`_ proposes the ``zu`` and
 benefits related to supporting protocol upgrades and expiry metadata for both
 shielded-only and transparent-transfer-permitting address types.
 
+2026-12-10
+----------
+
+- Clarified that Bech32m encoding and decoding follow ZIP 173's case and
+  5-bit-to-8-bit padding rules (without BIP 173's 90-character length limit),
+  and that the 16-byte $\mathsf{F4Jumble}$ ``padding`` uses the lowercase
+  US-ASCII Human-Readable Part on both encoding and decoding without uppercase
+  retry.
+
 References
 ==========
 
@@ -1814,6 +1843,9 @@ References
 .. [#zip-0032-sapling-key-path] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Sapling key path <zip-0032.rst#sapling-key-path>`_
 .. [#zip-0032-orchard-key-path] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard key path <zip-0032.rst#orchard-key-path>`_
 .. [#zip-0048] `ZIP 48: Transparent Multisig Wallets <zip-0048.md>`_
+.. [#zip-0173-uppercase-lowercase] `ZIP 173: Bech32 Format — Uppercase/lowercase <zip-0173.rst#uppercase-lowercase>`_
+.. [#zip-0173-encoding] `ZIP 173: Bech32 Format — Encoding <zip-0173.rst#encoding>`_
+.. [#zip-0173-decoding] `ZIP 173: Bech32 Format — Decoding <zip-0173.rst#decoding>`_
 .. [#zip-0203-default-expiry] `ZIP 203: Transaction Expiry — Changes for Blossom <zip-0203.rst#changes-for-blossom>`_
 .. [#zip-0211] `ZIP 211: Disabling Addition of New Value to the Sprout Chain Value Pool <zip-0211.rst>`_
 .. [#zip-0224] `ZIP 224: Orchard Shielded Protocol <zip-0224.rst>`_
@@ -1829,6 +1861,7 @@ References
 .. [#bip-0044] `BIP 44: Multi-Account Hierarchy for Deterministic Wallets <https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki>`_
 .. [#bip-0044-path-change] `BIP 44: Multi-Account Hierarchy for Deterministic Wallets — Path levels: Change <https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki#change>`_
 .. [#bip-0044-path-index] `BIP 44: Multi-Account Hierarchy for Deterministic Wallets — Path levels: Index <https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki#index>`_
+.. [#bip-0173] `BIP 173: Base32 address format for native v0-16 witness outputs <https://github.com/bitcoin/bips/blob/master/bip-0173.mediawiki>`_
 .. [#bip-0174] `BIP 174: Partially Signed Bitcoin Transaction Format <https://github.com/bitcoin/bips/blob/master/bip-0174.mediawiki>`_
 .. [#bip-0350] `BIP 350: Bech32m format for v1+ witness addresses <https://github.com/bitcoin/bips/blob/master/bip-0350.mediawiki>`_
 .. [#bip-0380] `BIP 380: Output Script Descriptors General Operation <https://github.com/bitcoin/bips/blob/master/bip-0380.mediawiki>`_
