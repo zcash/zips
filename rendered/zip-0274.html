@@ -48,10 +48,11 @@ selects one. Verifiers accept both kinds of signature the same way (see
 <li><strong>Regular profile</strong>: the pruned signer, for hardware wallets and phones.</li>
 <li><strong>High-volume profile</strong>: the unpruned signer, for exchanges, mining pools
 and other very active servers.</li>
-<li><strong>Public seed</strong>: the first of two 20-byte fields in the public key, followed
-by the hypertree root. Every tree and chain hash takes the public seed as
-an input. The owner samples it uniformly at random or derives it from the
-wallet&#8217;s secrets as specified in &#8220;Key generation&#8221;.</li>
+<li><strong>Public seed</strong>: the 20-byte seed <span class="math">\(S\kern-0.05em\textsf{,}\)</span> the first of two 20-byte fields in
+the public key, followed by the hypertree root. Every <span class="math">\(\mathsf{F}\kern-0.05em\textsf{,}\)</span>
+<span class="math">\(\mathsf{H}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathsf{T}\)</span> and digit-hash call of the key takes the public
+seed as an input. The owner samples it uniformly at random or derives it
+from the wallet&#8217;s secrets as specified in &#8220;Key generation&#8221;.</li>
 <li><strong>Signing budget</strong>: the number of signatures a key may make: 2²¹ for a
 regular key and 2²⁸ for a high-volume key.</li>
 </ul>
@@ -68,9 +69,9 @@ in about 9. <a href="#fn:4" id="fnref:4" title="see footnote" class="footnote"><
 160-bit hash values from BLAKE2s and BLAKE2b, 18 FORS trees of height 10,
 and a three-layer hypertree of heights 16, 8 and 8 from the top.</p>
 
-<p>Hash-based signatures have a key lifetime property which establishes a
-number of signatures threshold at which security starts to gradually
-degrade. For this reason, we make one scheme serve two kinds of signer.
+<p>A key in a hash-based signature scheme of this kind keeps its full security
+only up to a limited number of signatures, and loses it gradually beyond
+that number. For this reason, we make one scheme serve two kinds of signer.
 A regular signer has a smaller <a href="#profile-budgets">signing budget</a> and builds
 only part of the structure, leading to faster key setup and signing. A high-volume signer performs full hashing;
 it is tailored for exchanges, mining pools and other servers. Verifiers treat both the same.</p>
@@ -151,12 +152,38 @@ generates addresses in advance and scans for them on recovery.</li>
 <p>The scheme keeps the structure of SLH-DSA (SPHINCS+), as specified in
 FIPS 205: a few-time signature at the bottom, and a stack of
 one-time-signature trees above it that ties each signature back to the
-public key. It departs from SLH-DSA in four ways. Every hash value except
-the message digest is truncated to 20 bytes (see &#8220;Why 160-bit internal
-hash values?&#8221; and &#8220;Choice of hash functions&#8221;). The one-time signatures use
-a fixed digit sum instead of checksum chains (see &#8220;Fixed digit sum&#8221;). The sizes
-are its own (see &#8220;Parameter selection&#8221;). And a signer may prune the
-hypertree, which verifiers do not see (see &#8220;Hypertree pruning&#8221;).</p>
+public key. It departs from SLH-DSA in the following ways:</p>
+
+<ul>
+<li><strong>Hash functions.</strong> BLAKE2s and BLAKE2b replace SHA-2 or SHAKE, and keyed
+BLAKE2b replaces HMAC. No mask generation function is used. BLAKE2
+personalization separates calls that FIPS 205 separates by the structure
+of their input alone (see &#8220;Choice of hash functions&#8221;).</li>
+<li><strong>Hash width.</strong> Every hash value except the message digest is truncated
+to 20 bytes, a width FIPS 205 does not define (see &#8220;Why 160-bit internal
+hash values?&#8221;).</li>
+<li><strong>Layout.</strong> The sizes are its own: Winternitz width 8 where FIPS 205 uses
+16, and three hypertree layers of unequal heights where FIPS 205 uses
+equal ones (see &#8220;Parameter selection&#8221;).</li>
+<li><strong>One-time signatures.</strong> They use a fixed digit sum and a counter instead
+of checksum chains, and the hash that produces the digits shares an
+address with a chain step (see &#8220;Fixed digit sum&#8221;).</li>
+<li><strong>Message digest.</strong> The FORS indices and the position are read from the
+digest as consecutive bit fields, not as byte-aligned fields that are
+then reduced.</li>
+<li><strong>Randomizer.</strong> It is always derived from the key and the message, with
+no added randomness, and a regular signer searches a counter for it.</li>
+<li><strong>Secret seeds.</strong> Both are derived from one secret, together with the
+signer profile and the parameters; FIPS 205 chooses them independently
+at random.</li>
+<li><strong>Pruning and budget.</strong> A signer may prune the hypertree, which
+verifiers do not see, and a key is limited to 2²¹ or 2²⁸ signatures
+where FIPS 205 plans for 2⁶⁴ (see &#8220;Hypertree pruning&#8221;).</li>
+</ul>
+
+<p>Only the pure mode of FIPS 205 is kept; there is no pre-hash mode.
+&#8220;Security analysis&#8221; says, for each of these, why the SPHINCS+ argument
+still applies.</p>
 
 <p>To sign a message, the scheme hashes it into a digest with a randomizer
 and uses FORS to sign the digest. A hypertree of one-time-signature XMSS
@@ -666,10 +693,14 @@ under a derivation path used for no other key.</p>
 
 <p><span class="math">\(S\)</span> MUST be either chosen uniformly at random for each key, independently of
 every other key, or derived from the wallet&#8217;s secrets by a pseudorandom
-function under a derivation path used for no other key. No party other than
-the key&#8217;s owner may choose or influence it. A wallet MUST retain the mode
-with the secrets from which the key was generated, since the same inputs
-give a different key in the other mode.</p>
+function under a derivation path used for no other key. An implementation
+MUST NOT let any party other than the key&#8217;s owner choose or influence <span class="math">\(S\kern-0.05em\textsf{.}\)</span></p>
+
+<p>A wallet MUST retain the mode with the secrets from which the key was
+generated, since the same inputs give a different key in the other mode.
+A wallet MUST NOT generate keys in both modes from the same <span class="math">\(S\kern-0.05em\textsf{:}\)</span> two such
+keys would share every tree and chain hash function, and so pool the
+targets an attacker can aim at.</p>
 
 <p><strong>Secret seeds.</strong> For <span class="math">\(\mathsf{role} = 0\)</span> and <span class="math">\(\mathsf{role} = 1\kern-0.05em\textsf{:}\)</span></p>
 
@@ -679,10 +710,12 @@ give a different key in the other mode.</p>
 <span class="math">\(\mathsf{SK.seed}\)</span> and role 1 gives <span class="math">\(\mathsf{SK.prf}\kern-0.05em\textsf{,}\)</span> each of type
 <span class="math">\(\mathbb{B}^{\mathbb{Y}[20]}\kern-0.05em\textsf{.}\)</span></p>
 
-<p>An incompatible revision MUST use a distinct encoding of <span class="math">\(P\kern-0.05em\textsf{,}\)</span> including for
-changes to message or context binding, FORS secret selection, address layout
-or the nodes or digits signed by a one-time key. If the existing fields would
-otherwise stay identical, add a field identifying the changed rule.</p>
+<p>Note: <span class="math">\(\mathsf{paramHash}\)</span> identifies this revision of the scheme. Any
+incompatible revision of this ZIP will use a distinct encoding of <span class="math">\(P\kern-0.05em\textsf{,}\)</span>
+including for changes to message or context binding, FORS secret selection,
+address layout or the nodes or digits signed by a one-time key. If the
+existing fields would otherwise stay identical, it will add a field
+identifying the changed rule.</p>
 
 <p>Recovery requires the original revision, mode and derivation inputs. When
 creating a new key alongside one from an earlier revision, use a fresh public
@@ -1110,19 +1143,19 @@ attacker assumed in &#8220;Why 160-bit internal hash values?&#8221;.</p>
 <p>SPHINCS+ is proven unforgeable, including against quantum attackers, from
 a few properties of its hash functions and of the pseudorandom function
 that derives its secrets <a href="#fn:3" title="see footnote" class="footnote"><sup>3</sup></a> <a href="#fn:11" id="fnref:11" title="see footnote" class="footnote"><sup>11</sup></a>. Bonsai keeps that
-construction and changes the four things listed in &#8220;Overview of the
+construction and changes the things listed in &#8220;Overview of the
 construction&#8221;. The argument here is the SPHINCS+ one, with a step added
-for each change. It assumes of BLAKE2 what that proof assumes of its
+for each change; &#8220;What each change asks of the argument&#8221; below goes
+through them. It is an argument and not a reduction: no bound has been
+computed for this instantiation. It assumes of BLAKE2 what that proof assumes of its
 hashes: <span class="math">\(\mathsf{F}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathsf{H}\)</span> and <span class="math">\(\mathsf{T}\kern-0.05em\textsf{,}\)</span> with the public seed and address as
 part of their input, resist preimages and second preimages when the
 attacker has many targets at once, in the forms that proof defines
 <a href="#fn:11" title="see footnote" class="footnote"><sup>11</sup></a>; the keyed calls and <span class="math">\(\mathsf{F}\)</span> on a secret input are
 pseudorandom functions; and the message digest behaves as a random
-function of its input. Two smaller differences come with the four changes
-and are covered where they arise: the randomizer is always derived from
-the secret and the message, as in the deterministic variant of FIPS 205,
-and a regular signer searches for it; and the secret seeds are derived
-with the signer profile as an input.</p>
+function of its input. It also assumes that BLAKE2 under distinct
+personalizations or key lengths behaves as independent functions (see
+&#8220;Rationale for the hash inputs&#8221;).</p>
 
 <p>A verifier walks from the message digest to the public key through FORS
 leaves, one-time chains and tree nodes. A forged signature that reaches the
@@ -1151,8 +1184,8 @@ at that address <a href="#fn:12" id="fnref:12" title="see footnote" class="footn
 
 <p>Under the ideal compression model, a fresh guess at that address succeeds
 with probability <span class="math">\(2^{-b}\kern-0.05em\textsf{.}\)</span> Finding a second preimage therefore takes about
-<span class="math">\(2^b\)</span> classical evaluations, or <span class="math">\(2^{160}\)</span> for a Bonsai parent. FIPS 205 makes
-the same assumption about its truncated hashes <a href="#fn:2" title="see footnote" class="footnote"><sup>2</sup></a>. Published
+<span class="math">\(2^b\)</span> classical evaluations, or <span class="math">\(2^{160}\)</span> for a Bonsai parent. FIPS 205
+sizes its parameter sets under the same model <a href="#fn:2" title="see footnote" class="footnote"><sup>2</sup></a>. Published
 analyses of BLAKE2 reach reduced-round versions or its compression
 function taken alone <a href="#fn:13" id="fnref:13" title="see footnote" class="footnote"><sup>13</sup></a> <a href="#fn:14" id="fnref:14" title="see footnote" class="footnote"><sup>14</sup></a>.</p></li>
 <li><p><strong>Internal state (DM-SPR).</strong> When a hash processes several blocks, an
@@ -1199,7 +1232,22 @@ leading zero bit and the 53 digits. Any other valid digits lower at least
 one chain, which needs a preimage of <span class="math">\(\mathsf{F}\kern-0.05em\textsf{.}\)</span> This is the argument
 of SPHINCS+C <a href="#fn:16" id="fnref:16" title="see footnote" class="footnote"><sup>16</sup></a>. It holds while each one-time key releases a
 single set of digits, which the smallest-counter rule guarantees (see
-&#8220;Fixed digit sum&#8221;).</p></li>
+&#8220;Fixed digit sum&#8221;).</p>
+
+<p>SPHINCS+C hashes the signed value and counter under a tweak of its
+own. Bonsai&#8217;s digit hash instead has the address of step 0 of chain 0
+of the same one-time key: type 0 with words (leaf, 0, 0). It is
+separated from that <span class="math">\(\mathsf{F}\)</span> call in two ways. Its BLAKE2s
+parameter block carries the <code>ZPQWOTv1</code> personalization and
+<span class="math">\(\mathsf{F}\)</span>&#8217;s carries none, so under the independence assumption
+above the two are different functions. And the two inputs are never
+equal as byte strings, whatever that assumption: the digit hash takes
+66 bytes, with the address directly after the public seed, and
+<span class="math">\(\mathsf{F}\)</span> takes 106 bytes, with 44 zero bytes there. An output of
+one is therefore no target for the other. The separation is by
+function and input length, not by address, which is weaker in form
+than the SPHINCS+C tweak and is the one place where this link leans
+on personalization.</p></li>
 <li><p><strong>Derived siblings of a regular key.</strong> The forger has signed at a
 position the signer never uses, which takes an input to <span class="math">\(\mathsf{H}\)</span>
 whose output is a given pseudorandom 160-bit value (see &#8220;Hypertree
@@ -1215,6 +1263,65 @@ its signing budget (see &#8220;Specification&#8221;). Secret values come from th
 secret seeds through BLAKE2s used as a pseudorandom function, and the
 secret seeds and randomizers through keyed BLAKE2b, so guessing them also
 costs 2¹⁶⁰.</p>
+
+<p><strong>What each change asks of the argument.</strong> The changes are those listed in
+&#8220;Overview of the construction&#8221;.</p>
+
+<ul>
+<li><strong>Hash functions.</strong> The SPHINCS+ proof is stated for abstract tweakable
+hash functions and pseudorandom functions, not for SHA-2 or SHAKE.
+<span class="math">\(\mathsf{F}\kern-0.05em\textsf{,}\)</span> <span class="math">\(\mathsf{H}\)</span> and <span class="math">\(\mathsf{T}\)</span> are built as the SHA-2
+instantiation of FIPS 205 builds them, from the padded public seed, the
+compressed address and the input, and the assumptions on BLAKE2 are the
+ones stated above. Keyed BLAKE2b stands where FIPS 205 uses HMAC, as a
+pseudorandom function <a href="#fn:8" title="see footnote" class="footnote"><sup>8</sup></a>. No mask generation function is needed,
+because the 512-bit digest is longer than the 212 bits read from it.
+Personalization adds one assumption, that distinct parameter blocks
+give independent functions. That assumption is what separates the two
+digest stages from each other and the randomizer from the derived
+siblings, whose inputs can have equal lengths.</li>
+<li><strong>Hash width.</strong> The output length is a parameter of the proof. At 20
+bytes it gives the 160 bits of the first two links.</li>
+<li><strong>Layout.</strong> The proof holds for any chain length and any tree heights.
+It does not use the heights being equal: each tree is authenticated by
+its own root, and its address names its layer and tree.</li>
+<li><strong>One-time signatures.</strong> This is the fourth link above, including the
+address the digit hash shares with a chain step.</li>
+<li><strong>Message digest.</strong> Interleaved target subset resilience is defined for
+whatever fixed rule maps a digest to a position and leaf indices. Bonsai
+reads 212 disjoint bits, and every field&#8217;s range is a power of two, so
+for a uniformly random digest the position and the 18 indices are
+independent and uniform. That is what &#8220;Measuring FORS reuse&#8221; computes
+with.</li>
+<li><strong>Randomizer.</strong> FIPS 205 permits a randomizer derived from the secret,
+the public seed and the message alone, as its deterministic variant,
+and Bonsai always uses that form. &#8220;The message digest and the
+randomizer&#8221; below covers the search a regular signer adds.</li>
+<li><strong>Secret seeds.</strong> The proof takes the two secret seeds to be independent
+and uniformly random. With <span class="math">\(K\)</span> uniformly random and keyed BLAKE2b a
+pseudorandom function, its outputs at the distinct inputs that the mode
+and role bytes give are indistinguishable from independent uniform
+values, so the proof&#8217;s premise holds up to that function&#8217;s
+distinguishing advantage. The same holds between keys of the two modes
+made from one <span class="math">\(K\kern-0.05em\textsf{.}\)</span></li>
+<li><strong>Pruning and budget.</strong> Pruning is the fifth link above. The budget is
+the number of signing queries the bound is evaluated at, and enters
+only the third link.</li>
+</ul>
+
+<p><strong>A message that is itself a digest.</strong> The 160-bit target is for the
+bytes <span class="math">\(M\)</span> that the signer is given. Where <span class="math">\(M\)</span> is a digest of other
+content, two contents with the same digest are one Bonsai message, and a
+signature on one is a signature on the other. In the application
+specified by ZIP 273 <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>, <span class="math">\(M\)</span> is a 32-byte transaction digest. A
+generic collision on a 32-byte digest costs about <span class="math">\(2^{128}\)</span> evaluations,
+so an attacker who can choose what a key signs is bounded there at 128
+bits by that digest, not at 160 bits by Bonsai. An attacker who cannot
+needs a second preimage of the digest, at about <span class="math">\(2^{256}\kern-0.05em\textsf{.}\)</span> FIPS 205
+makes the same point for pre-hashed messages, and asks for a digest of
+at least twice the hash width to keep the full strength <a href="#fn:2" title="see footnote" class="footnote"><sup>2</sup></a>.
+Zcash&#8217;s existing signatures, which sign 32-byte digests, have the same
+bound.</p>
 
 <p><strong>The message digest and the randomizer.</strong> The digest is the one hash not
 truncated to 20 bytes. It follows the layout of SLH-DSA <a href="#fn:2" title="see footnote" class="footnote"><sup>2</sup></a>: the
@@ -2198,8 +2305,11 @@ bandwidth against verification&#8221;).</p>
 <h1 id="referenceimplementation"><span class="section-heading">Reference implementation</span><span class="section-anchor"> <a rel="bookmark" href="#referenceimplementation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
 <p>The Bonsai repository <a href="#fn:35" title="see footnote" class="footnote"><sup>35</sup></a> holds a Rust implementation, the
-<code>zpq-blake2-160</code> crate, with reference test vectors for both key modes, empty and nonempty
-contexts, the maximum context length, and rejection of a changed or oversized context.</p>
+<code>zpq-blake2-160</code> crate, at version 0.4.0-rc.1 in the cited commit, with reference test
+vectors for both key modes, empty and nonempty
+contexts, the maximum context length, and rejection of a changed or oversized context.
+The crate calls the high-volume profile &#8220;custody&#8221;, including in the <code>mode</code>
+field of its vector file.</p>
 
 <h1 id="references"><span class="section-heading">References</span><span class="section-anchor"> <a rel="bookmark" href="#references"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
@@ -2228,7 +2338,7 @@ contexts, the maximum context length, and rejection of a changed or oversized co
 </li>
 
 <li id="fn:6">
-<p><a href="protocol/protocol.pdf">Zcash Protocol Specification, Version 2025.6.2 [NU6.1] or later</a> <a href="#fnref:6" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="protocol/protocol.pdf">Zcash Protocol Specification, Version 2026.9.1 [NU7] or later</a> <a href="#fnref:6" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:7">
@@ -2308,7 +2418,7 @@ contexts, the maximum context length, and rejection of a changed or oversized co
 </li>
 
 <li id="fn:26">
-<p><a href="https://tches.iacr.org/index.php/TCHES/article/view/13073">&#8220;Fault Attack Countermeasures for SPHINCS+: WOTS+ with Checksum Segmentation and Subtree Root Children Caching&#8221;. IACR Transactions on Cryptographic Hardware and Embedded Systems, 2026(3), pp. 1–23.</a> <a href="#fnref:26" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
+<p><a href="https://doi.org/10.46586/tches.v2026.i3.1-23">Yan Li, Tianlong Yan, Gechen Liu, Shuang Yao, Ningning He, Hao Wen and Yiming Xue. &#8220;Fault Attack Countermeasures for SPHINCS+: WOTS+ with Checksum Segmentation and Subtree Root Children Caching&#8221;. IACR Transactions on Cryptographic Hardware and Embedded Systems, 2026(3), pp. 1–23. DOI: 10.46586/tches.v2026.i3.1&#8211;23</a> <a href="#fnref:26" title="return to body" class="reversefootnote">&#160;&#8617;&#xfe0e;</a></p>
 </li>
 
 <li id="fn:27">
