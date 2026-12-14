@@ -321,6 +321,10 @@ body of that coin, the signatures for the body, and the key origins
 <li>A PQ output can carry its body and the key origins of the keys in the
 body.</li>
 </ul></li>
+<li>A <code>SaplingSpend</code> has a <code>position</code> field, which holds the position of the
+spent note in the Sapling note commitment tree. With this field, a v3 PCZT
+can hold a Sapling spend without a <code>witness</code>, and a Signer can still verify
+the spend&#8217;s <code>nullifier</code>.</li>
 <li>Each role computes the value pool deltas and the signature digests of a v7
 transaction from the fields of a v3 PCZT (see &#8220;v7 transactions&#8221;).</li>
 </ul>
@@ -548,6 +552,8 @@ which the <code>Global</code> table lists them.</li>
 <li>The <code>TransparentBundle</code> structure has the <code>pq_inputs</code> and <code>pq_outputs</code>
 fields, encoded after <code>outputs</code>. Their elements use the
 <code>PqTransparentInput</code> and <code>PqTransparentOutput</code> structures.</li>
+<li>The <code>SaplingSpend</code> structure has the <code>position</code> field, encoded after
+<code>proof_generation_key</code>.</li>
 <li>The canonical empty <code>TransparentBundle</code> has empty <code>inputs</code>, <code>outputs</code>,
 <code>pq_inputs</code>, and <code>pq_outputs</code> lists. Every other canonical empty bundle is
 the same as in the v2 encoding, and the v2 rules for encoding a bundle as
@@ -1753,6 +1759,11 @@ pre-authorization&#8221;). It MUST be set before the Prover runs.</li>
 	<td> Updater </td>
 </tr>
 <tr>
+	<td> <code>position</code> </td>
+	<td> <code>Option&lt;u32&gt;</code> (v3) </td>
+	<td> Constructor </td>
+</tr>
+<tr>
 	<td> <code>witness</code> </td>
 	<td> <code>Option&lt;(u32, [[u8; 32]; 32])&gt;</code> </td>
 	<td> Updater </td>
@@ -1861,6 +1872,28 @@ received the note being spent.</p>
 <li>This is set by the Updater.</li>
 <li>This is required by the Prover.</li>
 </ul></li>
+<li><p><code>position: Option&lt;u32&gt;</code> (PCZT v3)</p>
+
+<p>The position of the spent note in the Sapling note commitment tree. The
+spend&#8217;s <code>nullifier</code> depends on this position.</p>
+
+<ul>
+<li>This is set by the Constructor.</li>
+<li>If the Constructor adds the spend without a <code>witness</code>, the Constructor
+MUST set <code>position</code>.</li>
+<li>If <code>position</code> and <code>witness</code> are both present, the position in <code>witness</code>
+MUST be equal to <code>position</code>:
+
+<ul>
+<li>An Updater MUST NOT set a <code>witness</code> for a different position.</li>
+<li>A Combiner MUST fail if the merged spend would hold a <code>position</code> and
+a <code>witness</code> for different positions.</li>
+<li>Every role MUST reject a PCZT that holds a <code>SaplingSpend</code> whose
+<code>position</code> and <code>witness</code> are for different positions.</li>
+</ul></li>
+<li>A Signer or a Verifier can use <code>position</code> to verify <code>nullifier</code> while
+<code>witness</code> is absent.</li>
+</ul></li>
 <li><p><code>witness: Option&lt;(u32, [[u8; 32]; 32])&gt;</code></p>
 
 <p>A witness from the note to the bundle&#8217;s anchor.</p>
@@ -1868,6 +1901,15 @@ received the note being spent.</p>
 <ul>
 <li>This is set by the Updater.</li>
 <li>This is required by the Prover.</li>
+<li>The first element of <code>witness</code> is the position of the spent note in the
+Sapling note commitment tree.</li>
+<li>If <code>tx_version</code> is 5 or 6, the Constructor MUST set <code>witness</code> when it adds
+the spend. A v1 or v2 PCZT has no <code>position</code> field. In those versions,
+<code>witness</code> is the only field that holds the note&#8217;s position, and the
+spend&#8217;s <code>nullifier</code> depends on that position.</li>
+<li>If <code>tx_version</code> is 7, <code>witness</code> MAY be absent when the spend is signed,
+and added later by an Updater, if <code>position</code> is set (see &#8220;Anchors and
+pre-authorization&#8221;). Signatures do not commit to <code>witness</code>.</li>
 </ul></li>
 <li><p><code>alpha: Option&lt;[u8; 32]&gt;</code></p>
 
@@ -2987,8 +3029,18 @@ bundles): proofs commit to the anchor as a circuit public input.</li>
 <li>Signatures (spend authorization signatures and binding signatures) do not
 commit to the anchors or witnesses, so setting or replacing them does not
 invalidate signatures, and Signers MAY sign while they are absent.</li>
-<li>A <code>SaplingSpend.witness</code> or <code>OrchardSpend.witness</code> MAY likewise be absent
-until proving, and set by an Updater once known.</li>
+<li>A spend&#8217;s witness MAY likewise be absent until proving, and set by an
+Updater once known, as follows:
+
+<ul>
+<li>An <code>OrchardSpend.witness</code>, in an <code>OrchardBundle</code> or an <code>IronwoodBundle</code>,
+MAY be absent.</li>
+<li>If <code>tx_version</code> is 7, a <code>SaplingSpend.witness</code> MAY be absent if the
+spend&#8217;s <code>position</code> is set.</li>
+<li>If <code>tx_version</code> is 6, a <code>SaplingSpend.witness</code> is present from the time
+that the Constructor adds the spend, as <code>SaplingSpend.witness</code>
+requires.</li>
+</ul></li>
 <li>When setting an anchor for a bundle in which witnesses are already present,
 or a witness for a bundle whose anchor is already present, the Updater MUST
 verify that the Merkle path in the <code>witness</code> of each non-zero-valued spend
@@ -3019,7 +3071,11 @@ is mined.</li>
 <p>Note that the second workflow is not available for Sapling spends even under
 the v6 or v7 format: a Sapling nullifier depends on the spent note&#8217;s position in the
 note commitment tree, which is unknown until the note is mined. For Sapling,
-deferred anchors enable only the re-anchoring workflow.</p>
+deferred anchors enable only the re-anchoring workflow. For a v7 transaction,
+an Updater can also add the witness of a Sapling spend after signing, because
+<code>SaplingSpend.position</code> holds the note&#8217;s position while the witness is absent.
+A v2 PCZT has no <code>position</code> field, so for a v6 transaction the Constructor
+sets the witness of each Sapling spend when it adds the spend.</p>
 
 <p>Fields that remain effecting data — notably <code>Global.expiry_height</code>, the
 transaction&#8217;s lock time, and all values — are committed to by signatures in
@@ -3377,10 +3433,14 @@ outputs may only be added if the Shielded Modifiable flag is True.</p>
 <p>When adding a shielded spend whose bundle anchor is set, the Constructor MUST
 either provide a <code>witness</code> whose Merkle path roots to that anchor, or (for
 zero-valued notes, whose Merkle paths are not checked by the circuits) any
-placeholder witness. When <code>tx_version</code> is 6 or 7, the Constructor MAY instead add a
-spend with no <code>witness</code> — including a spend of a note that does not yet exist
+placeholder witness. When <code>tx_version</code> is 6 or 7, the Constructor MAY instead add an
+<code>OrchardSpend</code> (in an <code>OrchardBundle</code> or an <code>IronwoodBundle</code>) with no <code>witness</code> — including a spend of a note that does not yet exist
 in the note commitment tree — leaving the witness to be provided by an Updater
-(see &#8220;Anchors and pre-authorization&#8221;). When <code>tx_version</code> is 5, every non-dummy
+(see &#8220;Anchors and pre-authorization&#8221;). When <code>tx_version</code> is 7, the Constructor MAY
+also add a <code>SaplingSpend</code> with no <code>witness</code> for a note that exists in the Sapling
+note commitment tree. The Constructor MUST then set the spend&#8217;s <code>position</code>. When
+<code>tx_version</code> is 5 or 6, the Constructor MUST set the <code>witness</code> of every
+<code>SaplingSpend</code> that it adds. When <code>tx_version</code> is 5, every non-dummy
 spend added MUST be of a note that exists in the note commitment tree with a
 witness to the bundle&#8217;s anchor, since the anchor can no longer change.</p>
 
@@ -3982,13 +4042,15 @@ cannot be confused with data.</p>
 transaction carried in a v2 PCZT still commits to its anchors in its signature
 hash, so its anchors must be fixed before signing exactly as in PCZT v1.</p>
 
-<p>Making the <em>witness</em> deferrable requires no format change (it was already
-optional, being consumed only by the Prover); v2 merely permits states — a
-signed spend with no witness — that v1 role implementations were not required
-to support. The combination enables the pre-signed transaction chains
-described in the Motivation: for Orchard-protocol notes, nullifiers depend
-only on note data, so every field that a v6 signature commits to is knowable
-before the note being spent is mined.</p>
+<p>Making the <em>witness</em> of an Orchard-protocol spend deferrable requires no format
+change (it was already optional, being consumed only by the Prover); v2 merely
+permits states — a signed spend with no witness — that v1 role implementations
+were not required to support. The combination enables the pre-signed
+transaction chains described in the Motivation: for Orchard-protocol notes,
+nullifiers depend only on note data, so every field that a v6 signature commits
+to is knowable before the note being spent is mined. A Sapling spend is
+different. In a v2 PCZT, the witness is the only field of a Sapling spend that
+holds the note&#8217;s position (see &#8220;Sapling note positions in PCZT v3&#8221;).</p>
 
 <h2 id="omittingemptybundlesinpcztv2"><span class="section-heading">Omitting empty bundles in PCZT v2</span><span class="section-anchor"> <a rel="bookmark" href="#omittingemptybundlesinpcztv2"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -4052,6 +4114,33 @@ software update can add a new PCZT version.</p>
 post-quantum shielded transactions. The PCZT version that supports those
 transactions can specify how a PCZT carries the bundle types, bundle
 variants, and sighash variants that a later network upgrade adds.</p>
+
+<h2 id="saplingnotepositionsinpcztv3"><span class="section-heading">Sapling note positions in PCZT v3</span><span class="section-anchor"> <a rel="bookmark" href="#saplingnotepositionsinpcztv3"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+
+<p>A Sapling nullifier commits to the position of the spent note in the Sapling
+note commitment tree. A Signer that verifies the <code>nullifier</code> of a Sapling spend
+therefore needs that position. In a v1 or v2 PCZT, the only field that holds
+the position is the spend&#8217;s <code>witness</code>. If the witness of a Sapling spend could
+be absent in a v2 PCZT, a Signer or a Verifier could not check the spend&#8217;s
+<code>nullifier</code> against its note data.</p>
+
+<p><code>SaplingSpend.position</code> holds the position separately from the witness. A
+Constructor can then add a spend of a Sapling note that is already in the note
+commitment tree, without computing a witness. An Updater adds the witness and
+the anchor before proving. The Constructor still needs the note&#8217;s position, so
+a Constructor cannot add a Sapling spend of a note that is not yet in the tree.
+For Sapling, the &#8220;Spending unmined notes&#8221; workflow of &#8220;Anchors and
+pre-authorization&#8221; therefore remains unavailable.</p>
+
+<p>The field is part of PCZT v3 and not of PCZT v2. Implementations of v2 are
+deployed, and under &#8220;Extensibility&#8221; no field can be added to an existing
+version. For Sapling, a v6 transaction therefore supports only the
+&#8220;Re-anchoring&#8221; workflow of &#8220;Anchors and pre-authorization&#8221;. In that workflow,
+the Constructor sets the witness of each Sapling spend, and an Updater can
+replace the witness and the anchor before proving.</p>
+
+<p>The field has the type <code>u32</code>, which is also the type of the position in
+<code>witness</code>.</p>
 
 <h2 id="anexplicitfeefield"><span class="section-heading">An explicit fee field</span><span class="section-anchor"> <a rel="bookmark" href="#anexplicitfeefield"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
