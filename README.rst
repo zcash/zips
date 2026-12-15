@@ -147,7 +147,7 @@ written.
     <tr> <th>ZIP</th> <th>Title</th> <th>Status</th> <th>Discussions-To</th> </tr>
     <tr> <td><span class="reserved">1</span></td> <td class="left"><a class="reserved" href="zips/zip-0001.rst">Network Upgrade Policy and Scheduling</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/343">zips#343</a></td>
     <tr> <td><span class="reserved">2</span></td> <td class="left"><a class="reserved" href="zips/zip-0002.rst">Design Considerations for Network Upgrades</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/362">zips#362</a></td>
-    <tr> <td>48</td> <td class="left"><a href="zips/zip-0048.md">Transparent Multisig Wallets</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1059">zips#1059</a></td>
+    <tr> <td>48</td> <td class="left"><a href="zips/zip-0048.md">Transparent Multisig Wallets</a></td> <td>[Revision 0] Draft, [Revision 1] Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1059">zips#1059</a></td>
     <tr> <td>68</td> <td class="left"><a href="zips/zip-0068.rst">Relative lock-time using consensus-enforced sequence numbers</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td><span class="reserved">76</span></td> <td class="left"><a class="reserved" href="zips/zip-0076.rst">Transaction Signature Validation before Overwinter</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/130">zips#130</a></td>
     <tr> <td>112</td> <td class="left"><a href="zips/zip-0112.rst">CHECKSEQUENCEVERIFY</a></td> <td>Draft</td> <td class="left"></td>
@@ -276,7 +276,7 @@ Index of ZIPs
     <tr> <td><span class="reserved">1</span></td> <td class="left"><a class="reserved" href="zips/zip-0001.rst">Network Upgrade Policy and Scheduling</a></td> <td>Reserved</td>
     <tr> <td><span class="reserved">2</span></td> <td class="left"><a class="reserved" href="zips/zip-0002.rst">Design Considerations for Network Upgrades</a></td> <td>Reserved</td>
     <tr> <td>32</td> <td class="left"><a href="zips/zip-0032.rst">Shielded Hierarchical Deterministic Wallets</a></td> <td>Final</td>
-    <tr> <td>48</td> <td class="left"><a href="zips/zip-0048.md">Transparent Multisig Wallets</a></td> <td>Draft</td>
+    <tr> <td>48</td> <td class="left"><a href="zips/zip-0048.md">Transparent Multisig Wallets</a></td> <td>[Revision 0] Draft, [Revision 1] Draft</td>
     <tr> <td>68</td> <td class="left"><a href="zips/zip-0068.rst">Relative lock-time using consensus-enforced sequence numbers</a></td> <td>Draft</td>
     <tr> <td><span class="reserved">76</span></td> <td class="left"><a class="reserved" href="zips/zip-0076.rst">Transaction Signature Validation before Overwinter</a></td> <td>Reserved</td>
     <tr> <td>112</td> <td class="left"><a href="zips/zip-0112.rst">CHECKSEQUENCEVERIFY</a></td> <td>Draft</td>
