@@ -6,6 +6,7 @@
     Category: Consensus
     Created: 2026-12-15
     License: MIT
+    Pull-Request: <https://github.com/zcash/zips/pull/1582>
 
 
 # Terminology
