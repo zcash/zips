@@ -1,5 +1,8 @@
 #!/bin/sh
 
+# A list of revision statuses belongs in the draft index when every revision is Draft.
+draft_status='Draft|(\[Revision [^]]+\] Draft, )+\[Revision [^]]+\] Draft\s*$'
+
 cat <<EndOfHeader
 
 Released ZIPs
@@ -12,7 +15,7 @@ Released ZIPs
 EndOfHeader
 for zipfile in $(cat .zipfilelist.current); do
   zipfile="zips/$zipfile"
-  if grep -E '^\s*Status:\s*(Reserved|Draft|Withdrawn|Rejected|Obsolete)' "$zipfile" >/dev/null; then
+  if grep -E "^\s*Status:\s*(Reserved|$draft_status|Withdrawn|Rejected|Obsolete)" "$zipfile" >/dev/null; then
     # Handled below.
     true
   else
@@ -53,7 +56,7 @@ for zipfile in $(cat .zipfilelist.current); do
   if grep -E '^\s*Status:\s*Reserved' "$zipfile" >/dev/null; then
     echo "Adding $zipfile to draft index." >/dev/stderr
     echo "    <tr> <td><span class=\"reserved\">$(basename $(basename $zipfile .rst) .md | sed -E 's@zip-0{0,3}@@')</span></td> <td class=\"left\"><a class=\"reserved\" href=\"$zipfile\">$(grep '^\s*Title:' $zipfile | sed -E 's@\s*Title:\s*@@')</a></td> <td>$(grep '^\s*Status:' $zipfile | sed -E 's@\s*Status:\s*@@')</td> <td class=\"left\">$(discussion $zipfile)</td>"
-  elif grep -E '^\s*Status:\s*Draft' "$zipfile" >/dev/null; then
+  elif grep -E "^\s*Status:\s*($draft_status)" "$zipfile" >/dev/null; then
     echo "Adding $zipfile to draft index." >/dev/stderr
     echo "    <tr> <td>$(basename $(basename $zipfile .rst) .md | sed -E 's@zip-0{0,3}@@')</td> <td class=\"left\"><a href=\"$zipfile\">$(grep '^\s*Title:' $zipfile | sed -E 's@\s*Title:\s*@@')</a></td> <td>$(grep '^\s*Status:' $zipfile | sed -E 's@\s*Status:\s*@@')</td> <td class=\"left\">$(discussion $zipfile)</td>"
   fi
