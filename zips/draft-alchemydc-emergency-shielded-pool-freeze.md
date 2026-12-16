@@ -66,14 +66,23 @@ Enforced freeze
   that violates [Consensus rules for a frozen pool] for $P$ at heights from
   FREEZE_HEIGHT($P$) to FREEZE_HEIGHT($P$) + FREEZE_CONFIRMATION_DEPTH.
 
+Closed to note creation
+
+: A pool is closed to note creation from a given block height if no note of
+  nonzero value is created in that pool by any block at or after that height,
+  as proposed for the *Sapling pool* and the *Orchard pool* in the draft ZIP
+  "Closing the Sapling and Orchard Pools to Note Creation" (the closure draft).
+  [^draft-close]
+
 
 # Abstract
 
 This proposal defines a soft fork, held in reserve, that freezes one or more
 shielded pools. From a pool's freeze height onward, no transaction may spend
 from, send to, or otherwise move value in that pool; spends, outputs and
-coinbase outputs are all prohibited. The pool's chain value pool balance, note
-commitment tree and nullifier set stay as they were.
+coinbase outputs are all prohibited. The pool's chain value pool balance and
+nullifier set stay as they were, and so does its note commitment tree unless a
+later network upgrade redefines it.
 
 Every freeze height is undefined in this ZIP, so it changes nothing on any
 network. If a freeze is needed, a freeze announcement assigns the height.
@@ -86,9 +95,13 @@ logarithms on the elliptic curves used by the Zcash shielded protocols become
 imminent. Such an attack allows arbitrary inflation or theft in every shielded
 pool. While a pool is frozen, its holders cannot use their funds.
 *Ironwood pool* notes are designed to be recoverable if a future network
-upgrade deploys the Recovery Protocol outlined in ZIP 2005. [^zip-2005] Funds
-in a frozen *Sapling pool* or *Orchard pool* can only be used again if a network
-upgrade re-enables that pool's protocol, which may never be safe. Shielded
+upgrade deploys the Recovery Protocol outlined in ZIP 2005. [^zip-2005] The
+*Sapling pool* and the *Orchard pool* were not designed to be recoverable, but
+funds in them may be recovered into the *Ironwood pool* if a future network
+upgrade deploys the proposed SaplingToIronwood and OrchardToIronwood
+statements. [^pqzcash-sapling] [^pqzcash-orchard] That recovery is sound only
+if the pool was closed to note creation before any adversary could forge notes
+in it. [^draft-close] Shielded
 transactions are only possible in pools that are not frozen, which reduces the
 privacy available to users for the duration of a freeze.
 
@@ -103,12 +116,22 @@ discrete logarithm on one of these curves could cause arbitrary inflation or
 steal users' funds in the affected pools. [^zip-2005]
 
 Restricting deposits does not prevent this. ZIP 2006 [^zip-2006] already makes
-the *Orchard pool* withdraw-only, and ZIP 219 [^zip-0219], if deployed in NU8 as
-proposed, will do the same for the *Sapling pool*. An adversary who can forge
+the *Orchard pool* withdraw-only, and ZIP 219 [^zip-0219] does the same for the
+*Sapling pool* from NU8 activation. An adversary who can forge
 proofs or binding signatures can still withdraw value that was never deposited,
 until the pool's chain value pool balance reaches zero under ZIP 209.
-[^zip-0209] The only protection is to stop the pool's protocol from being used
-at all.
+[^zip-0209] The only protection for the pool's balance is to stop the pool's
+protocol from being used at all.
+
+The balance is not the only thing at stake. Recovering funds from the *Sapling
+pool* or the *Orchard pool* through the proposed SaplingToIronwood and
+OrchardToIronwood statements [^pqzcash-sapling] [^pqzcash-orchard] relies on the
+pool's note commitment tree as the record of who holds funds in it. That record
+can be trusted only if no adversary could create notes in it. Closing a pool to
+note creation [^draft-close] protects the record without locking its holders'
+funds, and is most useful if done well before any evidence of an attack, and so
+before any freeze. This proposal does not depend on it; see
+[Relationship to closure to note creation].
 
 Node policy does not bind miners. Zebra 7.3.0 and Zakura added a
 `reject_shielded_pools` setting, which stops a node from relaying or mining
@@ -143,6 +166,12 @@ to each other and to their owners. The wallet migration procedures of
 ZIP 318 [^zip-0318] were designed for gradual movement and give weaker
 protection when compressed into a short period.
 
+If a pool was closed to note creation [^draft-close] before the freeze
+announcement, holders moving funds out of it cannot prepare notes or create
+change in that pool. Each such transaction reveals the total value of the notes
+it spends from the pool, and migration transactions signed in advance that
+would create notes in the pool can no longer be mined.
+
 When no shielded pool can receive coinbase value (see
 [Coinbase and funding streams]), miners and funding stream recipients cannot
 spend their rewards at all until a network upgrade. If that upgrade relaxes the
@@ -171,15 +200,21 @@ This proposal introduces no new data on the block chain.
 
 * This proposal does not decide whether, when, or by whom a freeze is called.
 * It does not define how frozen funds are recovered or re-enabled. ZIP 2005
-  outlines a Recovery Protocol for the *Ironwood pool*.
+  outlines a Recovery Protocol for the *Ironwood pool*, and the proposed
+  SaplingToIronwood and OrchardToIronwood statements [^pqzcash-sapling]
+  [^pqzcash-orchard] would move funds from the *Sapling pool* and the
+  *Orchard pool* into the *Ironwood pool*.
+* It does not close any pool to note creation. That is proposed separately for
+  the *Sapling pool* and the *Orchard pool*. [^draft-close]
 * It does not protect transparent funds. Those are protected separately by the
   post-quantum transparent protocol of ZIP 273 [^zip-0273], which uses the
-  Bonsai hash-based signature scheme of ZIP 274 [^zip-0274]; both are proposed
-  for NU8 [^zip-0280]. Funds in post-quantum transparent outputs do not depend
-  on discrete logarithms. Funds in legacy transparent outputs are still spent
-  with ECDSA signatures over secp256k1, and an adversary who can compute
-  discrete logarithms on secp256k1 can steal those whose public keys have been
-  revealed.
+  Bonsai hash-based signature scheme of ZIP 274 [^zip-0274]. Both are part of
+  NU8, which at the time of writing (December 2026) is about to activate, at
+  block height 3685000 on Mainnet. [^zip-0280] Funds in post-quantum
+  transparent outputs do not depend on discrete logarithms. Funds in legacy
+  transparent outputs are still spent with ECDSA signatures over secp256k1, and
+  an adversary who can compute discrete logarithms on secp256k1 can steal those
+  whose public keys have been revealed.
 * It does not change the coinbase shielding requirement (see
   [Coinbase and funding streams]).
 
@@ -238,9 +273,15 @@ Non-normative notes:
   full validators that do.
 * The rules imply the value rules of ZIP 2006 for the *Orchard pool* and of
   ZIP 219 for the *Sapling pool*. From FREEZE_HEIGHT($P$), the chain value pool
-  balance of $P$ [^protocol-chainvaluepoolbalances], its note commitment tree,
-  and its nullifier set remain constant, so ZIP 209 [^zip-0209] continues to
-  hold trivially.
+  balance of $P$ [^protocol-chainvaluepoolbalances] and its nullifier set
+  remain constant, so ZIP 209 [^zip-0209] continues to hold trivially. No note
+  commitments are added to the note commitment tree of $P$, but a later network
+  upgrade can change how that tree is defined, as the closure draft proposes for
+  the *Orchard pool*. [^draft-close]
+* For the *Sapling pool* and the *Orchard pool*, a transaction that satisfies
+  these rules also satisfies the rules of the closure draft that close the pool
+  to note creation. [^draft-close] Freezing either pool therefore closes it to
+  note creation from FREEZE_HEIGHT($P$), whether or not it was closed earlier.
 
 <details>
 <summary>
@@ -393,6 +434,12 @@ block.
 
 ### Startup checks
 
+A full validator with an effective freeze height for $P$ MUST NOT extend, or
+follow as its best chain, a chain that contains a block at or above that height
+that violates [Consensus rules for a frozen pool]. This applies at all times,
+including to blocks that it stored before it adopted the freeze. The check below
+is how it finds such blocks when it starts.
+
 When a full validator starts with an effective freeze height for $P$ that is
 less than or equal to the height of its best chain tip, it MUST check whether
 any block in its best chain at or above that height violates
@@ -423,6 +470,57 @@ it.
 A full validator SHOULD report, through its RPC interface, its effective freeze
 height for each freezable pool, and whether each is built-in or configured, so
 that operators and mining pools can confirm their own configuration.
+
+### Configuration and RPC names
+
+Full validators SHOULD use the names in this section, which Zebra uses from
+version 8.0.0. [^zebra-8.0.0]
+
+In a TOML configuration file, configured freeze heights SHOULD be given in a
+table `consensus.shielded_pool_freeze_heights`, with an optional key for each
+freezable pool: `sapling`, `orchard` and `ironwood`. The value of each key is
+the configured freeze height for that pool, as a block height. For example:
+
+```toml
+[consensus.shielded_pool_freeze_heights]
+sapling = 4000000
+orchard = 4000000
+```
+
+The report described in [Reporting] SHOULD be a field `shieldedPoolFreezes` in
+the result of the `getblockchaininfo` RPC method. Its value is an object with a
+member for each freezable pool that has an effective freeze height, named
+`sapling`, `orchard` or `ironwood`. Each member is an object with two members:
+`height`, the effective freeze height as a number, and `source`, which is
+`"builtin"` for a built-in freeze height and `"configured"` for a configured
+one. The field is omitted when no freezable pool has an effective freeze
+height. For example:
+
+```json
+"shieldedPoolFreezes": {
+  "sapling": { "height": 4000000, "source": "configured" }
+}
+```
+
+Non-normative notes:
+
+* Zebra also accepts each key from an environment variable, such as
+  `ZEBRA_CONSENSUS__SHIELDED_POOL_FREEZE_HEIGHTS__SAPLING`.
+* The pool names are those used by Zebra's and Zakura's `reject_shielded_pools`
+  setting.
+
+<details>
+<summary>
+
+### Rationale for configuration and RPC names
+</summary>
+
+A freeze announcement tells operators what to configure, and they may need to
+act on it within hours. With common names, one set of instructions serves the
+operators of every implementation, and mining pools can check every node they
+run in the same way. The names are those that Zebra released, so that Zakura,
+which is derived from Zebra, can adopt them directly.
+</details>
 
 ## Freeze announcements
 
@@ -515,10 +613,15 @@ that window reduces, but does not remove, this exposure.
 
 Stating whether the lead time is an exit period ties the decision about exits
 to the decision about the freeze. Funds left in a frozen *Sapling pool* or
-*Orchard pool* are at risk of permanent loss, so holders may need time to move
-them, for example into the *Ironwood pool* or, once ZIP 273 is deployed, into
-post-quantum transparent outputs. Keeping the pool open for longer also gives an
-adversary longer to use it.
+*Orchard pool* can be used again only if a network upgrade deploys a means of
+recovering them, which is proposed but not assured (see
+[Relationship to closure to note creation]). Holders may therefore need time to
+move them, for example into the *Ironwood pool* or, from NU8 activation, into
+post-quantum transparent outputs. [^zip-0273] Keeping the pool open for longer
+also gives an adversary longer to use it. If the pool was closed to note
+creation well before the freeze, the case for allowing recovery from it is
+stronger, and the case for a long exit period is weaker, since such a period
+mainly gives an adversary more time to withdraw forged value.
 </details>
 
 ## Coinbase and funding streams
@@ -535,7 +638,7 @@ into one that accepts deposits:
 | Height range                          | Pools that accept deposits          |
 |---------------------------------------|-------------------------------------|
 | NU6.3 to before NU8                   | *Sapling pool*, *Ironwood pool*     |
-| NU8 onward, if ZIP 219 is deployed    | *Ironwood pool*                     |
+| NU8 onward                            | *Ironwood pool*                     |
 
 The *Orchard pool* has not accepted deposits since NU6.3 [^zip-2006], and the
 *Sprout pool* has not accepted them since Canopy. [^zip-0211] Coinbase
@@ -544,9 +647,9 @@ restrictions. [^zip-0213]
 
 Coinbase outputs are therefore unspendable at every height at which each pool
 that accepts deposits is frozen: whenever both the *Sapling pool* and the
-*Ironwood pool* are frozen, and, from NU8 activation if ZIP 219 is deployed,
-whenever the *Ironwood pool* is frozen, including by a freeze that began
-earlier. Those outputs remain unspendable until a network upgrade ends the
+*Ironwood pool* are frozen, and, from NU8 activation, whenever the *Ironwood
+pool* is frozen, including by a freeze that began earlier. Those outputs remain
+unspendable until a network upgrade ends the
 freeze or relaxes the coinbase shielding requirement. The deferred development
 fund lockbox balance, and lockbox deposits in version 7 coinbase transactions,
 are not outputs and are not affected.
@@ -603,14 +706,48 @@ The following alternatives were considered:
   configured freeze heights to act quickly, and built-in freeze heights for
   permanence.
 * **A deposit-only freeze.** A pool would accept deposits but no spends, so
-  that holders of non-recoverable pools could still move into the *Ironwood
-  pool*. With a working discrete-logarithm attack, a forged binding signature
-  can create notes worth more than was deposited. In the *Ironwood pool*, such
-  notes could not be told apart by the Recovery Protocol of ZIP 2005.
+  that holders in pools with no deployed recovery mechanism could still move
+  into the *Ironwood pool*. With a working discrete-logarithm attack, a forged
+  binding signature can create notes worth more than was deposited. In the
+  *Ironwood pool*, such notes could not be told apart by the Recovery Protocol
+  of ZIP 2005.
 * **A network upgrade.** A network upgrade needs a new consensus branch ID, a
   minimum protocol version, and normally months of lead time. [^zip-0200] A
   freeze needs none of these, because it only restricts the set of valid
   transactions.
+
+## Relationship to closure to note creation
+
+A separate draft proposes closing the *Sapling pool* and the *Orchard pool* to
+note creation, while still allowing spends from them. [^draft-close] That
+protects something different from a freeze. A freeze protects a pool's balance
+against forged withdrawals. Closure protects the pool's note commitment tree as
+the record of who holds funds in it, which the proposed SaplingToIronwood and
+OrchardToIronwood statements rely on. [^pqzcash-sapling] [^pqzcash-orchard]
+Recovering every holder's funds needs both.
+
+If a pool was closed to note creation before it was frozen, the record is sound
+provided that no adversary had a discrete-logarithm attack before the closure.
+The record that recovery uses is then the pool's note commitment tree as of the
+block before the closure height. Under the closure draft [^draft-close],
+*Orchard-pool* Actions after that height append commitments only to notes of
+zero value, and no transaction can use an anchor that includes them. Forged
+withdrawals between the closure and the freeze can still reduce the pool's
+balance, so recoveries from the pool still need to be bounded by its chain
+value pool balance.
+
+If a pool is frozen without having been closed first, the record is only as
+trustworthy as the assumption that no adversary had an attack before the freeze
+height. A freeze is called when an attack is suspected, so the record may
+include counterfeit notes. That is an argument against allowing recovery from
+the pool at all, not only for bounding it.
+
+Recovery moves value out of a frozen pool, which the freeze prohibits. The
+network upgrade that deploys recovery from a frozen *Sapling pool* or *Orchard
+pool* therefore has to amend the freeze of that pool (see
+[Persistence across network upgrades]). It also needs the *Ironwood pool* to
+accept the recovered value, so if that pool is frozen too, the same upgrade has
+to amend its freeze.
 
 
 # Deployment
@@ -629,7 +766,7 @@ requirement enforced, before any freeze is called.
 
 # Reference implementation
 
-* Zebra: TBD.
+* Zebra: version 8.0.0 and later. [^zebra-8.0.0]
 * Zakura: TBD.
 
 
@@ -645,14 +782,8 @@ requirement enforced, before any freeze is called.
   given the ZIP 257 experience.
 * **FREEZE_CONFIRMATION_DEPTH.** Whether $1000$ blocks is the right depth for a
   freeze to count as enforced. It matches Zebra's reorganisation limit.
-* **End-of-support halts.** Zebra releases halt on Mainnet a fixed time after
-  they are published. Whether Zakura has a similar halt, and how such halts
-  interact with freeze heights.
 * **Relief upgrade.** Whether a network upgrade that makes coinbase outputs
   spendable during a freeze should be prepared in advance.
-* **Configuration names.** The configuration keys and RPC fields should be the
-  same in Zebra and Zakura, as they are for `reject_shielded_pools`. They are
-  implementation details, and are not specified here.
 
 
 # References
@@ -674,6 +805,12 @@ requirement enforced, before any freeze is called.
 [^protocol-txnencoding]: [Zcash Protocol Specification, Version 2026.9.1. Section 7.1: Transaction Encoding and Consensus](protocol/protocol.pdf#txnencoding)
 
 [^protocol-txnconsensus]: [Zcash Protocol Specification, Version 2026.9.1. Section 7.1.2: Transaction Consensus Rules](protocol/protocol.pdf#txnconsensus)
+
+[^pqzcash-sapling]: [Post-Quantum Zcash: The SaplingToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/sapling-recovery.html)
+
+[^pqzcash-orchard]: [Post-Quantum Zcash: The OrchardToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/orchard-recovery.html)
+
+[^draft-close]: [Draft ZIP: Closing the Sapling and Orchard Pools to Note Creation (zcash/zips pull request 1582)](https://github.com/zcash/zips/pull/1582)
 
 [^zip-0200]: [ZIP 200: Network Upgrade Mechanism](zip-0200.rst)
 
@@ -712,5 +849,7 @@ requirement enforced, before any freeze is called.
 [^zip-2006]: [ZIP 2006: Restricting Transfers into the Orchard Pool](zip-2006.md)
 
 [^zebra-12756]: [Zebra pull request 12756: Add a setting to refuse chosen shielded pools](https://github.com/ZcashFoundation/zebra/pull/12756)
+
+[^zebra-8.0.0]: [Zebra 8.0.0 release](https://github.com/ZcashFoundation/zebra/releases/tag/v8.0.0)
 
 [^zakura-2876]: [Zakura pull request 2876: Add reject_shielded_pools policy setting](https://github.com/zakura-core/zakura/pull/2876)
