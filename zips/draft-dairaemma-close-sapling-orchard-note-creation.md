@@ -55,26 +55,128 @@ ZIP 219. [^zip-0219]
 
 # Motivation
 
-<!-- Outline only, to be refined. -->
+The Sapling and Orchard shielded protocols rely on cryptography that is not
+secure against an adversary able to compute discrete logarithms on the curves
+they use. Such an adversary could forge proofs and signatures, and so could
+create notes that do not correspond to issued funds. Neither the *Sapling pool*
+nor the *Orchard pool* was designed to be recoverable in that situation, as the
+*Ironwood pool* was. [^zip-2005]
 
-- The Sapling and Orchard shielded protocols rely on cryptography that is not
-  secure against an adversary that can compute discrete logarithms. A flaw in
-  their proof systems or circuits would have a similar effect.
-- A pool's note commitment tree is the record of who holds funds in that pool.
-  It can be relied on only for notes that were created while the protocol was
-  secure.
-- A later recovery mechanism, such as one building on the approach of
-  ZIP 2005 [^zip-2005], has to treat that record as authoritative.
-- Closing a pool to note creation before an attack is practical fixes the
-  record: the tree as of the closure height holds every note of nonzero value,
-  and nothing added afterward counts.
-- A fixed tree also makes a recovery mechanism simpler and cheaper than one that
-  has to follow a growing tree.
+## Retrospective recoverability
+
+It is nevertheless possible to recover funds from these pools after such an
+attack becomes feasible, by statements proven with post-quantum cryptography:
+the
+[SaplingToIronwood](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/sapling-recovery.html)
+[^pqzcash-sapling] and
+[OrchardToIronwood](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/orchard-recovery.html)
+[^pqzcash-orchard] statements. Each lets the holder of a note in the old pool
+move its value to the *Ironwood pool*. They take the old pool's note commitment
+tree as the record of who holds funds in that pool.
+
+That record can be relied on only if two things hold.
+
+First, every note in the record was created while the old protocol was secure.
+Once a pool is closed to note creation, all of its notes of nonzero value were
+created before the closure. An adversary would therefore have needed an attack
+*before the closure* in order to create a note that does not correspond to
+issued funds.
+
+Second, an adversary who obtains an attack later cannot reinterpret a note that
+is already in the record. Note commitments are not binding against such an
+adversary, so the statements do not rely on the commitment alone. They require
+it to be consistent with the commitment computed deterministically from the
+note plaintext, which is decrypted from the ciphertext at the same leaf with the
+corresponding incoming viewing key.
+
+After the closure the bytes at each leaf are fixed, so the incoming viewing key
+is the only input to that computation left for the adversary to choose. To
+reinterpret a note, they would need to find another key under which the
+ciphertext decrypts to a plaintext that is consistent with the same note
+commitment. That is infeasible if the first block of the ChaCha20 keystream
+behaves as a random function of the shared key, even though the commitment
+scheme itself is not post-quantum. This is an assumption about a symmetric
+primitive, which an ability to compute discrete logarithms does not affect.
+
+Together: before the closure an adversary can add to the record but is assumed
+to have no attack, and after it they may have an attack but cannot add to the
+record.
+
+## The record and the balance
+
+The conditions above concern the record. They do not protect the pool's
+balance. While the old protocol's spends remain valid, an adversary able to
+forge them can withdraw up to the pool's chain value pool balance. That holds
+whether or not the pool is closed to note creation. So two times matter:
+
+- the record is sound if no adversary had an attack before the closure;
+- the balance is sound if no adversary had an attack before the old protocol's
+  spends were turned off.
+
+Recovering every holder's funds needs both. Closure is necessary for that, and
+is not sufficient.
+
+## Why closing a pool to deposits is not enough
+
+Deposits were disabled for the *Sprout pool* at Canopy [^zip-0211] and for the
+*Orchard pool* at NU6.3 [^zip-2006], and will be for the *Sapling pool* at NU8.
+[^zip-0219] That limits the value at risk, since the pool's chain value pool
+balance can then only fall. [^zip-0209] It does not give the first condition
+for the record, because transfers within the pool still create notes.
+
+Nor is it enough for a circuit to enforce that the notes created have zero
+value. The soundness of the proof system cannot be relied on against an
+adversary that can compute discrete logarithms. The rules of this proposal do
+not depend on it. Sapling Output descriptions are disallowed outright. For the
+*Orchard pool*, the rule on anchors ensures that no transaction can refer to a
+note created after the closure, whatever its value.
+
+## Why this should be done early
+
+A pool's old spend protocol would be turned off, by a freeze [^draft-freeze] or
+otherwise, in response to evidence of an attack. That evidence may be
+circumstantial or contestable: for example, a report that an attack has leaked,
+or signs that the pool is being drained slowly.
+
+It then has to be decided whether recovery from the pool is still allowed.
+Suppose the pool was closed to note creation, and it remains reasonable to
+believe that no adversary had an attack before the closure. Then the record is
+sound, and the claims made through the recovery statements are those of
+legitimate holders. So recovery can be allowed.
+
+If the closure were later, or were made only by the freeze, the record might
+hold counterfeit notes. There would then be an argument against allowing
+recovery at all, because it could help the adversary to extract the proceeds of
+their attack. Legitimate holders would bear the cost of that.
+
+It is contestable to assume that no adversary had a particular attack before a
+given time. The earlier that time is, and the longer before any evidence of an
+attack, the more convincing the assumption. This motivates closing a pool to
+note creation even before a risk assessment favours preventing withdrawals from
+it.
+
+Closure also limits the harm that an attack can do before spends are turned
+off. While notes can be created, an adversary can pay others inside the pool
+with counterfeit notes. The total of such claims is not limited by the pool's
+balance, and those who accept them bear the loss. After closure, the only way
+to extract value is to withdraw it, and withdrawals are limited by the pool
+balance.
+
+Early closure is practical because it does not stop holders from spending. It
+reduces privacy (see [Privacy Implications]) and it requires wallets to be
+updated, but no funds are locked by the consensus rules. It can therefore be
+done ahead of any stronger measure.
+
+Three further considerations favour acting early.
+
+- A fixed tree makes a recovery mechanism simpler and cheaper than one that has
+  to follow a growing tree.
 - It may be necessary to act at short notice. A network upgrade can take
   significant time to prepare; a pure restriction of the consensus rules can be
   enforced sooner.
-- The change affects migration out of both pools, so the earlier it is
-  announced, the more funds can be migrated before it takes effect.
+- The change affects migration out of both pools (see [Effect on migration]).
+  The earlier it is announced, the more funds can be prepared or migrated
+  before it takes effect.
 
 
 # Privacy Implications
@@ -144,15 +246,23 @@ transaction, of every transaction version that is otherwise valid:
   that applies to them MUST refer to the final *Orchard-pool* treestate of a
   block of height less than $\mathsf{NoteCreationClosureHeight}$.
 
-In version 5 [^zip-0225] and version 6 [^zip-0229] transactions, these rules are
-equivalent to requiring that `nOutputsSapling` is 0, and that if
-`nActionsOrchard` is nonzero then the `enableOutputs` bit of `flagsOrchard`
-is 0 and the third rule applies to `anchorOrchard`.
+In terms of transaction fields, these rules are equivalent to the following:
 
-In version 7 transactions [^zip-0248], they are equivalent to requiring that
-the Sapling bundle, if present, has no Output descriptions, and that the
-`enableOutputs` flag of any bundle of *Orchard-pool* Action descriptions is 0
-and the third rule applies to that bundle's anchor.
+- `nOutputsSapling` MUST be 0.
+- If `nActionsOrchard` is nonzero, the `enableOutputs` bit of `flagsOrchard`
+  MUST be 0, and `anchorOrchard` MUST satisfy the third rule.
+
+For version 5 [^zip-0225] and version 6 [^zip-0229] transactions these are the
+fields of those names. For version 7 transactions [^zip-0248] they are the
+fields of those names in the Sapling bundle (`bundleType` $=$ `SaplingBundleId`)
+and the Orchard bundle (`bundleType` $=$ `OrchardBundleId`): `nOutputsSapling`
+in the Sapling bundle's effecting data, `nActionsOrchard` and `flagsOrchard` in
+the Orchard bundle's effecting data, and `anchorOrchard` in the Orchard bundle's
+authorizing data. The Ironwood bundle (`bundleType` $=$ `IronwoodBundleId`) has
+fields of the same names as the Orchard bundle's, and is not affected.
+
+A ZIP that defines a new transaction version, or a new variant of the Sapling or
+Orchard bundle type, MUST specify how these rules apply to it.
 
 The third rule restricts the existing rule that an Orchard anchor refers to some
 earlier block's final *Orchard-pool* treestate. [^protocol-actions]
@@ -167,8 +277,8 @@ itself change the consensus branch ID.
 The rules above leave the Orchard note commitment tree growing, because a soft
 fork cannot change how treestates are computed. A network upgrade can. This
 section specifies an additional change that a network upgrade MAY make, either
-together with the rules above or after them. It is not a restriction, and MUST
-NOT be deployed as a soft fork.
+together with the rules above or after them. It is not a pure restriction, and
+MUST NOT be deployed as a soft fork.
 
 Let $\mathsf{OrchardTreeFreezeHeight}$ be the activation height of that network
 upgrade. It MUST be greater than or equal to
@@ -276,6 +386,25 @@ Add the following non-normative notes:
   requirement that wallets not create Sapling outputs in transactions with
   inputs from outside the *Sapling pool* is subsumed from *Sapling* and *Orchard*
   closure onward.
+- ZIP 221 [^zip-0221]: the format of chain history tree nodes is unchanged, and
+  so are the definitions of their fields. The values recorded change as follows.
+    - From *Sapling* and *Orchard* closure onward, `hashEarliestSaplingRoot` and
+      `hashLatestSaplingRoot` in every leaf node are the root of the Sapling note
+      commitment tree at closure.
+    - Until the Orchard note commitment tree is frozen, `hashEarliestOrchardRoot`
+      and `hashLatestOrchardRoot` continue to change. They are roots of trees
+      that no transaction can use as an anchor.
+    - From $\mathsf{OrchardTreeFreezeHeight}$ onward, those two fields in every
+      leaf node are the root of the Orchard note commitment tree at closure. If
+      that height is greater than $\mathsf{NoteCreationClosureHeight}$, the
+      recorded root returns to an earlier value. A consumer of the chain history
+      tree MUST NOT assume that a later Orchard root is that of a tree extending
+      the tree of an earlier one.
+    - `nSaplingTxCount` and `nOrchardTxCount` continue to count transactions
+      that spend from those pools.
+
+  A deployment as a soft fork does not change the consensus branch ID, so it
+  does not start a new chain history tree.
 - ZIP 225 [^zip-0225], ZIP 229 [^zip-0229], and ZIP 248 [^zip-0248]: the
   transaction formats are unchanged.
 - ZIP 316 [^zip-0316]: a Unified Address or other payment request that can only
@@ -317,6 +446,55 @@ the fee, and reveals that value; see [Privacy Implications].
 
 
 # Rationale
+
+## Rationale for closing these pools before the Ironwood pool
+
+This proposal closes the *Sapling pool* and the *Orchard pool* and leaves the
+*Ironwood pool* open, for these reasons.
+
+- The Sapling protocol has no formalization. It could have vulnerabilities
+  apart from attacks that compute discrete logarithms.
+- The Orchard protocol is known to have been vulnerable [^zip-0257], so such
+  attacks are not the only concern there either.
+- The *Ironwood pool* has been presented to users as the place to hold funds,
+  on the strength of its formal verification, and holds far more of them.
+  Closing it would be far more disruptive.
+- The *Ironwood pool* has been quantum recoverable from its inception.
+  [^zip-2005] The intention is to keep it as the current pool for an
+  [interim post-quantum shielded protocol](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded.html),
+  without creating a new pool. Turning off its pre-quantum protocol is then
+  likely to be tied to turning on that protocol.
+- The
+  [SaplingToIronwood](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/sapling-recovery.html)
+  and
+  [OrchardToIronwood](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/orchard-recovery.html)
+  statements are larger and more complicated than the
+  [corresponding statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/ironwood-joinsplit.html)
+  for the *Ironwood pool*, because they decrypt a note ciphertext inside the
+  circuit. Their security and performance analysis is less advanced. So the
+  *Sapling pool* and the *Orchard pool* cannot sensibly be used as the
+  *Ironwood pool* will be: all funds need to be moved out of them, and the
+  sooner the better.
+- The *Ironwood pool* has a possible route to hardware wallet support, which
+  would not be pursued for the Sapling or Orchard protocols.
+- Closing these pools separately, in advance of a post-quantum shielded
+  protocol, is less risky than doing more at once. It exercises wallet support
+  for migration without transfers inside the source pool, which is how
+  migration will have to work in any case once those protocols are turned off.
+
+## Rationale for closure as a step before a freeze
+
+A freeze of a pool [^draft-freeze] disallows every transaction that uses it. It
+is the response to forged withdrawals, and it implies the rules of this proposal
+for that pool. It also locks its holders' funds, so it is a last resort.
+
+Closure to note creation costs holders much less, and protects something
+different: the record of who holds funds in the pool, rather than the pool's
+balance. If the two measures were combined, the record would be only as
+trustworthy as the assumption that no adversary had an attack before the
+freeze. That is the time at which an attack is suspected. Taking closure first
+keeps open the option of allowing recovery after a freeze (see
+[Why this should be done early]).
 
 ## Rationale for the rule on *Orchard-pool* Actions
 
@@ -465,9 +643,17 @@ TBD.
 
 [^protocol-notecommitmenttrees]: [Zcash Protocol Specification, Version 2026.9.1 [NU7]. Section 3.8: Note Commitment Trees](protocol/protocol.pdf#notecommitmenttrees)
 
+[^pqzcash-sapling]: [Post-Quantum Zcash: The SaplingToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/sapling-recovery.html)
+
+[^pqzcash-orchard]: [Post-Quantum Zcash: The OrchardToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/orchard-recovery.html)
+
+[^draft-freeze]: [Draft ZIP: Emergency Freeze of Shielded Pools](https://github.com/zcash/zips/pull/1540)
+
 [^zip-0200]: [ZIP 200: Network Upgrade Mechanism](zip-0200.rst)
 
 [^zip-0209]: [ZIP 209: Prohibit Out-of-Range Chain Value Pool Balances](zip-0209.rst)
+
+[^zip-0211]: [ZIP 211: Disabling Addition of New Value to the Sprout Chain Value Pool](zip-0211.rst)
 
 [^zip-0219]: [ZIP 219: Disabling Addition of New Value to the Sapling Chain Value Pool](zip-0219.md)
 
@@ -480,6 +666,8 @@ TBD.
 [^zip-0233]: [ZIP 233: Network Sustainability Mechanism: Removing Funds From Circulation](zip-0233.md)
 
 [^zip-0248]: [ZIP 248: Extensible Transaction Format](zip-0248.rst)
+
+[^zip-0257]: [ZIP 257: Deployment of the Orchard Temporary Vulnerability Mitigation and NU6.2 Network Upgrade](zip-0257.md)
 
 [^zip-0258]: [ZIP 258: Deployment of the NU6.3 Network Upgrade](zip-0258.md)
 
@@ -494,3 +682,5 @@ TBD.
 [^zip-0318]: [ZIP 318: Orchard to Ironwood Migration](zip-0318.md)
 
 [^zip-2005]: [ZIP 2005: Ironwood Quantum Recoverability](zip-2005.md)
+
+[^zip-2006]: [ZIP 2006: Restricting Transfers into the Orchard Pool](zip-2006.md)
