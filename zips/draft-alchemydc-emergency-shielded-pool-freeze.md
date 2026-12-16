@@ -377,6 +377,11 @@ published after a freeze height has been moved or withdrawn (see
 [Freeze announcements]) SHOULD also refuse to start with that superseded height
 configured.
 
+If the operator configures a freeze height for $P$ that is less than or equal to
+the height of the last checkpoint in its software release, and the release does
+not have that freeze height built in for $P$, the full validator MUST refuse to
+start.
+
 A software release MUST NOT include a built-in freeze height until the freeze
 it assigns has been enforced. A software release MUST NOT include a checkpoint
 at or above an announced freeze height until that freeze has been enforced.
@@ -398,7 +403,13 @@ that a later freeze announcement moves or replaces. Refusing to start on a
 conflict stops an outdated or mistaken configuration from silently applying a
 different rule from the rest of the network. Full validators do not apply
 transaction rules to blocks verified against checkpoints, so checkpoints wait
-for the freeze to be enforced too.
+for the freeze to be enforced too. That keeps checkpoints at or above an
+announced freeze height out of new releases. A release published earlier can
+already have checkpoints at or above a height that an operator configures, for
+example one that has already been reached, so a full validator refuses to start
+with such a height unless its release builds it in. Together, these mean that no
+full validator verifies a block at or above its effective freeze height against
+a checkpoint that was not made under that freeze.
 </details>
 
 ## Requirements for full validators
