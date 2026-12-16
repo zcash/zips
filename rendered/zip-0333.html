@@ -190,18 +190,14 @@ derive the same address at each index.</p>
 
 <p>No party can derive a Bonsai public key from public data. A wallet that
 restores an account from the seed therefore cannot search an unbounded
-range of keys. Under this ZIP, a wallet gives out keys only below the end of
-a window. Only settled payments determine where the window starts. A wallet
-restored from the seed then watches every key that the original wallet gave
-out.</p>
+range of keys. The discovery window bounds the indices a wallet can give
+out and the indices a wallet restoring from its seed must watch.</p>
 
-<p>Key generation takes several seconds on some hardware signers. This
-version of the ZIP therefore adds the rules in <a href="#initialrestrictions">Initial restrictions</a>. Under
-those rules, a wallet uses no key in the internal scope, and pays change to
-an external receiver that it has already issued. A wallet that follows the
-recommendation in <a href="#initialrestrictions">Initial restrictions</a> issues only external key index 0
-of each account. The owners of this ZIP intend to remove these rules in a
-later revision.</p>
+<p>Key generation takes several seconds on some hardware signers. Under
+<a href="#initialrestrictions">Initial restrictions</a>, a wallet uses external key index 0 for both incoming
+PQ payments and PQ change. The discovery window stays fixed when a payment
+settles. A later revision may allow wallets to rotate external receivers
+without requiring them to do so.</p>
 
 <h1 id="motivation"><span class="section-heading">Motivation</span><span class="section-anchor"> <a rel="bookmark" href="#motivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
@@ -252,12 +248,10 @@ reveals its watched receivers to that server. The window bounds the
 number of receivers that the server can link in this way.</li>
 <li>Every party can link the payments to one reused receiver, because the
 block chain records each payment publicly.</li>
-<li>Under the rules in <a href="#initialrestrictions">Initial restrictions</a>, a wallet that issues only
-external key index 0 of an account also pays the account&#8217;s change to the
-receiver of that index. Every party can then link each payment to that
-receiver and each change output to that receiver to each other. A
-watch-only wallet with a PQ list for the account sees those change
-outputs.</li>
+<li>Under <a href="#initialrestrictions">Initial restrictions</a>, a wallet pays PQ change to the same external
+receiver at index 0 that it uses for incoming PQ payments. Every party
+can link those outputs to each other. A watch-only wallet with a PQ list
+for the account sees those change outputs.</li>
 </ul>
 
 <h1 id="requirements"><span class="section-heading">Requirements</span><span class="section-anchor"> <a rel="bookmark" href="#requirements"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
@@ -442,20 +436,22 @@ Recovery MUST use the original revision.</p>
 
 <h2 id="initialrestrictions"><span class="section-heading">Initial restrictions</span><span class="section-anchor"> <a rel="bookmark" href="#initialrestrictions"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>The following rules apply under this version of this ZIP. The owners of
-this ZIP intend to remove them in a later revision.</p>
+<p>The following rules apply under this version of this ZIP.</p>
 
 <ul>
 <li>A signer MUST NOT derive a key with <span class="math">\(\mathit{scope} \geq 1\kern-0.05em\textsf{.}\)</span> A wallet
 MUST NOT request a key with <span class="math">\(\mathit{scope} \geq 1\)</span> from a signer.</li>
-<li>The rules in <a href="#window">Window</a> apply to the external scope only, with <span class="math">\(W = 1\)</span> in
-place of <span class="math">\(W_\mathsf{external}\kern-0.05em\textsf{.}\)</span></li>
-<li>It is RECOMMENDED that a wallet issue no external key index other than 0.</li>
-<li>When a wallet pays change to a PQ receiver, the wallet MUST pay it to the
-receiver of an issued external key index. That key MUST belong to the
-account of a PQ output that the transaction spends. If the transaction
-spends no PQ output, that key MUST belong to the account that the
-transaction spends from.</li>
+<li>The external window is fixed at <span class="math">\([0, 1)\kern-0.05em\textsf{.}\)</span> A payment MUST NOT advance
+the window, even after it settles. There is no internal window.</li>
+<li>A full wallet MUST watch external key index 0, including when restoring
+an account from its seed. It MUST NOT require a higher index to complete
+discovery of receivers issued under these restrictions.</li>
+<li>A wallet MAY reuse the same external receiver for subsequent payments
+subject to the consent requirements in <a href="#externalkeyindices">External key indices</a>.</li>
+<li>When a wallet pays change to a PQ receiver, it MUST pay that change to
+the issued receiver of external key index 0 of an account whose PQ output
+the transaction spends. If the transaction spends no PQ output, the
+receiver MUST belong to the account that the transaction spends from.</li>
 </ul>
 
 <h2 id="receiverderivation"><span class="section-heading">Receiver derivation</span><span class="section-anchor"> <a rel="bookmark" href="#receiverderivation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
@@ -475,7 +471,11 @@ a key derived under this ZIP.</p>
 
 <h2 id="unifiedaddresses"><span class="section-heading">Unified Addresses</span><span class="section-anchor"> <a rel="bookmark" href="#unifiedaddresses"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>For each account and each diversifier index <span class="math">\(j &lt; 2^{31}\kern-0.05em\textsf{,}\)</span> a full wallet
+<p>While <a href="#initialrestrictions">Initial restrictions</a> apply, a wallet MUST use <span class="math">\(j = 0\)</span> for any new
+Unified Address containing a PQ receiver. This restriction does not apply
+to Unified Addresses without a PQ receiver.</p>
+
+<p>For each account and each permitted diversifier index <span class="math">\(j &lt; 2^{31}\kern-0.05em\textsf{,}\)</span> a full wallet
 derives the Unified Address at index <span class="math">\(j\)</span> that contains a PQ receiver as
 follows:</p>
 
@@ -508,8 +508,18 @@ entry below the window end of the external scope.</p>
 <p>A wallet keeps one window for each account and scope. Let <span class="math">\(W\)</span> be
 <span class="math">\(W_\mathsf{external}\)</span> for the external scope and <span class="math">\(W_\mathsf{internal}\)</span> for
 the internal scope. Let <span class="math">\(P\)</span> be the set of key indices in the scope whose
-receivers have received a settled payment. The wallet computes the window
-start as follows:</p>
+receivers have received a settled payment.</p>
+
+<p>While <a href="#initialrestrictions">Initial restrictions</a> apply, the external window is fixed at <span class="math">\([0, 1)\)</span>
+and there is no internal window. The sliding window calculation does not
+apply during this period except for recovery under <a href="#deployment">Deployment</a>.</p>
+
+<p>The sliding window below defines how a wallet can issue additional
+receivers while keeping them discoverable from the seed. If a later
+revision permits address rotation, advancing the window makes a new
+receiver available. It does not require the wallet to issue that receiver.</p>
+
+<p>For the sliding window, the wallet computes the window start as follows:</p>
 
 <ol>
 <li>Let <span class="math">\(\mathit{start} = 0\kern-0.05em\textsf{.}\)</span></li>
@@ -530,8 +540,8 @@ key index, at or beyond the window end.</li>
 <li>The wallet MUST watch the receiver of every key index below the window
 end.</li>
 <li>A wallet that restores an account from the seed MUST watch the receiver
-of every key index below the window end. It MUST compute the window again
-each time it finds a settled payment.</li>
+of every key index below the window end. Except while <a href="#initialrestrictions">Initial restrictions</a>
+apply, it MUST compute the window again each time it finds a settled payment.</li>
 </ul>
 
 <p>A watch-only wallet MUST watch every entry of its PQ list.</p>
@@ -542,13 +552,15 @@ each time it finds a settled payment.</li>
 shows the receiver of that index to any person or party. The record MUST
 survive a restart of the wallet.</p>
 
-<p>If every external key index below the window end is issued, a wallet has
-no new receiver to give out. The wallet SHOULD tell its user that it can
-give out a new receiver only after a payment settles. A wallet MUST NOT
-show an issued receiver again unless the wallet has told its user that
-payments to that receiver are publicly linked, and the user has agreed.
-Once the user has agreed for a receiver, the wallet MAY show that receiver
-again without telling its user again.</p>
+<p>While <a href="#initialrestrictions">Initial restrictions</a> apply, settlement does not make a new receiver
+available. Otherwise, if every external key index below the window end is
+issued, the wallet SHOULD tell its user that it can give out a new receiver
+only after a payment settles.</p>
+
+<p>A wallet MUST NOT show an issued receiver again unless the wallet has told
+its user that payments to that receiver are publicly linked, and the user
+has agreed. Once the user has agreed for a receiver, the wallet MAY show
+that receiver again without telling its user again.</p>
 
 <h2 id="reservationofinternalkeyindices"><span class="section-heading">Reservation of internal key indices</span><span class="section-anchor"> <a rel="bookmark" href="#reservationofinternalkeyindices"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -821,7 +833,7 @@ hold its receiver.
 <details>
 <summary>
 
-<h2 id="rationaleforrefusingtoreuseanexternalreceiver"><span class="section-heading">Rationale for refusing to reuse an external receiver</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforrefusingtoreuseanexternalreceiver"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
+<h2 id="rationaleforrequiringconsenttoreuseanexternalreceiver"><span class="section-heading">Rationale for requiring consent to reuse an external receiver</span><span class="section-anchor"> <a rel="bookmark" href="#rationaleforrequiringconsenttoreuseanexternalreceiver"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
 </summary>
 
@@ -852,20 +864,53 @@ origin with <span class="math">\(\mathit{scope} \geq 1\kern-0.05em\textsf{,}\)</
 change. The signer shows the change output as a payment to the account&#8217;s
 own external receiver.</p>
 
-<p>The window of size 1 bounds the keys that a wallet watches. A wallet that
-follows the recommendation watches external key index 0. Once a payment to
-index 0 settles, the window end moves to 2, and the wallet also watches
-index 1. Its signer therefore computes at most 2 keys for the account. A
-wallet that restores the account from the seed computes the same keys. A
-wallet that does not follow the recommendation can issue one new external
-key index each time a payment to its last issued index settles.</p>
+<p>The cost of key generation also affects ordinary wallet synchronization.
+With a sliding window of size one, once a payment to external key index 0
+settles, a full wallet must also watch external key index 1, even if the
+wallet never intends to issue that receiver. Since a wallet cannot derive
+a Bonsai public key from public data, a wallet that has not already
+obtained that key must reconnect to its signer to complete discovery.</p>
+
+<p>As with legacy transparent receivers, a wallet can use a common discovery
+procedure to recover accounts from their seeds regardless of whether the
+original wallet used address rotation. Users who choose address rotation
+may be willing to accept the additional cost of key generation during
+recovery. However, even users who never rotate addresses would incur the
+cost of extending the discovery window during ordinary synchronization.</p>
+
+<p>The fixed window allows a wallet to obtain a single public key from its
+signer and continue watching the account without the signer. It also
+bounds recovery to one public key per account for receivers issued under
+these restrictions.</p>
+
+<p>The fixed window also means that a wallet needs only one entry in an
+exported UIVK&#8217;s PQ list to cover all receivers issued under these
+restrictions. Under ZIP 273 <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>, the position of each receiver in
+the list determines its diversifier index. Exporting a receiver at index
+<span class="math">\(j\)</span> therefore requires including every receiver at indices <span class="math">\(0\)</span> through
+<span class="math">\(j\kern-0.05em\textsf{,}\)</span> even if the wallet has never issued some of those receivers. A future
+revision could support sparse lists by defining a MUST-understand Metadata
+Item <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a> that maps list positions to diversifier indices.</p>
+
+<p>A wallet could pre-generate additional public keys while the signer is
+connected. This introduces a trade-off between the time spent generating
+keys, the number of receivers available without reconnecting the signer,
+and the cost of recovering the account from its seed.</p>
+
+<p>The initial restrictions defer these trade-offs to simplify the first
+end-to-end implementation of PQ transparent payments. They come at the
+expense of the privacy benefits of address rotation.</p>
+
+<p>The owners of this ZIP intend to revisit these restrictions as more
+measurements of key pre-generation on hardware signers become available.
+A later revision could allow users to accept slower recovery in exchange
+for address rotation.</p>
 
 <p>The rules in <a href="#initialrestrictions">Initial restrictions</a> have the following costs:</p>
 
 <ul>
-<li>A wallet that follows the recommendation pays every payment and every
-change output of an account to the receiver of external key index 0.
-Every party can link those outputs to each other.</li>
+<li>Incoming PQ payments and PQ change use the same receiver. Every party
+can link those outputs to each other.</li>
 <li>All spends of such an account use the signing budget of one key. A
 regular-mode key can make <span class="math">\(2^{21}\)</span> signatures <a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>.</li>
 <li>Under <a href="#externalkeyindices">External key indices</a>, a wallet shows an issued receiver again
@@ -895,14 +940,16 @@ whether this ZIP should require the same.</li>
 limit for transparent addresses. The window and settlement rules of this
 ZIP could move to ZIP 315, which would apply them to legacy transparent
 addresses as well.</li>
-<li><strong>End of the initial restrictions.</strong> The owners of this ZIP have not
-decided when to remove the rules in <a href="#initialrestrictions">Initial restrictions</a>. One possible
-condition is faster key generation on hardware signers.</li>
-<li><strong>Full viewing capability.</strong> A UFVK may not hold a PQ item
-<a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>, and under this ZIP a PQ list holds no internal
-receivers. A watch-only wallet therefore cannot see change from any key
-that a full wallet exports. A later proposal could add a list of internal
-receivers to the UFVK.</li>
+<li><strong>Optional address rotation.</strong> How can wallets allow users to trade
+slower recovery for the privacy benefits of address rotation while
+preserving the ability to synchronize without a connected signer?
+One approach is to distinguish the discovery requirements for a wallet
+that retains its record of issued receivers from those for a wallet
+restoring an account from its seed.</li>
+<li><strong>Full viewing capability.</strong> A watch-only wallet sees PQ change paid to
+an external receiver in its PQ list. If a later revision enables internal
+receivers, the PQ list will not cover change paid to them. A later proposal
+could add a list of internal receivers to the UFVK.</li>
 </ul>
 
 <h1 id="deployment"><span class="section-heading">Deployment</span><span class="section-anchor"> <a rel="bookmark" href="#deployment"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
@@ -910,6 +957,17 @@ receivers to the UFVK.</li>
 <p>This ZIP specifies no consensus change. A wallet can use it on a network
 once ZIP 273 <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a> is active there. Every wallet and signer that
 implements this version of this ZIP follows the rules in <a href="#initialrestrictions">Initial restrictions</a>.</p>
+
+<p>An earlier draft allowed a wallet to issue higher external indices. The
+fixed window alone cannot recover every receiver such a wallet could have
+issued. A wallet upgrading an existing account MUST continue to watch
+previously issued receivers known to it. A wallet that supports seed
+recovery of accounts created under that draft MUST provide a recovery
+procedure that uses the sliding window calculation in <a href="#window">Window</a> with <span class="math">\(W = 1\)</span>
+for the external scope. During that procedure the wallet MUST recompute the
+window each time it finds a settled payment and watch every receiver below
+the resulting window end. It MUST NOT infer from the seed alone that only
+index 0 was issued.</p>
 
 <h1 id="referenceimplementation"><span class="section-heading">Reference implementation</span><span class="section-anchor"> <a rel="bookmark" href="#referenceimplementation"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
 
