@@ -96,7 +96,7 @@ The following syntax specification uses ABNF [#RFC5234]_.
   zcashurn        = "zcash:" ( zcashaddress [ "?" zcashparams ] / "?" zcashparams )
   zcashaddress    = 1*( ALPHA / DIGIT )
   zcashparams     = zcashparam [ "&" zcashparams ]
-  zcashparam      = [ addrparam / amountparam / assetparam / memoparam / messageparam / labelparam / otherreqparam / otherparam ]
+  zcashparam      = [ addrparam / amountparam / assetparam / memoparam / messageparam / labelparam / zip233param / otherreqparam / otherparam ]
   NONZERO         = %x31-39
   DIGIT           = %x30-39
   paramindex      = "." NONZERO 0*3DIGIT
@@ -106,6 +106,7 @@ The following syntax specification uses ABNF [#RFC5234]_.
   labelparam      = "label"     [ paramindex ] "=" *qchar
   memoparam       = "memo"      [ paramindex ] "=" *base64url
   messageparam    = "message"   [ paramindex ] "=" *qchar
+  zip233param     = "req-zip233-amount" "=" 1*DIGIT [ "." 1*8DIGIT ]
   paramname       = ALPHA *( ALPHA / DIGIT / "+" / "-" )
   otherreqparam   = "req-" paramname [ paramindex ] [ "=" *qchar ]
   otherparam      = paramname [ paramindex ] [ "=" *qchar ]
@@ -140,6 +141,11 @@ requested, the recipient address SHOULD be included in the ``hier-part`` compone
 of the RFC 3986 URI; otherwise, multiple recipient addresses can be specified
 using ``addrparam`` parameters with different indices.
 
+The request can also include an amount that the transaction removes from
+circulation as specified in ZIP 233 [#zip-0233]_, given by the
+``req-zip233-amount`` parameter. A request that includes this parameter can
+have no payments.
+
 Addresses, amounts, labels, and messages sharing the same ``paramindex``
 (including the empty ``paramindex``) are interpreted to be associated with
 the same payment for the purposes of payment construction. A ``paramindex``
@@ -164,6 +170,12 @@ instance of ``zcashaddress``.
 If there are any non-address parameters having a given ``paramindex``, then
 the URI MUST contain an address parameter having that ``paramindex``. There
 MUST NOT be more than one occurrence of a given parameter and ``paramindex``.
+
+The ``req-zip233-amount`` parameter applies to the request as a whole. It is
+associated with no payment, and the requirement above for an address parameter
+does not apply to it. The parameter MUST NOT have a ``paramindex``, and there
+MUST NOT be more than one occurrence of it. A URI in which the name
+``req-zip233-amount`` is followed by a ``paramindex`` MUST be rejected.
 
 A URI containing both an ``amount`` parameter and a ``req-asset`` parameter
 at the same ``paramindex`` MUST be rejected.
@@ -298,6 +310,9 @@ For example,
 The amount MUST NOT be greater than 21000000 ZEC (in general, ZEC monetary amounts
 in Zcash cannot be greater than this value).
 
+The value of a ``req-zip233-amount`` parameter is interpreted as decimal ZEC, and
+the rules of this section for the value of an ``amount`` parameter apply to it.
+
 Query Keys
 ----------
 
@@ -321,6 +336,18 @@ memo
 message
    Message that clients can display for the purpose of presenting descriptive
    information about the payment at the associated ``paramindex`` to the user.
+
+req-zip233-amount
+   An amount of ZEC that the transaction removes from circulation as specified
+   in ZIP 233 [#zip-0233]_ (the ``zip233_amount`` of the transaction), in
+   addition to the payments of the request and the transaction fee. A value of
+   zero is equivalent to the absence of the parameter. A client rendering the
+   request for inspection by the user MUST display a nonzero amount, and it
+   MUST be identifiable as distinct from the amounts of the payments and from
+   the transaction fee. A client that cannot construct a transaction with a
+   nonzero ``zip233_amount`` (for example, before the activation of the network
+   upgrade that deploys ZIP 233) MUST NOT construct a transaction for a request
+   with a nonzero ``req-zip233-amount``.
 
 Examples
 --------
@@ -357,6 +384,20 @@ a 66-byte ``EncodeAssetId``.
 In this example both payments reference the same asset: the first requests 10 055
 minimal units (100.55 "USD testing"), and the second requests 250 000 minimal
 units (2 500.00 "USD testing").
+
+::
+
+  zcash:ztestsapling10yy2ex5dcqkclhc7z7yrnjq2z6feyjad56ptwlfgmy77dmaqqrl9gyhprdx59qgmsnyfska2kez?amount=1&req-zip233-amount=1.5
+
+A valid request for a payment of 1 ZEC to a single shielded Sapling address, in
+a transaction that also removes 1.5 ZEC from circulation.
+
+::
+
+  zcash:?req-zip233-amount=1.5
+
+A valid request with no payments, for a transaction that removes 1.5 ZEC from
+circulation.
 
 
 Invalid Examples
@@ -421,6 +462,18 @@ Invalid:
 * The ``amount`` parameter is present together with ``req-asset``. These parameters
   are mutually exclusive.
 
+::
+
+  zcash:?address.1=tmEZhbWHTpdKMw5it8YDspUXSMGQyFwovpU&amount.1=1&req-zip233-amount.1=1.5
+
+Invalid; ``req-zip233-amount`` is followed by a ``paramindex``.
+
+::
+
+  zcash:?req-zip233-amount=1&req-zip233-amount=2
+
+Also invalid; duplicate ``req-zip233-amount=`` field.
+
 
 Forward compatibility
 ---------------------
@@ -464,6 +517,7 @@ References
 .. [#zip-0211] `ZIP 211: Disabling Addition of New Value to the Sprout Value Pool <zip-0211.rst>`_
 .. [#zip-0227] `ZIP 227: Issuance of Zcash Shielded Assets <zip-0227.rst>`_
 .. [#zip-0227-asset-identifier] `ZIP 227: Issuance of Zcash Shielded Assets — Asset Identifier <zip-0227.rst#asset-identifier>`_
+.. [#zip-0233] `ZIP 233: Network Sustainability Mechanism: Removing Funds From Circulation <zip-0233.md>`_
 .. [#zip-0316] `ZIP 316: Unified Addresses and Unified Viewing Keys <zip-0316.rst>`_
 .. [#protocol-networks] `Zcash Protocol Specification, Version 2023.4.0. Section 3.11: Mainnet and Testnet <protocol/protocol.pdf#networks>`_
 .. [#protocol-saplingbalance] `Zcash Protocol Specification, Version 2023.4.0. Section 4.12: Balance and Binding Signature (Sapling) <protocol/protocol.pdf#saplingbalance>`_
