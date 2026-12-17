@@ -117,42 +117,6 @@ S.7       Signature context    100 bytes           Omitted
           Digest Bonsai signs  32 bytes per input  32 bytes for both
 ```
 
-The tree shows what the shared digest covers. Indented entries are the
-data that each hashed field commits to.
-
-```
-Shared signature digest (variant 1), 67 bytes hashed
-│
-├── S.1   Signing variant                               01
-│
-├── S.2   Transaction ID                          32 bytes
-│     ├── Header
-│     │     ├── Version and version group ID
-│     │     ├── Consensus branch ID
-│     │     └── Expiry height
-│     ├── Value pool deltas, including the fee
-│     └── Effects of every bundle
-│           ├── Transparent
-│           │     ├── Every PQ input, in order:
-│           │     │     previous transaction ID, output index, sequence
-│           │     ├── Every legacy and PQ output
-│           │     └── Lock time
-│           └── Sapling, Orchard and Ironwood, when present
-│
-├── S.4b  Spent PQ outputs                        32 bytes
-│     └── Every spent coin, in input order:
-│           value, format, signature scheme, script commitment
-│
-└── S.5, S.6  Bundle identifiers                   2 bytes
-
-Hashed only under variant 0
-
-    S.3, S.4  Legacy input amounts and scripts    64 bytes
-    S.7       Context of the one input signed    100 bytes
-                tag, previous transaction ID, output index, value, format,
-                signature scheme, script commitment, sequence, position
-```
-
 Omitting S.7 is safe here because two other parts of the signed message
 already cover every input in order.
 
