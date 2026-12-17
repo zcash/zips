@@ -23,15 +23,26 @@ Its authorization is entry 0 of `pq_in_auth`. Byte strings are hexadecimal.
 
 # Abstract
 
-This ZIP allows a v7 transaction to spend multiple transparent coins with
-one authorization. All transparent inputs must spend PQ coins with identical
-script commitments. Coin values may differ. The transaction can pay any
-permitted recipients and include shielded bundles.
+This ZIP allows a v7 transaction to spend multiple post-quantum (PQ)
+transparent coins with one authorization. Spending ten coins received
+at the same single-key address requires one signature instead of ten,
+reducing the encoded input size by 89.5% and signature verifications
+from ten to one.
 
-The first input supplies the script. A validator checks every coin and runs
-the script once. Multi-signature support remains. Each signature covers all
-transaction effects and every spent transparent coin. Sharing is optional.
-It makes repeated payments to one address cheaper to spend together.
+Shared authorization is optional. All transparent inputs must spend PQ
+coins with identical script commitments and use the same sequence
+number. Coin values may differ. The transaction can pay any permitted
+recipients and include shielded bundles.
+
+The first input supplies the script and signatures. A validator checks
+every coin independently and executes the script once. Each signature
+commits to all transaction effects and every spent transparent coin.
+Multisignature policies retain their signing requirements.
+
+Sharing can lower transaction fees for wallets that receive repeated
+payments at one address. The matching script commitments already link
+these payments publicly, although cheaper consolidation may encourage
+address reuse.
 
 # Motivation
 
@@ -67,6 +78,12 @@ excluding sweeps of the former Zcash Community Grants address [^sample].
 An exchange that sweeps each deposit address separately would have saved
 63,255 signatures across 4,829 sweeps [^sweeps].
 
+Sharing also conserves the per-key signing budget specified in ZIP 274
+[^zip-0274]. Spending $N$ coins together consumes one signature per
+required signer instead of $N$. This extends the useful lifetime of keys
+that receive frequent deposits, such as those operated by exchanges and
+custodians.
+
 Signatures also cost time. With a prepared key, a physical Ledger Nano S
 Plus took 85.27 seconds for ten signatures including USB transfer
 [^ledger]. On an Apple M4 Max, single-threaded verification took a median
@@ -98,6 +115,42 @@ S.7       Signature context    100 bytes           Omitted
                                ------------------  -----------------
           Bytes hashed         231                 67
           Digest Bonsai signs  32 bytes per input  32 bytes for both
+```
+
+The tree shows what the shared digest covers. Indented entries are the
+data that each hashed field commits to.
+
+```
+Shared signature digest (variant 1), 67 bytes hashed
+│
+├── S.1   Signing variant                               01
+│
+├── S.2   Transaction ID                          32 bytes
+│     ├── Header
+│     │     ├── Version and version group ID
+│     │     ├── Consensus branch ID
+│     │     └── Expiry height
+│     ├── Value pool deltas, including the fee
+│     └── Effects of every bundle
+│           ├── Transparent
+│           │     ├── Every PQ input, in order:
+│           │     │     previous transaction ID, output index, sequence
+│           │     ├── Every legacy and PQ output
+│           │     └── Lock time
+│           └── Sapling, Orchard and Ironwood, when present
+│
+├── S.4b  Spent PQ outputs                        32 bytes
+│     └── Every spent coin, in input order:
+│           value, format, signature scheme, script commitment
+│
+└── S.5, S.6  Bundle identifiers                   2 bytes
+
+Hashed only under variant 0
+
+    S.3, S.4  Legacy input amounts and scripts    64 bytes
+    S.7       Context of the one input signed    100 bytes
+                tag, previous transaction ID, output index, value, format,
+                signature scheme, script commitment, sequence, position
 ```
 
 Omitting S.7 is safe here because two other parts of the signed message
@@ -724,7 +777,10 @@ is part of the data hashed to produce the digest.
 Before signing, each signer SHOULD authenticate every spent transparent
 coin, check that all inputs share the same spending policy and sequence
 number, review the full transaction effects, including recipients, change
-and fee, and compute the signature digest itself.
+and fee, and compute the signature digest itself. A signer SHOULD refuse to
+sign the variant 1 digest for a transaction that has legacy transparent
+inputs. That digest does not cover their amounts or scripts, and the
+transaction is invalid.
 
 For a single-key spend, one signature can authorize up to 512 coins. A
 signing service that rate-limits signature requests therefore permits more
@@ -748,7 +804,10 @@ cache authorization results by transaction identifier alone.
   [deferred broadcast draft](draft-nuttycom-deferred-broadcast-sighash.md)
   also proposes `01` for transparent signatures. Its digest omits the expiry
   height and consensus branch ID. The two variants need distinct assignments
-  in both the authorization records and S.1.
+  in both the authorization records and S.1. As currently specified, shared
+  authorization cannot be combined with deferred broadcast. If both
+  proposals advance, their interaction needs to be resolved before
+  activation.
 * **Should a block-wide limit bound coin lookups?** The 512-input cap bounds
   one transaction. A block is bounded only by its size, which allows about
   34,000 shared inputs today (see [Block validation cost]). Minimal legacy
@@ -864,12 +923,15 @@ variant byte and a placeholder NU9 branch ID on test networks only.
 
 * [Common](https://github.com/zakura-core/common/pull/924) encodes the
   records, verifies the script, and builds and signs shared spends.
-  [Revision `bf680253`](https://github.com/zakura-core/common/blob/bf680253af34ec3e9d902a6882b7323e42fabe08/crates/zcash_primitives/src/transaction/sighash_v7.rs#L116-L138)
-  still includes S.3 and S.4 in the shared digest and requires an update.
+  [Revision `0901e0cc`](https://github.com/zakura-core/common/blob/0901e0cc0980564f33d291ffd58cc26658dbd35c/crates/zcash_primitives/src/transaction/sighash_v7.rs#L203-L211)
+  hashes the 67 bytes of [Shared signature digest] and produces no shared
+  digest for a transaction with legacy transparent inputs. Its fee rule
+  counts each later shared input at the legacy rate.
 * [Zakura](https://github.com/zakura-core/zakura/pull/3032) enforces
-  activation, resolves the coins and accounts for one execution.
+  activation, resolves the coins, accounts for one execution and applies
+  the same fee weighting to mempool admission and block templates.
 * [The wallet libraries](https://github.com/zakura-core/wallet-libraries/pull/608)
-  select the variant and coordinate signing.
+  select the variant before quoting a fee and coordinate signing.
 
 # References
 
