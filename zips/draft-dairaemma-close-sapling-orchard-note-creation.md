@@ -650,11 +650,11 @@ $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$.
 
 ## Rationale for configuration and RPC names
 
-The names follow those that the draft for an emergency freeze gives for freeze
-heights [^draft-freeze], so that operators configure and check a closure in the
-way that they would a freeze. The key is not in that draft's table of freeze
-heights, because closure is not a freeze: spending from both pools remains
-possible.
+The names follow those that `draft-alchemydc-emergency-shielded-pool-freeze`
+[^draft-freeze] gives for freeze heights, so that operators configure and check
+a closure in the way that they would a freeze. The key is not in that draft's
+table of freeze heights, because closure is not a freeze: spending from both
+pools remains possible.
 
 
 # Deployment
@@ -682,10 +682,10 @@ In either case, a transaction created before the change that does not satisfy
 the new rules, and has not been mined by the height from which they apply to it,
 becomes invalid.
 
-A soft-fork deployment is intended to use a mechanism from the draft ZIP for an
-emergency freeze of shielded pools. [^draft-freeze] That mechanism is for a
-height that an announcement assigns, and the draft extends it to rules that
-other ZIPs define. [^draft-freeze-other-rules-deployed-by-this-mechanism]
+A soft-fork deployment is intended to use a mechanism from
+`draft-alchemydc-emergency-shielded-pool-freeze` [^draft-freeze]. That mechanism
+is for a height that an announcement assigns, and the draft extends it to rules
+that other ZIPs define. [^draft-freeze-other-rules-deployed-by-this-mechanism]
 $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$ is then a height that an
 announcement assigns, and the rules that it brings into force are those of
 [Consensus rules]. The mechanism provides configured and built-in heights,
