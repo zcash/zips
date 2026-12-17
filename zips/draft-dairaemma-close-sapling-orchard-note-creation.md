@@ -85,7 +85,8 @@ that does not correspond to issued funds.
 It is not enough for a note created after the closure to have zero value. A
 spend under the old protocol proves an opening of the note's commitment, and an
 adversary with an attack could open that commitment as a note of another value.
-So such a note must not be spendable at all.
+So such a note must not be spendable at all. The argument is given in more
+detail in [^pqzcash-closing].
 
 Second, an adversary who obtains an attack later cannot reinterpret a note that
 is already in the record. Note commitments are not binding against such an
@@ -709,6 +710,8 @@ TBD.
 [^pqzcash-sapling]: [Post-Quantum Zcash: The SaplingToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/sapling-recovery.html)
 
 [^pqzcash-orchard]: [Post-Quantum Zcash: The OrchardToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/orchard-recovery.html)
+
+[^pqzcash-closing]: [Post-Quantum Zcash: A sketch of the security argument for the ToIronwood statements. Section: What closing a pool has to mean](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/toironwood-security.html#what-closing-a-pool-has-to-mean)
 
 [^zakura-sapling]: [Zakura, 26 November, 2026. “Riemann is solved. Zcash adapts.” (repost to the Zcash Community Forum)](https://forum.zcashcommunity.com/t/riemann-is-solved-zcash-adapts/59672)
 
