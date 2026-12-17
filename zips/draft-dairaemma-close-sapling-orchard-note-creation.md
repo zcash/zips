@@ -538,6 +538,15 @@ This proposal closes the *Sapling pool* and the *Orchard pool* and leaves the
   for migration without transfers inside the source pool, which is how
   migration will have to work in any case once those protocols are turned off.
 
+## Rationale for closing Sapling and Orchard to note creation at the same height
+
+The option of a separate height for each pool was considered, and rejected as an
+unnecessary complication. Given current concerns about potential attacks on
+elliptic curve cryptography, it seems unlikely that one of these pools would be
+closed to note creation significantly before the other. The additional concern
+about the Sapling protocol's cryptography is a reason to close both pools
+sooner, not to close them at different times.
+
 ## Rationale for closure as a step before a freeze
 
 A freeze of a pool [^draft-freeze] disallows every transaction that uses it. It
