@@ -801,27 +801,6 @@ cache authorization results by transaction identifier alone.
 
 Proposed for NU9.
 
-## Authorization and fees
-
-Before quoting a fee, check that the inputs are eligible and that the
-required signers support sharing for this spending policy. A signer may
-support single-key spends first.
-
-The transaction identifier commits to the explicit fee but excludes the
-signing variant [^zip-0248]. For identical transaction effects, both forms
-pay the same fee. Under [Changes to ZIP 317], sharing can lower the
-conventional fee by reducing the input contribution. The conventional fee
-stays the same if outputs determine the transparent contribution in both
-forms.
-
-If sharing is unavailable, price the individual form and check its size
-before signing. A fee quoted for sharing may fall below the conventional
-fee for individual authorization. If the transaction is too large, select
-different inputs or split the spend where possible. Shared PQ signatures
-cannot authorize individual inputs. Changing the explicit fee also changes
-the transaction identifier and requires new signatures over the revised
-effects.
-
 # Test Vectors
 
 These examples use provisional byte `01`. Signed transactions and their
