@@ -100,8 +100,9 @@ reinterpret a note, they would need to find another key under which the
 ciphertext decrypts to a plaintext that is consistent with the same note
 commitment. That is infeasible if the first block of the ChaCha20 keystream
 behaves as a random function of the shared key, even though the commitment
-scheme itself is not post-quantum. This is an assumption about a symmetric
-primitive, which an ability to compute discrete logarithms does not affect.
+scheme itself is not post-quantum. This argument is not excluded for an
+adversary able to compute discrete logarithms. [^pqzcash-sapling]
+[^pqzcash-orchard]
 
 Together: before the closure an adversary can add to the record but is assumed
 to have no attack, and after it they may have an attack but cannot add to the
