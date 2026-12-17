@@ -118,8 +118,8 @@ is not sufficient.
 
 ## Why closing a pool to deposits is not enough
 
-Deposits were disabled for the *Sprout pool* at Canopy [^zip-0211] and for the
-*Orchard pool* at NU6.3 [^zip-2006], and will be for the *Sapling pool* at NU8.
+Deposits were disabled for the *Sprout pool* at Canopy [^zip-0211], for the
+*Orchard pool* at NU6.3 [^zip-2006], and for the *Sapling pool* at NU8.
 [^zip-0219] That limits the value at risk, since the pool's chain value pool
 balance can then only fall. [^zip-0209] It does not give the first condition
 for the record, because transfers within the pool still create notes.
