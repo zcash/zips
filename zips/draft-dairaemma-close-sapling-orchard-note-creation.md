@@ -80,38 +80,14 @@ First, every note in the record that can be spent was created while the old
 protocol remained unattacked. Once a pool is closed to note creation, every note
 in it that can be spent was created before the closure. An adversary would
 therefore have needed an attack *before the closure* in order to create a note
-that does not correspond to issued funds.
-
-It is not enough for a note created after the closure to have zero value, even
-if a circuit enforces that. What the circuit constrains is its witness. For the
-note commitment to bind that witness, the commitment scheme must be binding and
-the proving system must be knowledge sound. Neither holds for the old protocol
-against an adversary that can compute discrete logarithms. The recovery
-statements are designed so that both hold against such an adversary, but the
-note that they accept for a commitment could then be a different one, with
-another value. So a note created after the closure must not be spendable at all,
-whatever its value. The argument is given in more detail in [^pqzcash-closing].
-
-The rules of this proposal ensure that. Sapling Output descriptions are
-disallowed outright. For the *Orchard pool*, the rule on anchors ensures that no
-transaction can refer to a note created after the closure.
+that does not correspond to issued funds. It is not enough for a note created
+after the closure to have zero value: it must not be spendable at all. See
+[Rationale for defining closure by what can be spent].
 
 Second, an adversary who obtains an attack later cannot reinterpret a note that
-is already in the record. Note commitments are not binding against such an
-adversary, so the statements do not rely on the commitment alone. They require
-it to be consistent with the commitment computed deterministically from the
-note plaintext, which is decrypted from the ciphertext at the same leaf with the
-corresponding incoming viewing key.
-
-After the closure the bytes at each leaf are fixed, so the incoming viewing key
-is the only input to that computation left for the adversary to choose. To
-reinterpret a note, they would need to find another key under which the
-ciphertext decrypts to a plaintext that is consistent with the same note
-commitment. That is infeasible if the first block of the ChaCha20 keystream
-behaves as a random function of the shared key, even though the commitment
-scheme itself is not post-quantum. This argument is not excluded for an
-adversary able to compute discrete logarithms. [^pqzcash-sapling]
-[^pqzcash-orchard]
+is already in the record. The recovery statements are designed to ensure that,
+once the record is fixed. See [Rationale for relying on the record after
+closure].
 
 Together: before the closure an adversary can add to the record but is assumed
 to have no attack, and after it they may have an attack but cannot add to the
@@ -162,35 +138,9 @@ given time. The earlier that time is, the more convincing the assumption. This
 motivates closing a pool to note creation even before a risk assessment favours
 preventing withdrawals from it.
 
-Closure also limits the harm that an attack can do before spends are turned
-off. While notes can be created, an adversary can pay others inside the pool
-with counterfeit notes. The total of such claims is not limited by the pool's
-balance, and those who accept them bear the loss. After closure, the only way
-to extract value is to withdraw it, and withdrawals are limited by the pool
-balance.
+Other reasons to close early, and the reasons that it is practical to do so, are
+given in [Rationale for closing early].
 
-Early closure is practical because it does not stop holders from spending. It
-reduces privacy (see [Privacy Implications]) and it requires wallets to be
-updated, but no funds are locked by the consensus rules. It can therefore be
-done ahead of any stronger measure.
-
-Four further considerations favour acting early.
-
-- A fixed tree makes a recovery mechanism simpler and cheaper than one that has
-  to follow a growing tree.
-- The *Sapling pool* uses significantly different cryptography to the *Orchard*
-  and *Ironwood* pools: it uses a pairing-friendly curve, BLS12-381, with the
-  Groth16 proving system. It is reasonable to believe that there might be
-  attacks against pairing-friendly curves, or proving systems that use them,
-  that do not apply to *Orchard* or *Ironwood*. The possibility of such attacks
-  is sufficient reason to consider early closure of the *Sapling pool*, in
-  particular, to note creation. [^zakura-sapling]
-- It may be necessary to act at short notice. A network upgrade can take
-  significant time to prepare; a pure restriction of the consensus rules can be
-  enforced sooner.
-- The change affects migration out of both pools (see [Effect on migration]).
-  The earlier it is announced, the more funds can be prepared or migrated
-  before it takes effect.
 
 
 # Privacy Implications
@@ -483,6 +433,78 @@ omitted when there is no effective height. For example:
 
 # Rationale
 
+## Rationale for defining closure by what can be spent
+
+It is not enough for a note created after the closure to have zero value, even
+if a circuit enforces that. What the circuit constrains is its witness. For the
+note commitment to bind that witness, the commitment scheme must be binding and
+the proving system must be knowledge sound. Neither holds for the old protocol
+against an adversary that can compute discrete logarithms. The recovery
+statements are designed so that both hold against such an adversary, but the
+note that they accept for a commitment could then be a different one, with
+another value. So a note created after the closure must not be spendable at all,
+whatever its value. The argument is given in more detail in [^pqzcash-closing].
+
+The rules of this proposal ensure that no note created after the closure can be
+spent. In the *Sapling pool* no such note exists, because Sapling Output
+descriptions are disallowed outright. In the *Orchard pool*, the rule on anchors
+means that no transaction can refer to a tree that contains such a note.
+
+## Rationale for relying on the record after closure
+
+An adversary who obtains an attack after the closure cannot reinterpret a note
+that is already in the record. Note commitments are not binding against such an
+adversary, so the statements do not rely on the commitment alone. They require
+it to be consistent with the commitment computed deterministically from the note
+plaintext, which is decrypted from the ciphertext at the same leaf with the
+corresponding incoming viewing key.
+
+After the closure the bytes at each leaf are fixed, so the incoming viewing key
+is the only input to that computation left for the adversary to choose. To
+reinterpret a note, they would need to find another key under which the
+ciphertext decrypts to a plaintext that is consistent with the same note
+commitment. That is infeasible if the first block of the ChaCha20 keystream
+behaves as a random function of the shared key, even though the commitment
+scheme itself is not post-quantum. This argument is not excluded for an
+adversary able to compute discrete logarithms. [^pqzcash-sapling]
+[^pqzcash-orchard]
+
+## Rationale for closing early
+
+The main argument is given in [Why this should be done early]: the earlier the
+closure, the more convincing the assumption that the record is sound. This
+section gives the other reasons.
+
+Closure limits the harm that an attack can do before spends are turned off.
+While notes can be created, an adversary can pay others inside the pool with
+counterfeit notes. The total of such claims is not limited by the pool's
+balance, and those who accept them bear the loss. After closure, the only way to
+extract value is to withdraw it, and withdrawals are limited by the pool
+balance.
+
+Early closure is practical because it does not stop holders from spending. It
+reduces privacy (see [Privacy Implications]) and it requires wallets to be
+updated, but no funds are locked by the consensus rules. It can therefore be
+done ahead of any stronger measure.
+
+Four further considerations favour acting early.
+
+- A fixed tree makes a recovery mechanism simpler and cheaper than one that has
+  to follow a growing tree.
+- The *Sapling pool* uses significantly different cryptography to the *Orchard*
+  and *Ironwood* pools: it uses a pairing-friendly curve, BLS12-381, with the
+  Groth16 proving system. It is reasonable to believe that there might be
+  attacks against pairing-friendly curves, or proving systems that use them,
+  that do not apply to *Orchard* or *Ironwood*. The possibility of such attacks
+  is sufficient reason to consider early closure of the *Sapling pool*, in
+  particular, to note creation. [^zakura-sapling]
+- It may be necessary to act at short notice. A network upgrade can take
+  significant time to prepare; a pure restriction of the consensus rules can be
+  enforced sooner.
+- The change affects migration out of both pools (see [Effect on migration]).
+  The earlier it is announced, the more funds can be prepared or migrated
+  before it takes effect.
+
 ## Rationale for closing these pools before the Ironwood pool
 
 This proposal closes the *Sapling pool* and the *Orchard pool* and leaves the
@@ -606,11 +628,10 @@ $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$ onward unspendable, and
 so it is as much a part of closing the pool as the rule on `enableOutputs`. A
 note commitment continues to be appended to the Orchard note commitment tree for
 every Action, because a soft fork cannot change that. Each is a commitment to a
-note of zero value, but that is not enough: a spend under the Orchard protocol
-proves an opening of a commitment, and an adversary with an attack could open
-one of these as a note of another value. Restricting anchors to treestates from
-before $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$ means that no
-transaction can spend any of them.
+note of zero value, which is not enough (see [Rationale for defining closure by
+what can be spent]). Restricting anchors to treestates from before
+$\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$ means that no transaction
+can spend any of them.
 
 It also means that a later mechanism can use, and if necessary rehash, the tree
 only up to the point of closure. Restricting which anchors are valid is itself a
