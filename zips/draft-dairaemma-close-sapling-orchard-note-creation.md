@@ -591,12 +591,12 @@ funds from leaving the *Orchard pool*.
 
 ## Rationale for the Orchard note commitment tree after closure
 
-With the rule on anchors in force, nothing in a transaction can distinguish a
-tree that continues to grow from one that stopped at closure. Only the root
-recorded in the chain history tree differs. So a network upgrade that closes the
-pool can stop appending note commitments at no cost, and nodes then do not need
-to maintain the tree's frontier. A soft fork cannot do so, because it cannot
-change how treestates are computed.
+The later states of the tree are used by consensus only for the root recorded in
+the chain history tree, as explained in [Rationale for the rule on
+*Orchard-pool* Actions]. So a network upgrade that closes the pool can stop
+appending note commitments at no cost, and nodes then do not need to maintain
+the tree's frontier. A soft fork cannot do so, because it cannot change how
+treestates are computed.
 
 After a soft fork, the tree is left to grow. A later upgrade that stopped it
 would need to discard the commitments appended since closure, or to keep them
