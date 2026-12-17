@@ -174,10 +174,17 @@ reduces privacy (see [Privacy Implications]) and it requires wallets to be
 updated, but no funds are locked by the consensus rules. It can therefore be
 done ahead of any stronger measure.
 
-Three further considerations favour acting early.
+Four further considerations favour acting early.
 
 - A fixed tree makes a recovery mechanism simpler and cheaper than one that has
   to follow a growing tree.
+- The *Sapling pool* uses significantly different cryptography to the *Orchard*
+  and *Ironwood* pools: it uses a pairing-friendly curve, BLS12-381, with the
+  Groth16 proving system. It is reasonable to believe that there might be
+  attacks against pairing-friendly curves, or proving systems that use them,
+  that do not apply to *Orchard* or *Ironwood*. The possibility of such attacks
+  is sufficient reason to consider early closure of the *Sapling pool*, in
+  particular, to note creation. [^zakura-sapling]
 - It may be necessary to act at short notice. A network upgrade can take
   significant time to prepare; a pure restriction of the consensus rules can be
   enforced sooner.
@@ -694,6 +701,8 @@ TBD.
 [^pqzcash-sapling]: [Post-Quantum Zcash: The SaplingToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/sapling-recovery.html)
 
 [^pqzcash-orchard]: [Post-Quantum Zcash: The OrchardToIronwood Statement](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/orchard-recovery.html)
+
+[^zakura-sapling]: [Zakura, 26 November, 2026. “Riemann is solved. Zcash adapts.” (repost to the Zcash Community Forum)](https://forum.zcashcommunity.com/t/riemann-is-solved-zcash-adapts/59672)
 
 [^draft-freeze]: [Draft ZIP: Emergency Freeze of Shielded Pools](https://github.com/zcash/zips/pull/1540)
 
