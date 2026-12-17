@@ -78,7 +78,7 @@ and measuring larger blocks also prepares the network for future shielded
 throughput once wallets can handle it privately and efficiently.
 
 Distributed measurements on Zakura and Zebra nodes show a mean reach 90% of
-1.1–1.6 seconds for 4 MB blocks over legacy TCP gossip. The larger limit
+1.14–1.56 seconds for 4 MB blocks over legacy TCP gossip. The larger limit
 therefore does not depend on a new block-propagation protocol. On an
 all-Zakura network, Zakura's BPv1 block propagation protocol cut the mean
 reach 90% to 0.23 seconds. [^bpv1]
@@ -221,12 +221,12 @@ historical proof-of-work orphan rate of 5.4% as its safety threshold.
 [^zip-0218]
 
 At 25-second spacing, the experiment below estimates orphan rates of
-2.5–3.8% for 4 MB blocks. At 20-second spacing, the estimates for mixed
-Zakura and Zebra networks rise to 3.9–4.8%. ZIP 223's 2 MB runs observed
-orphan rates up to 1.5 times ZIP 218's model at 20-second spacing.
+2.46–3.83% for 4 MB blocks. At 20-second spacing, the estimates for mixed
+Zakura and Zebra networks rise to 3.91–4.77%. ZIP 223's 2 MB runs observed
+orphan rates up to 1.49 times ZIP 218's model at 20-second spacing.
 [^zip-0223] If that gap holds at 4 MB, a mixed network at 20-second spacing
 would exceed the 5.4% threshold. For an all-Zakura network using BPv1, the
-models estimate 0.5–0.9% at either spacing. [^bpv1]
+models estimate 0.48–0.93% at either spacing. [^bpv1]
 
 ## Throughput and resource costs
 
@@ -316,8 +316,8 @@ observed blocks. The mean and max cover those 39 blocks.
 Zebra v8.0.0 and Zebra Andale performed about the same. Their 25-second arms
 had mean reach 90% of 1.534 s and 1.537 s.
 
-BPv1 cut the all-Zakura mean reach 90% by about 80%, from 1.14–1.18 s to
-0.23 s. The BPv1 and legacy campaigns used different hosts and Zakura
+BPv1 cut the all-Zakura mean reach 90% by 79.56–80.49%, from 1.138–1.176 s
+to 0.230–0.233 s. The BPv1 and legacy campaigns used different hosts and Zakura
 revisions, so this comparison does not isolate the protocol. In each BPv1
 arm, a Bangalore node was the 72nd to publish 39 of the 40 blocks.
 
@@ -331,13 +331,13 @@ verified tip at the 72nd node was 19.3–19.8 ms.
 ### Expected orphan rates
 
 A 40-block window cannot establish a long-run orphan rate. In the 20-second
-campaign, the Zakura arm saw 4 orphan blocks among 44 distinct tips: 9.1%, with
-a 95% Wilson interval of 3.6–21.2%. The mixed arm saw 1 among 41: 2.4%, with
-an interval of 0.4–12.6%. In the BPv1 campaign, the 25-second arm saw no orphan
-blocks among 40, with an interval of 0–8.8%. The 20-second arm saw 2 among 42:
-4.8%, with an interval of 1.3–15.8%. Its blocks arrived every 16.71 seconds on
-average. Both orphan blocks were mined about 0.15 seconds after the canonical
-block, before that block reached their miners. This proposal therefore
+campaign, the Zakura arm saw 4 orphan blocks among 44 distinct tips: 9.09%, with
+a 95% Wilson interval of 3.59–21.16%. The mixed arm saw 1 among 41: 2.44%, with
+an interval of 0.43–12.60%. In the BPv1 campaign, the 25-second arm saw no
+orphan blocks among 40, with an interval of 0.00–8.76%. The 20-second arm saw 2
+among 42: 4.76%, with an interval of 1.32–15.79%. Its blocks arrived every 16.71
+seconds on average. Both orphan blocks were mined about 0.15 seconds after the
+canonical block, before that block reached their miners. This proposal therefore
 estimates orphan rates with two models:
 
 1. **ZIP 218's model:** $p \approx 0.55 \times$ reach 90% $/ T$, using the
@@ -359,11 +359,11 @@ estimates orphan rates with two models:
 ZIP 223's 2 MB runs show how far ZIP 218's model can miss. [^zip-0223] At
 20-second spacing, its Zakura-only network observed an orphan rate of 2.83%.
 The model predicts 1.90% from that network's 0.69-second mean reach 90%, a
-gap of 1.5 times. At 25-second spacing, the observed rates were within
-1.1 times the model. If the 20-second gap holds at 4 MB, the mixed arms at
-20-second spacing would reach 6.3–6.4%. The legacy Zakura-only arms would
-reach 4.7–4.8%, and the BPv1 arms 0.9–1.0%. At the Poisson model's 1.1% rate
-for 16.71-second spacing, the BPv1 20-second arm had about an 8% chance of
+gap of 1.49 times. At 25-second spacing, the observed rates were within
+1.11 times the model. If the 20-second gap holds at 4 MB, the mixed arms at
+20-second spacing would reach 6.28–6.38%. The legacy Zakura-only arms would
+reach 4.66–4.82%, and the BPv1 arms 0.94–0.95%. At the Poisson model's 1.09%
+rate for 16.71-second spacing, the BPv1 20-second arm had a 7.67% chance of
 seeing two or more orphan blocks among 42.
 
 The test networks spread hash rate evenly across 80 miners. Mainnet
