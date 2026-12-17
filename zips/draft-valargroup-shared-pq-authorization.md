@@ -642,33 +642,31 @@ directly in a block.
 
 ### Transaction validation cost
 
-Under the default relay size limit, a consolidation can spend about 40
-single-key PQ coins individually or about 7,250 with sharing. The
-difference comes from the signature on each individual input. A node
-cannot assume that a transaction it receives contains those signatures.
+Without a signature on each input, a transaction can list many more coins
+for the same number of bytes. Under the default relay size limit, a
+consolidation can spend about 40 single-key PQ coins individually or about
+7,250 with sharing. A node looks up every coin that a transaction lists,
+and it does this work even when the transaction turns out to be invalid
+and pays no fee.
+
+Sharing does not increase this worst case. An individual PQ input whose
+script pushes the one-byte body `OP_TRUE` occupies 45 bytes, so a
+transaction under the relay size limit can list about 7,100 such inputs.
+A node cannot reject these inputs until it has looked up each coin and
+compared its commitment, so an attacker can already force about as many
+lookups without sharing. An input with an empty script is smaller, at 43
+bytes, but a node can reject it without looking up any coins.
 
 | Transaction | Inputs | Warm cache | Cold cache |
 |-------------|-------:|-----------:|-----------:|
-| Individual PQ, short scripts near the relay limit (estimate) | 7,100–7,400 | Unmeasured | Unmeasured |
+| Individual PQ, `OP_TRUE` scripts near the relay limit (estimate) | about 7,100 | Unmeasured | Unmeasured |
 | Shared, single key | 512 | 9 ms | 127 ms |
 | Shared, single key near the relay limit | 7,250 | 122 ms | 1.71 s |
 | Shared, single key near the block limit | 46,280 | 760 ms | 6.07 s |
 
-An individual PQ input with an empty script occupies 43 bytes. That script
-is invalid and a validator can reject it before looking up any coins.
-An input that pushes a one-byte `OP_TRUE` body occupies 45 bytes and can
-spend a coin committed to that body under variant 0. The first row
-estimates how many coins these encodings can name, ignoring the small
-amount of space needed for the rest of the transaction.
-A validator that resolves every coin before checking scripts may look up
-that many coins even if it ultimately rejects the transaction.
-
-The shared rows report medians of three runs on an Intel Xeon Platinum
-8358 using a standalone validator and five million synthetic unspent
-outputs in RocksDB. They include coin lookups and exclude database writes.
-With a cold cache, rejecting a 7,250-input shared transaction whose last
-coin had the wrong commitment took 1.70 seconds. The node does this
-work even though a rejected transaction pays no fee.
+The shared rows are medians of three runs on an Intel Xeon Platinum 8358,
+using a standalone validator and five million synthetic unspent outputs in
+RocksDB. They include coin lookups and exclude database writes.
 
 ### Block validation cost
 
