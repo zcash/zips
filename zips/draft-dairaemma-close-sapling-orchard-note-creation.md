@@ -50,9 +50,7 @@ in that pool's note commitment tree as of the block before that height. Spending
 from both pools remains possible.
 
 The change only restricts which transactions are valid. It can therefore be
-deployed either as part of a network upgrade, or as a soft fork. It is assumed
-to be deployed after NU8, at which the *Sapling pool* is closed to deposits by
-ZIP 219. [^zip-0219]
+deployed either as part of a network upgrade, or as a soft fork.
 
 
 # Motivation
