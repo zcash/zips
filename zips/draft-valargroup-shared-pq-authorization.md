@@ -37,7 +37,9 @@ recipients and include shielded bundles.
 The first input supplies the script and signatures. A validator checks
 every coin independently and executes the script once. Each signature
 commits to all transaction effects and every spent transparent coin.
-Multisignature policies retain their signing requirements.
+Shared authorization also covers multisignature (k-of-n threshold)
+scripts. Each required signer signs once for all inputs, so a k-of-n
+spend needs k signatures in total instead of k per input.
 
 Sharing can lower transaction fees for wallets that receive repeated
 payments at one address. The matching script commitments already link
@@ -156,12 +158,15 @@ and share only when several payments have already arrived at one address.
 * Bind each signature to all transaction effects and all spent transparent coins.
 * Bound verification work and account for every coin and every encoded byte.
 * Preserve individual authorization for every existing spending path.
-* Allow shared authorization in multisignature spending paths, with a
-  separate signature for each required signer.
+* Allow shared authorization for multisignature (k-of-n threshold) spends.
+  Each required signer signs once for all inputs, and the number of
+  required signers is the same as for a single input.
 
 # Non-requirements
 
-* Sharing signatures submitted from distinct keys.
+* Covering coins with different script commitments, such as coins sent to
+  different keys or to different thresholds, with one authorization. A
+  transaction that spends such coins uses individual authorization.
 * Sharing in transactions that mix legacy and PQ transparent inputs. Such
   transactions use individual authorization.
 * Specifying how partially created Zcash transactions (PCZTs) represent,
@@ -267,6 +272,22 @@ the first input under the variant 0 digest.
    and the final evaluation MUST succeed. A check given an empty signature
    is false without verification, as in ZIP 273, and does not satisfy this
    requirement. The result applies to all transparent inputs.
+
+## Multisignature spends
+
+The rules above apply to every body that ZIP 273 permits, including k-of-n
+threshold bodies written with `OP_CHECKPQSIGADD` [^zip-0273]. No
+additional rule applies to them.
+
+In a shared multisignature spend, each signing key signs the
+[Shared signature digest] once. The first input script supplies that
+signature as the argument for its key and an empty argument for each key
+that does not sign, as ZIP 273 specifies for a single input. A single evaluation of the
+body then checks the threshold for all transparent inputs, so a k-of-n
+spend requires k valid signatures for the whole transaction. Each of them
+commits to every input, so a signature cannot be reused in a transaction
+that spends a different set of coins. Test vector “Five inputs with a
+2-of-3 policy” shows an example.
 
 ## Verification and signature operation count
 
