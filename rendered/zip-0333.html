@@ -568,14 +568,28 @@ that receiver again without telling its user again.</p>
 MUST pay that change to the receiver of an internal key, except while the
 rules in <a href="#initialrestrictions">Initial restrictions</a> apply.</p>
 
-<p>A signer MUST NOT present an output to its user as change unless both of
-the following hold:</p>
+<p>A signer MUST NOT present a PQ output to its user as change unless both
+of the following hold:</p>
 
 <ul>
-<li>The signing request contains a key origin with scope 1 for the output.</li>
+<li>One of the following holds:
+
+<ul>
+<li>Except while the rules in <a href="#initialrestrictions">Initial restrictions</a> apply, the signing
+request contains a key origin with scope 1 for the output.</li>
+<li>While the rules in <a href="#initialrestrictions">Initial restrictions</a> apply, the transaction
+spends a previous PQ output with the same scheme and commitment as
+the output, and the signing request contains a key origin with
+scope 0 and key index 0 for that spent output.</li>
+</ul></li>
 <li>The signer derives a receiver from that key origin, and that receiver&#8217;s
 scheme and commitment equal the output&#8217;s scheme and commitment.</li>
 </ul>
+
+<p>A signer MAY defer the second check until after its user approves the
+transaction, for example once its seed is unlocked. It then MUST NOT
+release any signature for the transaction, or any part of one, until the
+check passes for every output that it presented as change.</p>
 
 <p>When a wallet creates a transaction that pays change to an internal key
 index, the wallet reserves that index. The index stays reserved until one
@@ -827,7 +841,14 @@ change receiver to the nodes that relayed it. A later payment to the same
 receiver then links two transactions, of which the block chain holds only
 one. A wallet therefore pays change to a released index without asking its
 user. A wallet never releases an external index, because another person may
-hold its receiver.
+hold its receiver.</p>
+
+<p>A signer can defer the check of the derived receiver because deriving a key
+needs its seed, which a hardware signer may unlock only once its user
+approves, and a regular-mode key can take more than 8 seconds to derive
+<a href="#fn:5" title="see footnote" class="footnote"><sup>5</sup></a>. A signer that already stores the public key can check before
+its user approves. Either way, a transaction in which the signer presented
+a payment to another party as change gets no signature.
 </details></p>
 
 <details>
@@ -860,9 +881,10 @@ for each new key.</p>
 <p>Under the rules in <a href="#initialrestrictions">Initial restrictions</a>, a wallet derives no internal
 key. The wallet pays change to an issued external receiver, so the wallet
 derives no new key for a transaction. A signing request then holds no key
-origin with <span class="math">\(\mathit{scope} \geq 1\kern-0.05em\textsf{,}\)</span> so the signer presents no output as
-change. The signer shows the change output as a payment to the account&#8217;s
-own external receiver.</p>
+origin with <span class="math">\(\mathit{scope} \geq 1\kern-0.05em\textsf{.}\)</span> <a href="#reservationofinternalkeyindices">Reservation of internal key indices</a>
+instead lets a signer present PQ change as change when the change pays the
+receiver of a spent PQ output at external key index 0. The signer derives
+that key anyway to sign the spent output.</p>
 
 <p>The cost of key generation also affects ordinary wallet synchronization.
 With a sliding window of size one, once a payment to external key index 0
@@ -916,7 +938,11 @@ regular-mode key can make <span class="math">\(2^{21}\)</span> signatures <a hre
 <li>Under <a href="#externalkeyindices">External key indices</a>, a wallet shows an issued receiver again
 only after its user has agreed once to the reuse of that receiver.</li>
 <li>A signer cannot tell change apart from a payment to its user&#8217;s own
-external receiver.</li>
+external receiver. When the transaction spends a PQ output paid to
+external key index 0, a deliberate payment to that receiver shows as
+change. When it spends none, for example when it spends only legacy
+transparent or shielded funds, the change shows as a payment to the
+user&#8217;s own receiver.</li>
 <li>A watch-only wallet with the account&#8217;s PQ list sees the account&#8217;s
 change.</li>
 </ul>
