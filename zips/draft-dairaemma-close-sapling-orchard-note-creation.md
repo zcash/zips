@@ -82,11 +82,19 @@ in it that can be spent was created before the closure. An adversary would
 therefore have needed an attack *before the closure* in order to create a note
 that does not correspond to issued funds.
 
-It is not enough for a note created after the closure to have zero value. A
-spend under the old protocol proves an opening of the note's commitment, and an
-adversary with an attack could open that commitment as a note of another value.
-So such a note must not be spendable at all. The argument is given in more
-detail in [^pqzcash-closing].
+It is not enough for a note created after the closure to have zero value, even
+if a circuit enforces that. What the circuit constrains is its witness. For the
+note commitment to bind that witness, the commitment scheme must be binding and
+the proving system must be knowledge sound. Neither holds for the old protocol
+against an adversary that can compute discrete logarithms. The recovery
+statements are designed so that both hold against such an adversary, but the
+note that they accept for a commitment could then be a different one, with
+another value. So a note created after the closure must not be spendable at all,
+whatever its value. The argument is given in more detail in [^pqzcash-closing].
+
+The rules of this proposal ensure that. Sapling Output descriptions are
+disallowed outright. For the *Orchard pool*, the rule on anchors ensures that no
+transaction can refer to a note created after the closure.
 
 Second, an adversary who obtains an attack later cannot reinterpret a note that
 is already in the record. Note commitments are not binding against such an
@@ -130,13 +138,6 @@ Deposits were disabled for the *Sprout pool* at Canopy [^zip-0211], for the
 [^zip-0219]. That limits the value at risk, since the pool's chain value pool
 balance can then only fall. [^zip-0209] It does not give the first condition
 for the record, because transfers within the pool still create notes.
-
-Nor is it enough for a circuit to enforce that the notes created have zero
-value. The soundness of the proof system cannot be relied on against an
-adversary that can compute discrete logarithms. The rules of this proposal do
-not depend on it. Sapling Output descriptions are disallowed outright. For the
-*Orchard pool*, the rule on anchors ensures that no transaction can refer to a
-note created after the closure, whatever its value.
 
 ## Why this should be done early
 
