@@ -1132,6 +1132,11 @@ suggest having that diagram open in another window to refer to it.</p>
 <p>Define <span class="math">\(\mathsf{H}^{\mathsf{rivk\_ext}}_{\mathsf{qk}}(\mathsf{ak}, \mathsf{nk}) = \mathsf{ToScalar^{Orchard}}\big(\mathsf{PRF^{expand}_{qk}}\big([\mathtt{0x0D}] \,||\, \mathsf{I2LEOSP}_{256}(\mathsf{ak}) \,||\, \mathsf{I2LEOSP}_{256}(\mathsf{nk})\kern-0.1em\big)\kern-0.15em\big)\kern-0.05em\textsf{.}\)</span></p>
 </blockquote>
 
+<p>This ZIP writes <span class="math">\(\mathsf{H^{rivk\_legacy}}\)</span> for the function that § 4.2.3 calls
+<span class="math">\(\mathsf{H^{rivk}}\)</span> <a href="#fn:15" title="see footnote" class="footnote"><sup>15</sup></a>, which derives
+<span class="math">\(\mathsf{rivk}\)</span> from <span class="math">\(\mathsf{sk}\)</span> when <span class="math">\(\mathsf{use\_qsk}\)</span> is false:
+<span class="math">\(\mathsf{H^{rivk\_legacy}}(\mathsf{sk}) = \mathsf{ToScalar^{Orchard}}\big(\mathsf{PRF^{expand}_{sk}}([\mathtt{0x08}])\kern-0.1em\big)\kern-0.05em\textsf{.}\)</span></p>
+
 <p>Import this definition from ZIP 32 <a href="#fn:12" title="see footnote" class="footnote"><sup>12</sup></a>:</p>
 
 <blockquote>
@@ -1212,7 +1217,7 @@ suggest having that diagram open in another window to refer to it.</p>
 \wedge\; \text{let } \mathsf{pk_d} = [\mathsf{ivk}]\, \mathsf{g_d} \vphantom{\big(}\\
 \wedge\; \text{let } \text{ψ} = \mathsf{H^{\text{ψ},Orchard}_{rseed}}(\underline{\text{ρ}}) \vphantom{\Big(}\\
 \wedge\; \text{let } \mathsf{noterepr} = \big(\mathsf{repr}_{\mathbb{P}}(\mathsf{g_d}), \mathsf{repr}_{\mathbb{P}}(\mathsf{pk_d}), \mathsf{v}, \underline{\text{ρ}}, \text{ψ}\big) \vphantom{\big(}\\
-\wedge\; \text{let } \mathsf{rcm} = \mathsf{H^{rcm,Orchard}_{rseed}}\big(\mathtt{0x03}, \mathsf{noterepr}\big) \vphantom{\Big(}\\
+\wedge\; \text{let } \mathsf{rcm} = \mathsf{H^{rcm,Orchard}_{rseed}}(\mathsf{noterepr}) \vphantom{\Big(}\\
 \wedge\; \text{let } \mathsf{cm} = \mathsf{NoteCommit^{Orchard}_{rcm}}(\mathsf{noterepr}) \vphantom{\big(}\\
 \wedge\; \mathsf{cm} \neq \bot \vphantom{\Big(}\\
 \wedge\; \text{let } \mathsf{cm}_x = \mathsf{Extract}_{\mathbb{P}}(\mathsf{cm}) \vphantom{\big(}\\
@@ -1238,8 +1243,23 @@ exclusive, it is possible to multiplex the same three compression function insta
 So, supporting &#8220;<span class="math">\(\mathsf{use\_qsk}\)</span>&#8221; in addition to &#8220;not <span class="math">\(\mathsf{use\_qsk}\)</span>&#8221; costs
 very little extra.</p>
 
-<p>All of the operations below need to be implemented with complete additions,
-even if they are incomplete in the current Orchard[ZSA] statement/circuit.</p>
+<p>In the Orchard-protocol circuits, some of the additions on the Pallas curve are implemented
+as incomplete additions. In most cases this was a proven-correct optimization, but in the
+case of Sinsemilla, it was justified on the basis that finding an exceptional case would yield
+a nontrivial discrete logarithm relation, which was assumed to be hard. Since the purpose
+of the Recovery Protocol is to defend against attacks that find discrete logarithms, its
+circuit implementation cannot make that assumption. That is:</p>
+
+<ul>
+<li>Sinsemilla MUST be implemented with exception-excluding additions. Note that this
+requires a particular order of operations: it is not valid to use optimizations that depend
+on associativity of curve addition (in the circuit constraints, in witness generation, or
+in implementations of Sinsemilla outside the circuit that are intended to match it),
+since that would affect which exceptional cases are hit.</li>
+<li>All other elliptic curve operations (scalar multiplications, the addition of <span class="math">\(\mathsf{cm}\)</span>
+in <span class="math">\(\mathsf{DeriveNullifier}\kern-0.05em\textsf{,}\)</span> etc.) MUST be implemented in a way that coincides with
+the corresponding abstract operation on all possible arguments.</li>
+</ul>
 
 <p>In <span class="math">\(\mathsf{SoK^{sk}}\)</span> and the main circuit:</p>
 
@@ -1299,9 +1319,9 @@ is proven under reasonable assumptions in <a href="#fn:34" id="fnref:34" title="
 <a href="#fn:36" id="fnref:36" title="see footnote" class="footnote"><sup>36</sup></a>.</p>
 </blockquote>
 
-<p>Note: when we rehash the commitment tree, we could include both <span class="math">\(\text{ρ}\)</span> and
-<span class="math">\(\mathsf{cm}_x\)</span> for each note (i.e. what is currently the leaf layer becomes
-<span class="math">\(\mathsf{MerkleCRH}(\text{ρ}, \mathsf{cm}_x)\)</span> where <span class="math">\(\mathsf{MerkleCRH}\)</span>
+<p>Note: when we rehash the commitment tree, we could include both <span class="math">\(\mathsf{cm}_x\)</span> and
+<span class="math">\(\text{ρ}\)</span> for each note (i.e. what is currently the leaf layer becomes
+<span class="math">\(\mathsf{MerkleCRH}(\mathsf{cm}_x, \text{ρ})\)</span> where <span class="math">\(\mathsf{MerkleCRH}\)</span>
 is collapsing). This change might not be necessary; it just removes potential
 complications due to duplicate commitments for the same note.</p>
 
@@ -1461,8 +1481,7 @@ yields a nontrivial discrete logarithm relation.&#8221; and
 relation, we can argue that it is safe to use incomplete additions when
 computing Sinsemilla inside a circuit.&#8221;) is not applicable when it is
 necessary to defend against a discrete-logarithm-breaking or quantum adversary.
-Therefore, the post-quantum <a href="#proposedrecoverystatement">Recovery Statement</a>
-will need to use complete curve additions to implement Sinsemilla.</p>
+See <a href="#cost">Cost</a> above for a discussion of allowed implementations.</p>
 
 <h3 id="securityargumentforkeybinding"><span class="section-heading">Security argument for key binding</span><span class="section-anchor"> <a rel="bookmark" href="#securityargumentforkeybinding"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h3>
 
