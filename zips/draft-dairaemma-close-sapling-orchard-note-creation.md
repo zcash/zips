@@ -158,10 +158,9 @@ recovery at all, because it could help the adversary to extract the proceeds of
 their attack. Legitimate holders would bear the cost of that.
 
 It is contestable to assume that no adversary had a particular attack before a
-given time. The earlier that time is, and the longer before any evidence of an
-attack, the more convincing the assumption. This motivates closing a pool to
-note creation even before a risk assessment favours preventing withdrawals from
-it.
+given time. The earlier that time is, the more convincing the assumption. This
+motivates closing a pool to note creation even before a risk assessment favours
+preventing withdrawals from it.
 
 Closure also limits the harm that an attack can do before spends are turned
 off. While notes can be created, an adversary can pay others inside the pool
