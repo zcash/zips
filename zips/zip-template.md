@@ -27,12 +27,10 @@ The term "full validator" in this document is to be interpreted as defined in §
 The terms below are to be interpreted as follows:
 
 {Term to be defined}
-
-: {Definition.}
+:   {Definition.}
 
 {Another term}
-
-: {Definition.}
+:   {Definition.}
 
 
 # Abstract
@@ -52,12 +50,12 @@ The terms below are to be interpreted as follows:
 
 # Specification
 
-<details>
-<summary>
-{details heading}
-</summary>
+### Rationale for {subject}
 
-{ details body }
+<details>
+<summary>Click to show/hide</summary>
+
+{ rationale body }
 </details>
 <br/>
 
