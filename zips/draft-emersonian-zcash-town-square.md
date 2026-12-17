@@ -292,12 +292,10 @@ The following are not Announcements:
 A post in a semi-public channel (such as a Discord or Telegram channel that
 anyone may join) is public for the purposes of this definition.
 
-<details>
-<summary>
-
 ### Rationale for the definition of Announcement
 
-</summary>
+<details>
+<summary>Click to show/hide</summary>
 
 The definition is written as a list of subject matters, rather than a test of
 importance, so that a third party can apply it without judging how significant
@@ -462,12 +460,10 @@ or FPF is itself the Covered Organization concerned, it MUST NOT take part in
 that decision; the decision is instead made by the remaining Key-Holder
 Organizations, or, for FPF, by the ZCG Committee.
 
-<details>
-<summary>
-
 ### Rationale for enforcement through funding
 
-</summary>
+<details>
+<summary>Click to show/hide</summary>
 
 A Process ZIP cannot compel anyone to do anything except through the
 obligations and processes that the community already controls. For funded

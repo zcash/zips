@@ -50,12 +50,12 @@ The terms below are to be interpreted as follows:
 
 # Specification
 
-<details>
-<summary>
-{details heading}
-</summary>
+### Rationale for {subject}
 
-{ details body }
+<details>
+<summary>Click to show/hide</summary>
+
+{ rationale body }
 </details>
 <br/>
 
