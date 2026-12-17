@@ -11,8 +11,9 @@
 
 # Terminology
 
-The key words "MUST" and "MUST NOT" in this document are to be interpreted as
-described in BCP 14 [^BCP14] when, and only when, they appear in all capitals.
+The key words "MUST", "MUST NOT", and "SHOULD" in this document are to be
+interpreted as described in BCP 14 [^BCP14] when, and only when, they appear in
+all capitals.
 
 The term "network upgrade" in this document is to be interpreted as described
 in ZIP 200. [^zip-0200]
@@ -438,6 +439,36 @@ If those rules are deployed as a soft fork, the note commitments continue to be
 appended. This proposal does not specify any later change to that.
 
 
+## Configuration and RPC names
+
+This section applies if this proposal is deployed as a soft fork, by the
+mechanism described in [Deployment]. [^draft-freeze-other-rules-deployed-by-this-mechanism]
+In that case
+$\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$ is $\bot$ on each network until
+a height is built into a release or configured, and the rules of
+[Consensus rules] are its deployed rules in the sense of that mechanism.
+
+In a TOML configuration file, the configured height SHOULD be given by the key
+`sapling_and_orchard_closed_to_note_creation_height` in the `consensus` table,
+as a block height. For example:
+
+```toml
+[consensus]
+sapling_and_orchard_closed_to_note_creation_height = 4000000
+```
+
+A full validator SHOULD report its effective height in a field
+`saplingAndOrchardClosedToNoteCreation` in the result of the `getblockchaininfo`
+RPC method. The value of the field is an object with two members: `height`, the
+effective height as a number, and `source`, which is `"builtin"` for a height
+built into the software and `"configured"` for a configured one. The field is
+omitted when there is no effective height. For example:
+
+```json
+"saplingAndOrchardClosedToNoteCreation": { "height": 4000000, "source": "configured" }
+```
+
+
 # Rationale
 
 ## Rationale for closing these pools before the Ironwood pool
@@ -581,6 +612,15 @@ No corresponding rule is needed for Sapling anchors. The Sapling note commitment
 tree does not change from *Sapling* and *Orchard* closure onward, so every
 Sapling anchor that is valid then already refers to a tree from before
 $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$.
+
+
+## Rationale for configuration and RPC names
+
+The names follow those that the draft for an emergency freeze gives for freeze
+heights [^draft-freeze], so that operators configure and check a closure in the
+way that they would a freeze. The key is not in that draft's table of freeze
+heights, because closure is not a freeze: spending from both pools remains
+possible.
 
 
 # Deployment
