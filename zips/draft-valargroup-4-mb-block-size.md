@@ -220,13 +220,13 @@ The authors chose 4 MB to double the byte budget. ZIP 218 uses Ethereum's
 historical proof-of-work orphan rate of 5.4% as its safety threshold.
 [^zip-0218]
 
-At 25-second spacing, the experiment below estimates orphan rates of
-2.46–3.83% for 4 MB blocks. At 20-second spacing, the estimates for mixed
-Zakura and Zebra networks rise to 3.91–4.77%. ZIP 223's 2 MB runs observed
-orphan rates up to 1.49 times ZIP 218's model at 20-second spacing.
-[^zip-0223] If that gap holds at 4 MB, a mixed network at 20-second spacing
-would exceed the 5.4% threshold. For an all-Zakura network using BPv1, the
-models estimate 0.48–0.93% at either spacing. [^bpv1]
+For 4 MB blocks over legacy TCP gossip, ZIP 218's model estimates orphan
+rates of 2.50–3.38% at 25-second spacing. At 20-second spacing, it estimates
+3.24% for an all-Zakura network and 4.28% for a mixed Zakura and Zebra
+network. ZIP 223's 2 MB runs observed 1.49 times the model's orphan rate at
+20-second spacing. [^zip-0223] If that gap holds at 4 MB, the mixed network
+would reach 6.38%, above the 5.4% threshold. With Zakura's BPv1, the model
+estimates 0.51% at 25 seconds and 0.63% at 20 seconds. [^bpv1]
 
 ## Throughput and resource costs
 
@@ -293,78 +293,42 @@ Bonsai transactions about 3 ms slower than one of these filler blocks.
 [^zip-0274] Every time below that includes block verification adds 3 ms for
 that.
 
-### Reach 90%
+### Reach 90% and orphan rates
 
-The table gives each arm's reach 90%, with nearest-rank percentiles over its
-40 scored blocks:
+The table gives each arm's reach 90% over its 40 scored blocks. Its last
+column applies ZIP 218's model, $p \approx 0.55 \times$ reach 90% $/ T$, to
+the mean reach 90% at the arm's target spacing $T$. [^zip-0218]
 
-| Campaign | Network (80 nodes) | Mean spacing | Median | Mean | P90 | P95 | Max | Reached 72 |
-|----------|--------------------|--------------|--------|------|-----|-----|-----|------------|
-| Legacy 25 s | 80 Zakura | 25.17 s | 1.118 s | 1.138 s | 1.387 s | 1.525 s | 2.070 s | 40/40 |
-| Legacy 25 s | 40 Zakura + 40 Zebra v8.0.0 | 29.32 s | 1.421 s | 1.534 s | 2.028 s | 2.389 s | 2.737 s | 40/40 |
-| Legacy 25 s | 40 Zakura + 40 Zebra Andale | 21.69 s | 1.479 s | 1.537 s | 2.027 s | 2.279 s | 2.403 s | 40/40 |
-| Legacy 20 s | 80 Zakura | 19.99 s | 1.138 s | 1.176 s | 1.387 s | 1.516 s | 1.948 s | 40/40 |
-| Legacy 20 s | 40 Zakura + 40 Zebra v8.0.0 | 19.20 s | 1.576 s | 1.556 s\* | 2.103 s | 2.515 s | 2.693 s\* | 39/40 |
-| BPv1 25 s | 80 Zakura | 28.47 s | 0.221 s | 0.233 s | 0.279 s | 0.281 s | 0.284 s | 40/40 |
-| BPv1 20 s | 80 Zakura | 16.71 s | 0.218 s | 0.230 s | 0.282 s | 0.282 s | 0.287 s | 40/40 |
+| Campaign | Network (80 nodes) | Mean spacing | Median | Mean | P95 | ZIP 218 model |
+|----------|--------------------|--------------|--------|------|-----|---------------|
+| Legacy 25 s | 80 Zakura | 25.17 s | 1.118 s | 1.138 s | 1.525 s | 2.50% |
+| Legacy 25 s | 40 Zakura + 40 Zebra v8.0.0 | 29.32 s | 1.421 s | 1.534 s | 2.389 s | 3.37% |
+| Legacy 25 s | 40 Zakura + 40 Zebra Andale | 21.69 s | 1.479 s | 1.537 s | 2.279 s | 3.38% |
+| Legacy 20 s | 80 Zakura | 19.99 s | 1.138 s | 1.176 s | 1.516 s | 3.24% |
+| Legacy 20 s | 40 Zakura + 40 Zebra v8.0.0 | 19.20 s | 1.576 s | 1.556 s\* | 2.515 s | 4.28% |
+| BPv1 25 s | 80 Zakura | 28.47 s | 0.221 s | 0.233 s | 0.281 s | 0.51% |
+| BPv1 20 s | 80 Zakura | 16.71 s | 0.218 s | 0.230 s | 0.282 s | 0.63% |
 
 \* In the 20 s mixed arm, only 66 nodes published the block at height 649.
 The other 14 adopted a competing block at that height and then the canonical
-block at height 650. The median, P90, and P95 rank this miss after the 39
-observed blocks. The mean and max cover those 39 blocks.
+block at height 650. The median and P95 rank this miss after the 39 observed
+blocks. The mean covers those 39 blocks.
 
-Zebra v8.0.0 and Zebra Andale performed about the same. Their 25-second arms
-had mean reach 90% of 1.534 s and 1.537 s.
+Zebra v8.0.0 and Zebra Andale performed about the same. The BPv1 and legacy
+campaigns used different hosts and Zakura revisions, so their comparison does
+not isolate the protocol. At the 72nd node, almost all of the delay came
+before the full block body arrived. Verification from body to verified tip
+took 18.0–25.0 ms at the median in every arm.
 
-BPv1 cut the all-Zakura mean reach 90% by 79.56–80.49%, from 1.138–1.176 s
-to 0.230–0.233 s. The BPv1 and legacy campaigns used different hosts and Zakura
-revisions, so this comparison does not isolate the protocol. In each BPv1
-arm, a Bangalore node was the 72nd to publish 39 of the 40 blocks.
-
-At the 72nd node, almost all of the delay came before the full block body
-arrived. The median time from solution to body was 1.097–1.556 s. The median
-time from body to verified tip was 18.0–19.2 ms in the Zakura and
-Zebra v8.0.0 arms. In the Zebra Andale arm, it was 25.0 ms at the median and
-139 ms at P95. In the BPv1 arms, the median time from body assembly to
-verified tip at the 72nd node was 19.3–19.8 ms.
-
-### Expected orphan rates
-
-A 40-block window cannot establish a long-run orphan rate. In the 20-second
-campaign, the Zakura arm saw 4 orphan blocks among 44 distinct tips: 9.09%, with
-a 95% Wilson interval of 3.59–21.16%. The mixed arm saw 1 among 41: 2.44%, with
-an interval of 0.43–12.60%. In the BPv1 campaign, the 25-second arm saw no
-orphan blocks among 40, with an interval of 0.00–8.76%. The 20-second arm saw 2
-among 42: 4.76%, with an interval of 1.32–15.79%. Its blocks arrived every 16.71
-seconds on average. Both orphan blocks were mined about 0.15 seconds after the
-canonical block, before that block reached their miners. This proposal therefore
-estimates orphan rates with two models:
-
-1. **ZIP 218's model:** $p \approx 0.55 \times$ reach 90% $/ T$, using the
-   median and mean reach 90%. [^zip-0218]
-2. **Poisson model:** $p = 1 - e^{-\tau / T}$. Here $\tau$ is the mean time
-   from solution to verified tip across all nodes. This model assumes equal
-   hash rate per node.
-
-| Campaign | Network | Mean $\tau$ | Orphan rate at 25 s (ZIP 218 / Poisson) | Orphan rate at 20 s (ZIP 218 / Poisson) |
-|----------|---------|-------------|-----------------------------------------|-----------------------------------------|
-| Legacy 25 s | 80 Zakura | 0.663 s | 2.46–2.50% / 2.62% | 3.07–3.13% / 3.26% |
-| Legacy 25 s | 40 Zakura + 40 Zebra v8.0.0 | 0.846 s | 3.13–3.37% / 3.33% | 3.91–4.22% / 4.14% |
-| Legacy 25 s | 40 Zakura + 40 Zebra Andale | 0.978 s | 3.25–3.38% / 3.83% | 4.07–4.23% / 4.77% |
-| Legacy 20 s | 80 Zakura | 0.676 s | 2.50–2.59% / 2.67% | 3.13–3.24% / 3.32% |
-| Legacy 20 s | 40 Zakura + 40 Zebra v8.0.0 | 0.838 s | 3.42–3.47% / 3.30% | 4.28–4.33% / 4.10% |
-| BPv1 25 s | 80 Zakura | 0.186 s | 0.49–0.51% / 0.74% | 0.61–0.64% / 0.93% |
-| BPv1 20 s | 80 Zakura | 0.183 s | 0.48–0.50% / 0.73% | 0.60–0.63% / 0.91% |
+A 40-block window cannot establish a long-run orphan rate. The 20-second arms
+saw 4 orphan blocks among 44 (legacy, all Zakura), 1 among 41 (legacy, mixed)
+and 2 among 42 (BPv1). The BPv1 25-second arm saw none among 40.
 
 ZIP 223's 2 MB runs show how far ZIP 218's model can miss. [^zip-0223] At
 20-second spacing, its Zakura-only network observed an orphan rate of 2.83%.
 The model predicts 1.90% from that network's 0.69-second mean reach 90%, a
-gap of 1.49 times. At 25-second spacing, the observed rates were within
-1.11 times the model. If the 20-second gap holds at 4 MB, the mixed arms at
-20-second spacing would reach 6.28–6.38%. The legacy Zakura-only arms would
-reach 4.66–4.82%, and the BPv1 arms 0.94–0.95%. At the Poisson model's 1.09%
-rate for 16.71-second spacing, the BPv1 20-second arm had a 7.67% chance of
-seeing two or more orphan blocks among 42.
+gap of 1.49 times. If that gap holds at 4 MB, the mixed network at 20-second
+spacing would reach 6.38%.
 
 The test networks spread hash rate evenly across 80 miners. Mainnet
 concentrates hash rate in mining pools. As ZIP 218 notes for its devnet, an
@@ -378,11 +342,9 @@ carry most blocks between miners. Each BPv1 node also connected directly to
 every other node. Mainnet nodes connect to a subset of the network, so BPv1
 there could take longer.
 
-**Limitations and TODO:** Each of the 280 scored blocks held a coinbase and
-18–28 large transparent filler transactions. None held shielded actions.
-With the Bonsai adjustment, verification at the 72nd node took 18–25 ms at the
-median. A full shielded action budget or many small transparent transactions
-would take longer. Before advancing to Proposed status, repeat the campaigns
+**Limitations and TODO:** No scored block held shielded actions. A full
+shielded action budget or many small transparent transactions would take
+longer to verify. Before advancing to Proposed status, repeat the campaigns
 with blocks that fill the Ironwood action limit in force and fill the
 remaining bytes with Bonsai transactions. [^zip-0274] Measure orphan rates
 over hundreds of blocks at each target spacing.
@@ -414,7 +376,7 @@ activation heights, consensus branch IDs, and the new protocol version.
 This proposal can activate with a separately specified spacing change, but
 does not require a 20-second target. Activation alongside ZIP 223's
 20-second spacing depends on the Bonsai and Ironwood runs that the
-'Expected orphan rates' section calls for. [^zip-0223]
+'Reach 90% and orphan rates' section calls for. [^zip-0223]
 
 Before advancing to Proposed status, publish reproducible experiment inputs
 and resolve the deployment assignments. Validate the byte and computational
