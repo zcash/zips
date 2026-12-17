@@ -381,7 +381,8 @@ Add the following non-normative notes:
   the *Sapling pool* is subsumed from block height
   $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$ onward.
 - ZIP 221 [^zip-0221]: the format of chain history tree nodes is unchanged, and
-  so are the definitions of their fields. The values recorded change as follows.
+  so are the definitions of their fields. The following non-normative notes
+  describe the effect on the values recorded.
     - From block height $\mathsf{SaplingAndOrchardClosedToNoteCreationHeight}$
       onward, `hashEarliestSaplingRoot` and `hashLatestSaplingRoot` in every
       leaf node are the root of the Sapling note commitment tree at closure.
