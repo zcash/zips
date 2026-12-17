@@ -223,13 +223,11 @@ This proposal reveals nothing about notes that remain in either pool.
   blocks, any signature hash, or how treestates are computed.
 - No transaction from that height depends on the state of either pool's note
   commitment tree after the block before that height.
-- Funds in either pool can still be spent.
+- The proposal does not prevent funds in either pool from being spent.
 
 
 # Non-requirements
 
-- This proposal does not prevent spending from either the *Sapling pool* or the
-  *Orchard pool*.
 - This proposal does not by itself define a mechanism by which funds in either
   pool can be recovered once the protocols currently used to spend them can no
   longer be relied on.
