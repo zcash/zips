@@ -487,10 +487,8 @@ reduces privacy (see [Privacy Implications]) and it requires wallets to be
 updated, but no funds are locked by the consensus rules. It can therefore be
 done ahead of any stronger measure.
 
-Four further considerations favour acting early.
+Three further considerations favour acting early.
 
-- A fixed tree makes a recovery mechanism simpler and cheaper than one that has
-  to follow a growing tree.
 - The *Sapling pool* uses significantly different cryptography to the *Orchard*
   and *Ironwood* pools: it uses a pairing-friendly curve, BLS12-381, with the
   Groth16 proving system. It is reasonable to believe that there might be
