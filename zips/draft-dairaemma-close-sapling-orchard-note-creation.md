@@ -195,21 +195,21 @@ Four further considerations favour acting early.
 
 # Privacy Implications
 
-After this change, a transaction that spends notes from the *Sapling pool* or
-the *Orchard pool* cannot create change in that pool. Its balancing value for
-the pool is then the total value of the notes it spends there, and is public.
-If it spends a single note, it reveals that note's value.
+After activation of this proposal, a transaction that spends notes from the
+*Sapling pool* or the *Orchard pool* cannot create change in that pool. Its
+balancing value for the pool is then the total value of the notes it spends
+there, and is public. If it spends a single note, it reveals that note's value.
 
-Holders who move funds out of either pool after the change, and especially many
-holders doing so in a short period, may be easier to identify from the amounts
-and timing of their transactions. Similar considerations were discussed for
-migration from Sprout to Sapling in ZIP 308 [^zip-0308], and are addressed for
-these pools by ZIP 318 [^zip-0318]; see [Effect on migration].
+Holders who move funds out of either pool after its activation, and especially
+many holders doing so in a short period, may be easier to identify from the
+amounts and timing of their transactions. Similar considerations were discussed
+for migration from Sprout to Sapling in ZIP 308 [^zip-0308], and are addressed
+for these pools by ZIP 318 [^zip-0318]; see [Effect on migration].
 
-Holders who prepare or move their funds before this change takes effect can
+Holders who prepare or move their funds before this proposal takes effect can
 still use change outputs when doing so.
 
-The change reveals nothing about notes that remain in either pool.
+This proposal reveals nothing about notes that remain in either pool.
 
 
 # Requirements
