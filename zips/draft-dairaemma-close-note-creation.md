@@ -30,10 +30,16 @@ that operate on them. [^zip-0258]
 
 NU8 refers to the network upgrade specified in ZIP 280. [^zip-0280]
 
-A pool is "closed to note creation" from a given block height if no note created
-in that pool by a block at or after that height can be spent, and any such note
-that is created is treated as zero value for the purpose of balancing
-transactions.
+A pool is "closed to note creation" from a given block height if:
+
+- no note created in that pool by a block at or after that height, using the
+  shielded protocol in effect for the pool at that height, can ever be spent;
+  and
+- any such note that is created is treated as zero value for the purpose of
+  transaction balance.
+
+This does not prevent a later network upgrade from deploying another protocol
+that creates notes in the same pool.
 
 
 # Abstract
@@ -167,8 +173,8 @@ This proposal reveals nothing about notes that remain in either pool.
 # Requirements
 
 - A note created in a pool, at or after the block height from which that pool is
-  closed to note creation, cannot be spent, and has zero value for the purpose
-  of balancing transactions.
+  closed to note creation, cannot ever be spent, and has zero value for the
+  purpose of transaction balance.
 - Each pool can be closed independently, and at its own height.
 - Every block that is valid after the change would also have been valid before
   it, so that the change can be deployed as a soft fork.
