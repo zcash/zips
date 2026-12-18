@@ -883,26 +883,15 @@ record is `01 01 00`. Two signatures suffice in place of ten.
 
 # Reference Implementation
 
-Draft implementations exist and are not merged. They use the provisional
-variant byte and a placeholder NU9 branch ID on test networks only.
-The following revisions of
-[Common](https://github.com/zakura-core/common/tree/0901e0cc0980564f33d291ffd58cc26658dbd35c),
-[Zakura](https://github.com/zakura-core/zakura/tree/d7d5b5294bae08e00471103d9d81606fefa6d364)
-and the [wallet libraries](https://github.com/zakura-core/wallet-libraries/tree/bcfb27cecb29ef60cd37612e157620d0e5cd0a70)
-still enforce an earlier draft's 512-input limit. They need to accept
-larger shared spends that satisfy this specification.
-
-* [Common](https://github.com/zakura-core/common/pull/924) encodes the
-  records, verifies the script, and builds and signs shared spends.
-  [Revision `0901e0cc`](https://github.com/zakura-core/common/blob/0901e0cc0980564f33d291ffd58cc26658dbd35c/crates/zcash_primitives/src/transaction/sighash_v7.rs#L203-L211)
-  hashes the 67 bytes of [Shared signature digest] and produces no shared
-  digest for a transaction with legacy transparent inputs. Its fee rule
-  counts each later shared input at the legacy rate.
-* [Zakura](https://github.com/zakura-core/zakura/pull/3032) enforces
-  activation, resolves the coins, accounts for one execution and applies
-  the same fee weighting to mempool admission and block templates.
-* [The wallet libraries](https://github.com/zakura-core/wallet-libraries/pull/608)
-  select the variant before quoting a fee and coordinate signing.
+* [Common](https://github.com/zakura-core/common/pull/924): the encoding,
+  the shared signature digest, script verification, fee weighting, and
+  building and signing shared spends.
+* [Zakura](https://github.com/zakura-core/zakura/pull/3032): activation,
+  coin lookup, the single script execution, and fee weighting for mempool
+  admission and block templates.
+* [Wallet libraries](https://github.com/zakura-core/wallet-libraries/pull/608):
+  choosing between shared and individual authorization, and coordinating
+  signing.
 
 # References
 
