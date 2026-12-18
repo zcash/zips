@@ -342,12 +342,8 @@ carry most blocks between miners. Each BPv1 node also connected directly to
 every other node. Mainnet nodes connect to a subset of the network, so BPv1
 there could take longer.
 
-**Limitations and TODO:** No scored block held shielded actions. A full
-shielded action budget or many small transparent transactions would take
-longer to verify. Before advancing to Proposed status, repeat the campaigns
-with blocks that fill the Ironwood action limit in force and fill the
-remaining bytes with Bonsai transactions. [^zip-0274] Measure orphan rates
-over hundreds of blocks at each target spacing.
+**Limitations and TODO:** Before advancing to Proposed status, measure orphan
+rates over hundreds of blocks at each target spacing.
 
 ## Computation and I/O benchmarks
 
@@ -374,9 +370,7 @@ others can reproduce the results.
 Deploy through a network upgrade after NU7. A deployment ZIP will assign
 activation heights, consensus branch IDs, and the new protocol version.
 This proposal can activate with a separately specified spacing change, but
-does not require a 20-second target. Activation alongside ZIP 223's
-20-second spacing depends on the Bonsai and Ironwood runs that the
-'Reach 90% and orphan rates' section calls for. [^zip-0223]
+does not require a 20-second target.
 
 Before advancing to Proposed status, publish reproducible experiment inputs
 and resolve the deployment assignments. Validate the byte and computational
