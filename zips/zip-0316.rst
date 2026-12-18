@@ -1920,13 +1920,13 @@ this kind of reuse across wallets requires coordinating issuance records.
 Usage of Outgoing Viewing Keys
 ------------------------------
 
-When a Sender constructs a transaction that creates Sapling or
-Orchard notes, it uses an outgoing viewing key, as described in
-[#protocol-saplingsend]_ and [#protocol-orchardsend]_, to encrypt
-an outgoing ciphertext. Decryption with the outgoing viewing key
-allows recovering the sent note plaintext, including destination
-address, amount, and memo. The intention is that this outgoing
-viewing key should be associated with the source of the funds.
+When a Sender creates a Sapling or Orchard note, it can use an outgoing
+viewing key to encrypt an outgoing ciphertext [#protocol-saplingsend]_
+[#protocol-orchardsend]_. This key lets its holder recover the sent note
+plaintext, including the destination address, amount and memo. The
+intention is to associate this key with the source of the funds. The
+Sender can also use $\mathsf{ovk} = \bot$, which disables recovery via
+the outgoing ciphertext [#protocol-note-encryption]_.
 
 However, the specification of which outgoing viewing key should
 be used is left somewhat open in [#protocol-saplingsend]_ and
@@ -1951,8 +1951,33 @@ from addresses associated with some Account, then it SHOULD treat
 that as the sending Account. If not, then the sending Account is
 undetermined.
 
-The Sender also determines a "preferred sending protocol" —one of
-"transparent", "Sapling", or "Orchard"— corresponding to the
+When selecting inputs automatically, a wallet SHOULD NOT combine PQ
+outputs locked by a ZIP 48 Revision 1 threshold script [#zip-0048-rev1]_
+with Sapling or Orchard notes. Doing so disables outgoing payment recovery
+for the entire transaction.
+
+The following exceptions apply when a transaction spends PQ outputs.
+Apply the first matching rule:
+
+* If any input spends a PQ output with a ZIP 48 Revision 1 threshold
+  script [#zip-0048-rev1]_, the Sender MUST use $\mathsf{ovk} = \bot$
+  for every Sapling or Orchard note created by the transaction, even
+  when it also spends Orchard or Sapling notes.
+* If the transaction spends PQ outputs and spends neither Orchard nor
+  Sapling notes, PQ transparent takes precedence over legacy transparent
+  in the Priority List. A dummy spend does not count as spending a note.
+
+  * If the Sender cannot establish that all PQ inputs spend ZIP 333
+    single-key outputs [#zip-0333]_ belonging to the sending Account,
+    it SHOULD use $\mathsf{ovk} = \bot$.
+  * Otherwise, if available, the Sender SHOULD use the sending Account's
+    external or internal Orchard $\mathsf{ovk}$ according to the type of
+    transfer. The diversifier index does not affect this choice
+    [#zip-0032-orchard-ovk]_. If the appropriate Orchard key is unavailable,
+    the Sender SHOULD use $\mathsf{ovk} = \bot$.
+
+In all other cases, the Sender determines a "preferred sending protocol"
+—one of "transparent", "Sapling", or "Orchard"— corresponding to the
 most preferred Receiver Type (as given in `Encoding of Unified Addresses`_)
 of any funds sent in the transaction.
 
@@ -1968,6 +1993,44 @@ preferred sending protocol, from which funds are being sent
 (for example, the first one for that protocol), and then use
 the external or internal $\mathsf{ovk}$ (according to the
 type of transfer) of the full viewing key for that address.
+
+Rationale for outgoing viewing keys when spending PQ funds
+''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+A PQ FVK contains public keys that a spend reveals [#zip-0273]_. An
+outgoing viewing key derived from those keys could therefore become
+public. The set of keys in the FVK can also change between exports.
+
+For a ZIP 48 threshold wallet [#zip-0048-rev1]_, the cosigners agree on
+a spending policy without establishing a shared secret for outgoing
+viewing. Choosing one cosigner's outgoing viewing key would give that
+cosigner access to payment details that the others could not recover.
+
+For example, if a transaction spends both a threshold coin and an Orchard
+note, the Orchard account holder cannot recover the recipient's address
+or memo from the outgoing ciphertext. A wallet that needs those details
+later can retain its own payment records.
+
+ZIP 333 associates single-key PQ receivers with a ZIP 32 Account. Using
+that Account's Orchard outgoing viewing key lets its holder recover sent
+note details even when the transaction spends only single-key PQ coins.
+An Orchard receiver need not have appeared in the address that received
+those coins. Possession of the PQ public keys alone does not grant this
+viewing capability.
+
+Automatically falling back to a legacy transparent outgoing viewing key
+could let its holder recover payment details even when the transaction
+spends only PQ outputs. Using no outgoing viewing key by default avoids
+extending that holder's viewing authority.
+
+.. raw:: html
+
+   </details>
 
 
 Jumbling
@@ -2300,7 +2363,8 @@ shielded-only and transparent-transfer-permitting address types.
   and delegation of authority to issue addresses via the index mapping.
   Defined how to merge overlapping and disjoint PQ viewing key exports.
   Required an explicit request to derive a legacy transparent receiver
-  from a UIVK containing a PQ Item.
+  from a UIVK containing a PQ Item. Specified outgoing viewing key
+  selection when spending PQ transparent funds.
 
 References
 ==========
@@ -2312,6 +2376,7 @@ References
 .. [#protocol-orchardkeycomponents] `Zcash Protocol Specification, Version 2023.4.0. Section 4.2.3: Orchard Key Components <protocol/protocol.pdf#orchardkeycomponents>`_
 .. [#protocol-saplingsend] `Zcash Protocol Specification, Version 2023.4.0. Section 4.7.2: Sending Notes (Sapling) <protocol/protocol.pdf#saplingsend>`_
 .. [#protocol-orchardsend] `Zcash Protocol Specification, Version 2023.4.0. Section 4.7.3: Sending Notes (Orchard) <protocol/protocol.pdf#orchardsend>`_
+.. [#protocol-note-encryption] `Zcash Protocol Specification, Version 2025.6.1 [NU6.1]. Section 4.20.1: Encryption (Sapling and Orchard) <protocol/protocol.pdf#saplingandorchardencrypt>`_
 .. [#protocol-concretediversifyhash] `Zcash Protocol Specification, Version 2023.4.0. Section 5.4.1.6: DiversifyHash^Sapling and DiversifyHash^Orchard Hash Functions <protocol/protocol.pdf#concretediversifyhash>`_
 .. [#protocol-addressandkeyencoding] `Zcash Protocol Specification, Version 2023.4.0. Section 5.6: Encodings of Addresses and Keys <protocol/protocol.pdf#addressandkeyencoding>`_
 .. [#protocol-saplingpaymentaddrencoding] `Zcash Protocol Specification, Version 2023.4.0. Section 5.6.3.1: Sapling Payment Addresses <protocol/protocol.pdf#saplingpaymentaddrencoding>`_
@@ -2325,6 +2390,7 @@ References
 .. [#zip-0032-sapling-diversifier-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Sapling diversifier derivation <zip-0032.rst#sapling-diversifier-derivation>`_
 .. [#zip-0032-sapling-internal-key-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Sapling internal key derivation <zip-0032.rst#sapling-internal-key-derivation>`_
 .. [#zip-0032-orchard-child-key-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard child key derivation <zip-0032.rst#orchard-child-key-derivation>`_
+.. [#zip-0032-orchard-ovk] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard diversifier and OVK derivation <zip-0032.rst#orchard-diversifier-and-ovk-derivation>`_
 .. [#zip-0032-orchard-internal-key-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard internal key derivation <zip-0032.rst#orchard-internal-key-derivation>`_
 .. [#zip-0032-seed-fingerprints] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Seed Fingerprints <zip-0032.rst#seed-fingerprints>`_
 .. [#zip-0032-specification-wallet-usage] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Specification: Wallet usage <zip-0032.rst#specification-wallet-usage>`_
