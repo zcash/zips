@@ -847,40 +847,6 @@ The body occupies 128 bytes. The 15,761-byte script has a budget of two,
 so its three checking opcodes count as two signature operations. Each later
 record is `01 01 00`. Two signatures suffice in place of ten.
 
-## Conformance cases
-
-* Reject a single shared input. Accept otherwise valid shared spends with
-  2, 252, 253, 512, 513 and 7,250 inputs. Check the CompactSize transition
-  at 253 and include two shared spends in one block. Cover a validator
-  that resolves a later input before the first and a later input whose
-  coin is created earlier in the same block.
-* Test relay policy separately from consensus. With the recommended
-  defaults, accept an otherwise standard 320,000-byte shared transaction
-  for relay and decline a 320,001-byte one. Accept each in an otherwise
-  valid block with room for it.
-* Accept unequal amounts, different recipients, shielded bundles whose
-  signatures use the variant 0 digest, single-key,
-  timelocked, conditional recovery and `OP_CHECKPQSIGADD` spends (1-of-2,
-  2-of-3, 20-of-20 and unsorted keys) meeting the check requirement.
-* Reject legacy inputs in shared spends, mixed variants, differing commitments
-  or sequences, duplicate outpoints, unsupported formats or schemes, nonempty
-  `associatedData`, malformed lengths (a `sizeSighashInfo` other than 1, a
-  noncanonical CompactSize, a script length past the end of the data), an
-  empty first script or any later nonempty script.
-* Reject paths executing no check, including `OP_TRUE`, pure hashlocks,
-  0-of-$n$ and signature-free branches. Reject nonminimal pushes, failed
-  checks, exceeded budgets and other ZIP 273 violations. Preserve valid
-  variant 0 spends, including signature-free paths, mixed legacy and PQ
-  inputs and large consolidations.
-* Reject shared signatures made over a digest that includes S.3, S.4 or
-  both. With no legacy inputs, check that the variant 0 digest still
-  includes both fields for individual PQ and shielded signatures.
-* Keep signatures fixed and reject additions, removals, reordering and each
-  change listed in [Security Considerations]. For identical effects check
-  equal transaction identifiers and different authorizing digests.
-* Reject unknown and inactive variants. Test spending pre-activation coins
-  on both sides of activation and after a reorganization across it.
-
 # Reference Implementation
 
 * [Common](https://github.com/zakura-core/common/pull/924): the encoding,
