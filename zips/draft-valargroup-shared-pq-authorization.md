@@ -279,11 +279,11 @@ additional rule applies to them.
 In a shared multisignature spend, each signing key signs the
 [Shared signature digest] once. The first input script supplies that
 signature as the argument for its key and an empty argument for each key
-that does not sign, as ZIP 273 specifies for a single input. A single evaluation of the
-body then checks the threshold for all transparent inputs, so a k-of-n
-spend requires k valid signatures for the whole transaction. Each of them
-commits to every input, so a signature cannot be reused in a transaction
-that spends a different set of coins.
+that does not sign, as ZIP 273 specifies for a single input. A single
+evaluation of the body then checks the threshold for all transparent
+inputs, so a k-of-n spend requires k valid signatures for the whole
+transaction. Each of them commits to every input, so a signature cannot be
+reused in a transaction that spends a different set of coins.
 
 ## Verification and signature operation count
 
@@ -540,7 +540,8 @@ meaningful consensus complexity, because consensus must be group-aware,
 where a group is the set of inputs from the same wallet.
 
 Based on chain data, it appeared to be a common use case. However, we later
-discovered that the primary use case was ZCG funding, which stopped in NU8.
+discovered that the primary use case was Zcash Community Grants (ZCG)
+funding, which stopped in NU8.
 
 Additionally, the primary reason it required multiple wallets to contribute
 inputs to the same transaction was an implementation detail that could be
@@ -575,12 +576,6 @@ transaction. However, after review and benchmarking, we found that:
 As a result, we decided to keep the block size bound and avoid introducing
 additional limits on the number of inputs.
 
-This ZIP sets no separate limit on the number of shared inputs. Such a
-limit would reduce the work of validating one shared transaction, but a
-wallet could spend the same coins in several transactions instead. The
-subsections below show that individual and legacy spends can already make
-a node look up as many coins.
-
 ## Fee weighting
 
 ZIP 317 discounts PQ input bytes because a Bonsai signature is large
@@ -605,9 +600,9 @@ signature, so ZIP TBD counts its bytes at the legacy rate.
   activation.
 * **Should blocks have a separate budget for coin lookups?** The number
   of coins a block can spend grows with the block size limit. The
-  [Block validation cost] measurements cover a standalone validator.
-  What lookup budget, if any, do full-node measurements support across
-  legacy and PQ transparent spends?
+  measurements in [Resource limit analysis] cover one implementation.
+  What lookup budget, if any, do measurements across implementations
+  support for legacy and PQ transparent spends?
 
 # Deployment
 
@@ -649,30 +644,22 @@ Proposed for NU9.
     and all of them come from that address. The scan itself is not yet
     published.
 
-[^sample]: For each address supplying $m$ inputs and $s$ signatures, retain
-    $\lfloor s/m \rfloor$ signatures. For whole transactions apply this only
-    to single-address spends. Including and excluding spends from
+[^sample]: For each transaction whose inputs all come from one address,
+    supplying $m$ inputs and $s$ signatures, retain $\lfloor s/m \rfloor$
+    signatures. Including and excluding spends from
     `t3cFfPt1Bcvgez9ZbMBFWeZsskxTkPzGCow`, respectively, the sample has
-    4,781,238 and 4,036,866 signatures. Groups save 2,637,673 and 1,894,417.
-    Whole transactions save 1,463,478 in either sample. The model ignores
-    transaction size limits. Ratios use unrounded counts.
+    4,781,238 and 4,036,866 signatures. Sharing saves 1,463,478 in either
+    sample. The model ignores transaction size limits. Ratios use unrounded
+    counts.
 
 [^sweeps]: Attribution is inferred from two clusters of addresses spent
     together in transparent-only, single-output payments to
     [labelled exchange hot wallets](https://api.zecblock.com/v1/labels).
     Model single-key PQ inputs, one PQ output and sufficient funds for fees.
-    For default relay size, batch up to 40 addresses in first-appearance
-    order with two reference bytes per grouped input, or up to 40 individual
-    single coins. No address supplied more than 59 inputs per sweep.
-    The original model priced all PQ input bytes at the ZIP 317 Revision 3
-    rate. Splitting required 1,065,418 input actions versus 1,059,905 for
-    groups. At 1,000 zatoshis per action, the estimated additional fee was
-    0.055 ZEC across the sample. This estimate predates the fee weighting in
-    ZIP TBD and excludes operating costs and later spends of the proceeds.
-
-[^fee-benchmark]: Derived from the first two rows of the table in “Block
-    validation cost”, dividing each time by the number of inputs. With cold
-    database pages the shared workload also read 62% more bytes from disk.
+    Each address with several deposits is swept in its own transaction with
+    shared authorization, and the remaining single coins are batched, up to
+    40 per transaction under the default relay size. No address supplied
+    more than 59 inputs per sweep.
 
 [^ledger]: [Bonsai. Ledger Nano S Plus signing measurements, messages 130 through 139.](https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/ledger-parents-blake2s-stream.csv)
 
