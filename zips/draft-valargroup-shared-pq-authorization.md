@@ -140,9 +140,10 @@ all PQ inputs in the transaction, so this binding is unnecessary.
 
 # Privacy Implications
 
+Sharing authorization does not introduce a new public link between the coins.
 Each PQ transparent output reveals its script commitment when it is created.
 Observers can already link outputs with identical commitments before any of
-them are spent. Sharing adds no new link between those outputs.
+them are spent.
 
 Each PQ input records its signing variant, so observers can see whether a
 wallet used shared authorization. While few wallets support sharing, its
