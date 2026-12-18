@@ -46,8 +46,8 @@ that creates notes in the same pool.
 
 This document defines consensus rules that can be used to close a shielded pool
 to note creation. The block height from which such a closure is enforced can be
-defined independently for each of the *Sapling pool*, the *Orchard pool*, and the
-*Ironwood pool*.
+defined independently for each of the *Sapling pool*, the *Orchard pool*, and
+the *Ironwood pool*.
 
 This draft proposes that the *Sapling pool* and *Orchard pool* be closed to note
 creation **as soon as practically possible**.
@@ -165,11 +165,12 @@ it cannot create change in the same pool. Its balancing value is then the total
 value of the notes it spends from there, and is public. If it spends a single
 note, it reveals that note's value.
 
-Holders who move funds out of such a pool, and especially many holders doing
-so in a short period, may be easier to identify from the amounts and timing of
+Holders who move funds out of such a pool, and especially many holders doing so
+in a short period, may be easier to identify from the amounts and timing of
 their transactions. Similar considerations were discussed for migration from
-Sprout to Sapling in ZIP 308 [^zip-0308], and are addressed for these pools by
-ZIP 318 [^zip-0318]; see [Effect on migration].
+Sprout to Sapling in ZIP 308 [^zip-0308], and are addressed for the *Orchard
+pool* by ZIP 318 [^zip-0318], which ZIP 219 [^zip-0219] extends to the *Sapling
+pool*; see [Effect on migration].
 
 Holders who prepare or move their funds before this proposal takes effect for
 a pool can still use change outputs within that pool when doing so.
@@ -343,8 +344,8 @@ they produce Output descriptions.
 
 State that from block height
 $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard}/\textit{Ironwood})$
-onward, notes cannot be sent in the *Orchard/Ironwood pool*: every Action's output
-note there is a dummy note.
+onward, notes cannot be sent in the *Orchard/Ironwood pool*: every Action's
+output note there is a dummy note.
 
 ### § 7.1.2 ‘Transaction Consensus Rules’
 
@@ -368,8 +369,9 @@ Add the following non-normative notes:
   creation: `nOutputsSapling > 0`, or `nActionsOrchard > 0` with
   `enableOutputsOrchard = 1`, or `nActionsIronwood > 0` with
   `enableOutputsIronwood = 1`. The transaction then satisfies one of the others.
-- A version 5 transaction has neither PQ outputs nor an Ironwood component, nor
-  an amount removed from circulation as defined in ZIP 233 [^zip-0233]. So once
+- A version 5 transaction has neither PQ outputs [^zip-0273] nor an Ironwood
+  component, nor an amount removed from circulation as defined in ZIP 233
+  [^zip-0233]. So once
   the *Sapling pool* and the *Orchard pool* are both closed to note creation,
   it has at least one legacy transparent output.
 - For the *Sapling pool* and/or *Orchard pool*, once the pool is closed to note
@@ -384,22 +386,24 @@ Add the following non-normative notes:
   $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Sapling})$. Its
   requirement that wallets not create Sapling outputs in transactions with
   inputs from outside the *Sapling pool* is subsumed from that height onward.
-- ZIP 221 [^zip-0221]: the format of chain history tree nodes is unchanged, and
-  so are the definitions of their fields. The effect on the values recorded is
-  as follows:
+- ZIP 221 [^zip-0221], as amended by ZIP 258 [^zip-0258]: the format of chain
+  history tree nodes is unchanged, and so are the definitions of their fields.
+  The effect on the values recorded is as follows:
     - From block height
       $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Sapling})$ onward,
       `hashEarliestSaplingRoot` and `hashLatestSaplingRoot` in every leaf node
       are the root of the Sapling note commitment tree at closure.
-    - If the *Orchard pool* is closed in a Network Upgrade,
-      `hashEarliestOrchardRoot` and `hashLatestOrchardRoot` in every leaf node
-      from block height
-      $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$ onward are
-      the root of the Orchard note commitment tree at closure.
+    - If the *Orchard/Ironwood pool* is closed in a Network Upgrade, then from
+      block height
+      $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard}/\textit{Ironwood})$
+      onward, the two fields for its root in every leaf node are the root of its
+      note commitment tree at closure. Those fields are
+      `hashEarliestOrchardRoot` and `hashLatestOrchardRoot`, or
+      `hashEarliestIronwoodRoot` and `hashLatestIronwoodRoot`.
     - If it is closed by a soft fork, those two fields continue to change. They
       are roots of trees that no transaction can use as an anchor.
-    - `nSaplingTxCount` and `nOrchardTxCount` continue to count transactions
-      that spend from those pools.
+    - `nSaplingTxCount`, `nOrchardTxCount`, and `nIronwoodTxCount` continue to
+      count transactions that spend from those pools.
 
   A deployment as a soft fork does not change the consensus branch ID, so it
   does not start a new chain history tree.
@@ -661,13 +665,13 @@ a Network Upgrade that closes the pool can stop appending note commitments at no
 cost, and nodes then do not need to maintain the tree's frontier. A soft fork
 cannot do so, because it cannot change how treestates are computed.
 
-After a soft fork, the tree is left to grow. A later Network Upgrade that stopped
-it would need to discard the commitments appended since closure, or to keep them
-and so leave the tree different from the one that every anchor refers to.
-Neither is worth specifying: when the pre-quantum Orchard protocol is turned off,
-the note commitment trees for both Orchard and Ironwood are expected to be
-discarded and replaced by rehashed trees of the notes created in each pool before
-closure.
+After a soft fork, the tree is left to grow. A later Network Upgrade that
+stopped it would need to discard the commitments appended since closure, or to
+keep them and so leave the tree different from the one that every anchor refers
+to. Neither is worth specifying: when the pre-quantum Orchard protocol is turned
+off, the note commitment trees for both Orchard and Ironwood are expected to be
+discarded and replaced by rehashed trees of the notes created in each pool
+before closure.
 
 ## Rationale for the rule on Sapling Outputs
 
