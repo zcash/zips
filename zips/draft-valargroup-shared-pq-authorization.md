@@ -78,7 +78,7 @@ We estimate that sharing would have saved 36.3% of transparent signatures
 in the year ending at height 3,615,768, excluding sweeps of the former
 Zcash Community Grants address [^sample]. This estimate uses historical
 address reuse as a proxy for eligibility and ignores transaction size
-limits (see [Comparison with the earlier design]).
+limits.
 
 An exchange that sweeps each deposit address separately would have saved
 63,255 signatures across 4,829 sweeps [^sweeps].
@@ -549,50 +549,23 @@ At least one check must run to bind the spend to the digest. This excludes
 signature-free branches without prescribing wallet templates. Timelocks,
 recovery paths and alternative key orders remain available.
 
-## Why require all transparent inputs?
+## Why require all transparent inputs in a shared transaction
 
-An earlier version of this proposal allowed multiple independent authorization
-groups in one transaction. For example, a transaction spending ten coins from
-Alice's address and five from Bob's could use one authorization for Alice's
-inputs and another for Bob's.
+We evaludated an alternative approach that allows multiple
+wallets contribute shared authorizations in a single transaction. It
+adds meaningful consensus complexity, requiring for consensus to
+be group-aware where groups refer to inputs created from the same wallet.
 
-Under variant 1 of this ZIP, all transparent inputs share one authorization.
-The input list defines the group, so consensus needs no additional rules for
-group membership, group references or what each group signs.
+Based on chain data, it appeared as a common use case. However, we later
+discovered that the primary use case was ZCG funding that was stopped in NU8.
 
-The trade-off is that a single input from a different address can prevent
-sharing.
+Additionally, the primary reason it required multiple wallets to contribute inputs
+in the same transaction was an implementation detail that could be done differently.
 
-### Comparison with the earlier design
-
-The table estimates the percentage of transparent signatures each design
-would have saved on Mainnet at heights 3,195,288 through 3,615,768, before
-applying transaction size limits [^sample].
-
-| Sample | Current design | Earlier design | Savings retained |
-|--------|---------------:|---------------:|-----------------:|
-| All transactions sampled | 30.6% | 55.2% | 55.5% |
-| Excluding former ZCG sweeps | 36.3% | 46.9% | 77.3% |
-
-Excluding former ZCG sweeps, the current design retains **77.3% of the
-signature savings** achievable with independent groups.
-
-These estimates use historical ECDSA address reuse as a proxy for sharing
-eligibility. They cannot establish whether PQ inputs would have identical
-sequences or use the same spending path.
-
-### Why exclude former ZCG sweeps?
-
-Each of 372 sweeps spent 1,000 coins from the former Zcash Community Grants
-(ZCG) address and one coin from a second address. The earlier design could
-share authorization across the first 1,000 inputs. Under the current design,
-the extra input prevents sharing across the entire transaction.
-
-These sweeps account for much of the difference between the two designs.
-ZIP 2008 changed the funding address [^zip-2008]. At NU8, ZIP 1018 redirects
-the 8% funding stream to a lockbox [^zip-1018]. Existing coins remain
-spendable, but the stream creates no new coins to sweep so the primary benefit
-of the alternative becomes obsolete.
+The only other use cases we found where exchanges sweeping funds from
+different customer deposit addresses. That being said, the measured share
+was small, and, in our conversations with exchanges, they were comfortable
+to seek alternative solutions. Therefore, we opted for a simple consensus rule
 
 ## What limits a shared spend?
 
@@ -716,40 +689,6 @@ ratio and about half the cold-cache ratio.
 The 7,250 single-key inputs in the relay example occupy
 319,610 bytes and count as 1,959 input actions under [Changes to ZIP 317].
 
-## Exchange sweeps
-
-An exchange may assign each customer a separate deposit address and
-periodically sweep the funds into a common hot wallet. A single sweep can
-therefore spend coins from many addresses.
-
-The earlier design allowed each address with repeated deposits to form an
-independent authorization group in the same transaction. Under the current
-design, combining inputs from different addresses prevents sharing.
-
-Because the exchange controls both the deposit addresses and the hot wallet,
-it can choose how to split the sweep across transactions.
-
-* Sweep each address with multiple deposits in a separate transaction using
-  shared authorization.
-* Batch the remaining single deposits together using individual authorization.
-
-If all sweeps pay the same hot-wallet script, the exchange can later spend
-the proceeds together using shared authorization.
-
-### Impact on historical exchange sweeps
-
-The table compares both designs under default relay limits using a sample
-of 4,829 exchange-linked sweeps [^sweeps].
-
-| Design | Signatures saved | Transactions required |
-|--------|-----------------:|----------------------:|
-| Current design, splitting by address | 63,255 | 26,376 |
-| Earlier design, independent groups | 63,255 | 5,802 |
-
-By splitting sweeps by address, exchanges in this sample could have achieved
-the same signature savings without consensus support for independent
-authorization groups. This would have required 4.5 times as many transactions.
-
 # Security Considerations
 
 A signer given only a 32-byte digest cannot tell whether it is signing for
@@ -825,10 +764,6 @@ Proposed for NU9.
 [^zip-0274]: [ZIP 274. Bonsai, a Post-Quantum Transparent Signature Scheme.](zip-0274.md)
 
 [^zip-0317]: [ZIP 317. Proportional Transfer Fee Mechanism.](zip-0317.rst)
-
-[^zip-2008]: [ZIP 2008. Update to the ZCG funding address list.](zip-2008.md)
-
-[^zip-1018]: [ZIP 1018. Future Dev and Legal Defense Fund Lockbox.](zip-1018.md)
 
 [^reuse]: Counts cover confirmed transparent spends from genesis through
     height 3,615,768. Among 8,461,100 P2PKH addresses the median signed once
