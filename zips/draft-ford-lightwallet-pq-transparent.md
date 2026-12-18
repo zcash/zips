@@ -662,27 +662,110 @@ resulting window end.
 
 # Test vectors
 
-Interoperability test vectors are planned before this ZIP moves to Proposed
-status, covering:
+## Receiver and transactions
 
-* A v7 transaction with mixed legacy and PQ outputs followed by a spend of
-  the PQ output, checked with `vout` filtered out (`poolTypes = [PQ_TRANSPARENT]`).
-* A spend-only v7 mempool entry spending a PQ coin.
-* A v7 coinbase transaction with a PQ output (`CompactTx.fee = 0`,
-  `pqVin` empty).
-* PQ lookup address alias deduplication (uppercase, lowercase, and with
-  Address Expiry metadata).
-* Address errors with unsupported PQ and malformed addresses in both
-  orders, including client-streamed
-  `GetTaddressBalanceStream`.
-* `GetTaddressTransactions` against an address index lagging behind an
-  explicit end height $H$ (including when zero transactions match),
-  failing rather than returning an empty `OK` stream.
-* A reorganization mid-stream during `GetTaddressTransactions` or
-  `GetBlockRange`, and a partial stream that fails after delivering rows.
-* A PQ output created at or before $H$ and spent at $H + 1$ between
-  history and UTXO/balance calls, confirming that historical coverage
-  remains separated from live UTXO observations.
+Use the 100 ZEC output from the worked example in ZIP 273 [^zip-0273].
+Its format is `0`, scheme is `1`, value is `10000000000` zatoshis, and
+commitment in hexadecimal is:
+
+```
+17dd8d3d7131697cd5ed50ee385fa59086385a1ae1297a4c4f90edd7b0608ac2
+```
+
+The following Mainnet strings are, in order, the canonical address `A`,
+an alias `B` with Address Expiry Height 1 (item bytes `e0 04 01000000`),
+and a distinct receiver `C` with the same commitment but scheme `255`:
+
+```
+tu1xutrwp58eyuhxztt0ek2vhlpna77cnrwuapna83lrhsmxcfrs58zzy89t2sk0c0d2t2est09d8neuh864u0adx2g
+tu1spvls8weghwmln9qn7j5wfum72w7ptww40wwgvfrt02gwlj6kh8x9n4mlyywf9zd3q0uh9uaqg4hejn9fatwuvpmr54qaqzult
+tu1m35t0v5fz7vsu0tzlcd0mgfh6y44lfxf86xey96lm2tsaj9d5qlrnvq2mtc4y2gdhs9z4ufpupckn7ezev93nsen
+```
+
+In a mock chain after NU8, let `T` be a non-coinbase v7 transaction
+mined at $H$ with one legacy input, two legacy outputs, and just this PQ
+output. Use the 32 successive bytes `00` through `1f` in protocol order
+as its synthetic txid. Let `U` spend this output with no PQ outputs,
+first in the mempool and then mined at $H + 1$. There are no other
+matches for `A`. Unless specified, both capabilities are enabled.
+
+## Compact projection and fees
+
+With `poolTypes = [PQ_TRANSPARENT]`, `T` has empty `vin` and `vout` and
+one `pqVout` with `index = 2`. The spend-only match `U` appears even
+in `GetMempoolTx` with no exclusions. Example protobuf encodings of
+`T.pqVout[0]` (`CompactPqTxOut`) and `U.pqVin[0]` (`CompactTxIn`),
+respectively, without enclosing field tags or lengths:
+
+```
+08 80c8afa025 1801 2220 17dd8d3d7131697cd5ed50ee385fa59086385a1ae1297a4c4f90edd7b0608ac2 2802
+0a20 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f 1002
+```
+
+* Unary `GetBlock` at $H$ includes the legacy input and both legacy
+  outputs with compact PQ support on or off. With support on it also
+  includes the PQ output at index 2. A cached block missing that output
+  requires repair or supplementation before it can satisfy this request.
+* In `GetBlockRange` and `GetMempoolTx`, an empty filter returns neither
+  legacy nor PQ transparent fields. With compact PQ support off, selecting
+  `PQ_TRANSPARENT` gives `UNIMPLEMENTED` even for a range with no matches.
+* For non-coinbase v7 fee deltas absent, `-4294967295`, and `-4294967296`,
+  expect `fee` values `0`, `4294967295`, and `0`, respectively. A mempool
+  transaction with `index = 0` and delta `-50000` reports `50000`. A v7
+  coinbase with delta `50000` and one PQ output reports `0`, has empty
+  `pqVin`, and retains the output when PQ data is selected.
+
+## Address queries and live state
+
+* At tip $H$, with `U` still unmined, request `A`, its uppercase spelling,
+  and `B` together. Both balance methods return `10000000000`. Both UTXO
+  methods with no limits return one row for `(T, 2)` at $H$, address `A`,
+  `valueZat = 10000000000`, empty `script`, and the receiver above in `pq`.
+  Omitting the zero-valued `format` scalar is valid.
+* Vary one field at a time: omit `pq`, set `script` to byte `51`, set
+  `format` or `scheme` to `256`, shorten the commitment to 31 bytes,
+  substitute `C` for `A`, set `index` to `-1`, or set `valueZat` to `-1`
+  or `2100000000000001`. Each response is rejected without credit.
+* With only Bonsai indexed, `C` yields `UNIMPLEMENTED`. With address
+  support off, `A` yields `UNIMPLEMENTED`. Changing only the first letter
+  of `A` to uppercase yields `INVALID_ARGUMENT` in either configuration.
+  Combining the malformed string and an unsupported address in either
+  order, including in `GetTaddressBalanceStream`, gives either error,
+  never a successful partial balance.
+* Mine `U` between the balance and UTXO calls. The balance read at $H$
+  remains `10000000000` in the first reply but the UTXO list at $H + 1$
+  is empty. The hash at $H$ is unchanged. Neither call establishes
+  coverage; history through $H$ still contains `T`.
+
+## History and discovery
+
+Run each history case with both `GetTaddressTransactions` and
+`GetTaddressTxids` for `A`. Successful results below include final `OK`;
+each failure requires non-`OK` and establishes no coverage.
+
+* With `U` mined, $[H, H]$ returns only `T`, and $[H + 1, H + 1]$ only
+  `U`, even if the index lists its ID twice. $[H, H + 1]$ returns both.
+  Processing the spend first gives the same final state: one receipt,
+  now spent. $[H - 1, H - 1]$ succeeds with no messages.
+* At tip $H$, both $[H - 5, H + 2]$ and $[H + 1, H + 2]$ fail. An
+  explicit $[H + 1, H]$ gives `INVALID_ARGUMENT`. With start $H$ and
+  end omitted or zero, select $H$ once: mining `U` during the read does
+  not add it to the result.
+* At tip $H$ with the index only through $H - 1$, a lookup starting at
+  $H - 1$ and ending at $H$, zero, or an omitted end fails even if the
+  index reports no matches.
+* Start on a branch without `T`, obtain an empty ID list through $H$,
+  then replace the end block with the one containing `T` before completion.
+  The lookup fails. Likewise, after sending `T` for $[H, H + 1]$, losing
+  `U` to a reorganization fails the stream; the client cannot use the
+  delivered prefix as coverage.
+* After final `OK`, change the hash at the selected end before the
+  client's check. Even a successful empty history establishes no coverage.
+  For a compact scan, dropping a height with no matches likewise prevents
+  coverage even with final `OK`.
+* Once `T` settles, the initial ZIP 333 external window remains $[0, 1)$.
+  In the earlier-account recovery case with `A` at external index 0,
+  the settled receipt triggers a search of index 1 even though `U` spent it.
 
 
 # Open questions
