@@ -29,33 +29,29 @@ interpreted as described in ZIP 316 [^zip-0316].
 This document defines the following terms:
 
 Light wallet server
-
-: A proxy server (in ZIP 307 [^zip-0307] terminology) implementing the
-  `CompactTxStreamer` gRPC service defined in `lightwallet-protocol`
-  [^lightwallet-protocol], serving compact blocks and optionally
-  address-indexed transparent queries.
+:   A proxy server (in ZIP 307 [^zip-0307] terminology) implementing the
+    `CompactTxStreamer` gRPC service defined in `lightwallet-protocol`
+    [^lightwallet-protocol], serving compact blocks and optionally
+    address-indexed transparent queries.
 
 Shared outpoint index
-
-: The zero-based index of an output in a v7 transaction's unified
-  transparent outpoint space. If the transaction's transparent bundle has
-  $n$ legacy transparent outputs and $m$ PQ outputs, the legacy outputs
-  occupy indices $0 \ldots n - 1$, and PQ output $j \in \{0 \ldots m - 1\}$
-  occupies index $n + j$.
+:   The zero-based index of an output in a v7 transaction's unified
+    transparent outpoint space. If the transaction's transparent bundle has
+    $n$ legacy transparent outputs and $m$ PQ outputs, the legacy outputs
+    occupy indices $0 \ldots n - 1$, and PQ output $j \in \{0 \ldots m - 1\}$
+    occupies index $n + j$.
 
 PQ lookup address
-
-: A ZIP 316 Revision 2 transparent-including Unified Address (`tu` on
-  Mainnet or `tutest` on Testnet) whose only receiver item is a single PQ
-  receiver (provisional typecode `0x04`, ZIP 273 [^zip-0273]), optionally
-  accompanied by valid ZIP 316 Metadata Items. Implementations that support
-  Regtest use the corresponding `zcash_address` human-readable part
-  (`turegtest`).
+:   A ZIP 316 Revision 2 transparent-including Unified Address (`tu` on
+    Mainnet or `tutest` on Testnet) whose only receiver item is a single PQ
+    receiver (provisional typecode `0x04`, ZIP 273 [^zip-0273]), optionally
+    accompanied by valid ZIP 316 Metadata Items. Implementations that support
+    Regtest use the corresponding `zcash_address` human-readable part
+    (`turegtest`).
 
 Canonical PQ lookup address
-
-: The lowercase encoding of a PQ lookup address with no Metadata Items,
-  using the human-readable part of the active network.
+:   The lowercase encoding of a PQ lookup address with no Metadata Items,
+    using the human-readable part of the active network.
 
 
 # Abstract
@@ -187,11 +183,13 @@ This specification defines additions to `compact_formats.proto` and
 
 Servers supporting these extensions target ZIP 248 [^zip-0248] v7
 transactions with `nVersionGroupId = 0x8787A320` and the ZIP 273
-[^zip-0273] PQ transparent bundle layout. If a server maintains a
-persistent compact-block cache that was populated before PQ fields were
-extracted, the server MUST rebuild that cache before advertising
-`pqCompactSupport = true`, or else keep `pqCompactSupport = false` and
-reject `PQ_TRANSPARENT` requests.
+[^zip-0273] PQ transparent bundle layout. Before advertising
+`pqCompactSupport = true`, a server MUST ensure that every served height
+where v7 PQ transactions can occur has complete PQ compact data (for
+example, by rebuilding affected heights in a persistent cache while
+retaining valid pre-NU8 blocks, or by extracting PQ data on demand).
+Otherwise, the server MUST keep `pqCompactSupport = false` and reject
+`PQ_TRANSPARENT` requests.
 
 ## Capability Discovery
 
@@ -207,15 +205,15 @@ message LightdInfo {
 
 * A server MUST set `pqTransparentSupport` (field `19`) to `true` if and
   only if its transparent address RPCs accept valid PQ lookup addresses for
-  the active network and populate `GetAddressUtxosReply.pq` (field `7`) for
-  PQ coins.
+  the active network, index at least ZIP 273 format `0` / scheme `1`
+  (Bonsai [^zip-0274]) outputs and spends, and populate
+  `GetAddressUtxosReply.pq` (field `7`) for PQ coins.
 * A server MUST set `pqCompactSupport` (field `20`) to `true` if and only
   if `GetBlock`, `GetBlockRange`, and `GetMempoolTx` extract and serve
   `CompactTx.pqVin` and `CompactTx.pqVout` for all v7 transactions in the
   served chain and mempool.
 * `lightwalletProtocolVersion` (field `18`) SHOULD report the version of
-  `lightwallet-protocol` served by the instance once a release containing
-  these extensions is tagged.
+  `lightwallet-protocol` served by the instance (such as `"v0.7.0"`).
 * `chainName` (field `4`) SHOULD identify the served network (`"main"` for
   Mainnet, `"test"` for Testnet). Implementations serving Regtest commonly
   report `"test"` (matching Zebra, Zakura, and `service.proto`) or
@@ -391,8 +389,21 @@ For a PQ lookup address, `GetTaddressTransactions` and `GetTaddressTxids`
 MUST return, once each, every mined transaction in the requested block
 range that creates an output to the receiver or spends an output previously
 created to it, even when the creating transaction is outside the requested
-range. A server that cannot return a complete answer for the requested
-range MUST fail rather than return a partial result.
+range.
+
+* When `range.end` specifies an explicit height $H > 0$, a successful
+  (`OK`) response MUST reflect complete address-index coverage through $H$
+  on a single coherent chain. If the server's index lags behind $H$ or a
+  reorganization prevents a coherent answer across the requested range, the
+  server MUST fail the RPC rather than silently shorten the range. This
+  applies even when zero transactions match the receiver.
+* When `range.end` is omitted or has height `0`, the server MUST treat its
+  current indexed tip height as the upper bound and return a coherent
+  answer through that tip (failing if a reorganization invalidates the
+  stream before completion).
+* A stream that terminates with an RPC error after delivering one or more
+  messages is incomplete; clients MUST wait for final `OK` and verify the
+  end block against the intended chain before recording discovery coverage.
 
 Multi-address requests (`AddressList`, `GetTaddressBalanceStream`, and
 `GetAddressUtxosArg`) MAY mix legacy t-addresses and PQ lookup addresses in
@@ -524,27 +535,53 @@ defaults on the wire, clients MUST identify PQ coins by checking message
 presence of `GetAddressUtxosReply.pq` (with empty `script`), and MUST NOT
 test `pq.format != 0`.
 
+Clients MUST reject contradictory or malformed `GetAddressUtxosReply`
+entries rather than credit them, including any entry where:
+
+* `pq` is present and `script` is nonempty;
+* `pq` is present and `pq.format > 255` or `pq.scheme > 255`;
+* `pq` is present with `pq.format == 0` and `pq.commitment` is not 32
+  bytes; or
+* `valueZat < 0`, `valueZat` $> 21{,}000{,}000 \times 10^8$ (`MAX_MONEY`),
+  or `index < 0`.
+
 ## Client Synchronization
 
-A wallet tracking PQ transparent funds MAY use either discovery path:
+A wallet tracking PQ transparent funds MAY establish historical discovery
+coverage through either path:
 
-* Request `PoolType.PQ_TRANSPARENT` in `GetBlockRange` (and optionally
-  `GetMempoolTx`) after confirming `LightdInfo.pqCompactSupport == true`,
-  match `CompactPqTxOut.(format, scheme, commitment)` against its watched
-  receivers (ZIP 333 [^zip-0333]), and match spends via `CompactTx.pqVin`
-  against tracked `(txid, index)` outpoints.
-* Call `GetTaddressTransactions` (and optionally `GetAddressUtxos` or
-  `GetAddressUtxosStream`) with canonical PQ lookup addresses after
-  confirming `LightdInfo.pqTransparentSupport == true`, parsing returned v7
+* Request `PoolType.PQ_TRANSPARENT` in `GetBlockRange` after confirming
+  `LightdInfo.pqCompactSupport == true`, match
+  `CompactPqTxOut.(format, scheme, commitment)` against watched receivers
+  (ZIP 333 [^zip-0333]), and match spends via `CompactTx.pqVin` against
+  tracked `(txid, index)` outpoints.
+* Call `GetTaddressTransactions` with canonical PQ lookup addresses and an
+  explicit end height $H$ after confirming
+  `LightdInfo.pqTransparentSupport == true`, parsing returned v7
   transactions to record both receipts and spends.
 
-In either path, a client SHOULD pin one end height and block hash for all
-receiver reads in a pass, stage receipts and spends independently of
-response order, confirm that the block hash at that height has not changed
-before recording coverage, and rewind coverage affected by a later
-reorganization. Under ZIP 333 [^zip-0333], a receiver window advances on a
-settled receipt even if that output is later spent, so an empty UTXO set
-alone cannot distinguish an unused receiver from a fully spent one.
+In either path, a client MUST wait for final gRPC `OK`, stage receipts and
+spends independently of response order, verify that the end block at $H$
+still lies on the intended chain before recording coverage through $H$,
+discard incomplete streams that fail mid-transfer, and rewind coverage
+affected by a later reorganization.
+
+`GetAddressUtxos`, `GetAddressUtxosStream`, `GetTaddressBalance`, and
+`GetTaddressBalanceStream` carry no as-of block height or snapshot
+selector. The chain can advance to $H + 1$ and spend an output between
+calls without changing the block hash at $H$, so rechecking the hash at $H$
+does not make those responses a snapshot at $H$. Clients MUST treat UTXO
+and balance results as live observations and MUST NOT rely on them alone to
+establish historical discovery coverage.
+
+Under ZIP 333's Initial Restrictions [^zip-0333], the external window is
+fixed at $[0, 1)$ with no internal window, and settled payments do not
+advance it. When sliding-window discovery is used (for example, during
+recovery of accounts created under an earlier draft as described in ZIP 333
+Deployment [^zip-0333], or under a future revision that lifts the initial
+restrictions), the window advances on settled receipts even if those
+outputs are later spent, so an empty UTXO set alone cannot distinguish an
+unused receiver from a fully spent one.
 
 
 # Rationale
@@ -591,6 +628,14 @@ status, covering:
 * Error precedence (`INVALID_ARGUMENT` over `UNIMPLEMENTED`) with valid PQ
   and malformed addresses in both orders, including client-streamed
   `GetTaddressBalanceStream`.
+* `GetTaddressTransactions` against an address index lagging behind an
+  explicit end height $H$ (including when zero transactions match),
+  failing rather than returning an empty `OK` stream.
+* A reorganization mid-stream during `GetTaddressTransactions` or
+  `GetBlockRange`, and a partial stream that fails after delivering rows.
+* A PQ output created at or before $H$ and spent at $H + 1$ between
+  history and UTXO/balance calls, confirming that historical coverage
+  remains separated from live UTXO observations.
 
 
 # Open questions
@@ -598,9 +643,6 @@ status, covering:
 * Assign a new 300-series ZIP number linked from the ZIP 307 cleanup pull
   request (`zcash/zips#1202` [^zips-pr-1202]), rather than folding these
   extensions into ZIP 307 directly.
-* Wire `LightdInfo.pqCompactSupport` (field `20`, added in
-  `zcash/lightwallet-protocol#39` [^lwp-pr-39] and `v0.7.0-pq.1`) into
-  server implementations.
 * Coordinate mixed legacy and PQ pagination in `GetAddressUtxos` and
   `GetAddressUtxosStream` with draft `zcash/lightwallet-protocol#36`
   [^lwp-pr-36] (applying complete-height pagination once to the
@@ -610,16 +652,16 @@ status, covering:
 
 # Reference implementation
 
-* Protobuf schema: `zcash/lightwallet-protocol#39` [^lwp-pr-39] (`a6adce6`),
-  tagged in the `zcashlabs` fork as
-  <https://github.com/zcashlabs/lightwallet-protocol/releases/tag/v0.7.0-pq.1>
-  (`8be776d`)
-* `lightwalletd`: <https://github.com/zcashlabs/lightwalletd> (`71e29867`,
-  compact PQ and address-indexed PQ profiles)
-* `ztreamer`: <https://github.com/zcashlabs/ztreamer> (`4f541e86`,
-  address-indexed PQ profile)
-* `zinder`: <https://github.com/ZcashFoundation/zinder> (`d663d116`,
-  address-indexed PQ profile)
+* Protobuf schema: `zcash/lightwallet-protocol` `v0.7.0` [^lwp-v0.7.0]
+  (`f9394119`)
+* `lightwalletd`: `zcash/lightwalletd` `v0.7.0` [^lightwalletd-v0.7.0]
+  (compact PQ and address-indexed PQ profiles)
+* `ztreamer`: <https://github.com/zcashlabs/ztreamer> (address-indexed PQ
+  profile, plus opt-in on-demand compact PQ support in
+  <https://github.com/zcashlabs/ztreamer/pull/449>, `7264520e`)
+* `zinder`: <https://github.com/ZcashFoundation/zinder> (address-indexed PQ
+  profile, plus schedule-gated compact PQ support in
+  <https://github.com/ZcashFoundation/zinder/pull/1337>, `93658874`)
 * Wallet library integration:
   <https://github.com/zakura-core/wallet-libraries/pull/471> (`8e368274`,
   client address-indexed PQ discovery)
@@ -633,9 +675,9 @@ status, covering:
 
 [^zip-0248]: [ZIP 248: Extensible Transaction Format](zip-0248.rst)
 
-[^zip-0273]: [ZIP 273: Post-Quantum Transparent Protocol (Draft PR #1518)](https://github.com/zcash/zips/pull/1518)
+[^zip-0273]: [ZIP 273: Post-Quantum Transparent Protocol](zip-0273.md)
 
-[^zip-0274]: [ZIP 274: Bonsai: A Post-Quantum Transparent Signature Scheme (Draft PR #1520)](https://github.com/zcash/zips/pull/1520)
+[^zip-0274]: [ZIP 274: Bonsai: A Post-Quantum Transparent Signature Scheme](zip-0274.md)
 
 [^zip-0280]: [ZIP 280: Deployment of the NU8 Network Upgrade](zip-0280.md)
 
@@ -643,7 +685,7 @@ status, covering:
 
 [^zip-0316]: [ZIP 316: Unified Addresses and Unified Viewing Keys](zip-0316.rst)
 
-[^zip-0333]: [ZIP 333: Post-Quantum Transparent Key and Address Derivation (Draft PR #1521)](https://github.com/zcash/zips/pull/1521)
+[^zip-0333]: [ZIP 333: Post-Quantum Transparent Key and Address Derivation](zip-0333.md)
 
 [^zip-2002]: [ZIP 2002: Explicit Fees](zip-2002.rst)
 
@@ -651,6 +693,8 @@ status, covering:
 
 [^lightwallet-protocol]: [Zcash Light Client Protocol (lightwallet-protocol)](https://github.com/zcash/lightwallet-protocol)
 
+[^lwp-v0.7.0]: [lightwallet-protocol v0.7.0](https://github.com/zcash/lightwallet-protocol/tree/v0.7.0/walletrpc)
+
 [^lwp-pr-36]: [lightwallet-protocol PR #36: Document GetAddressUtxos paging: end pages on a complete height](https://github.com/zcash/lightwallet-protocol/pull/36)
 
-[^lwp-pr-39]: [lightwallet-protocol PR #39: Add post-quantum transparent compact fields, capability bit, and PQ addresses](https://github.com/zcash/lightwallet-protocol/pull/39)
+[^lightwalletd-v0.7.0]: [zcash/lightwalletd v0.7.0](https://github.com/zcash/lightwalletd/releases/tag/v0.7.0)
