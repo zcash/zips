@@ -64,13 +64,14 @@ pattern consistent with exchanges sweeping funds from different deposit
 addresses into a hot wallet.
 
 The lower fees offered by shared authorization may encourage exchanges to
-sweep funds from each deposit address separately. In our discussions, one
-exchange was comfortable with this approach.
+sweep funds from each deposit address into a single wallet. In our investigation,
+one exchange was comfortable migrating to this approach.
 
 Transactions spending multiple coins from a single address accounted for
 1.89 million signatures. Shared authorization would have reduced this to
 240,000 signatures, a reduction of 87.3%. Had these signatures used
 Bonsai, sharing would have saved 12.89 GB of block space over the year.
+The magnitude scales with usage.
 
 Regular users are affected as well. For example, spending ten coins at one
 single-key PQ address takes ten signatures, which occupy 78,120 bytes.
@@ -89,26 +90,27 @@ required signer instead of $N$. This extends the useful lifetime of keys
 that receive frequent deposits, such as those operated by exchanges and
 custodians.
 
-Sharing also improves signing time on hardware wallets. A Bonsai signature
+Additionally, sharing improves signing time on hardware wallets. A Bonsai signature
 takes roughly 8 seconds on a Ledger Nano S device. With this proposal, the
 signing time for a transaction with multiple transparent inputs stays
 constant rather than growing linearly. The same reasoning applies to
 on-chain signature verification.
 
-## Why one signature can cover several inputs (non-normative)
+## Non-normative description of cryptographic binding
 
-Suppose Alice spends two coins she received at the same single-key address.
-Under ZIP 248, both signatures already cover all transaction effects and
-both coins. Each signature also singles out one input by repeating its details
-and giving its position in the input list. This extra information is the
-[signature context (S.7)](https://zips.z.cash/zip-0248#s-7-transparent-signature-context).
-Even if the coins have the same value, they came from different outputs,
-so removing just the position would still leave two different messages.
+Under ZIP 248, signing variant `00` includes a signature context (S.7)
+[^zip-0248-s7] that makes each signature specific to a particular input.
+However, the transaction ID (S.2) and the spent PQ outputs digest (S.4b)
+already commit to the same input details and their order.
 
-Shared authorization sets the first byte (S.1) to `01` and omits the
-input-specific context (S.7). It also omits the digests of legacy input
-amounts (S.3) and scripts (S.4). Shared spends cannot include legacy
-inputs, so both digests would be constant.
+This is the key observation behind shared authorization. By omitting the
+per-input signature context, we can shorten the signature digest preimage
+and allow a single signature to authorize multiple inputs while preserving
+the commitment to every input and its position in the transaction.
+
+Shared authorization sets the first byte (S.1) to `01`. It also omits
+the digests of legacy input amounts (S.3) and scripts (S.4). Since shared
+spends cannot include legacy inputs, both digests would be constant.
 
 ```
                                Individual          Shared
@@ -126,16 +128,15 @@ S.7       Signature context    100 bytes           Omitted
 Omitting S.7 is safe here because two other parts of the signed message
 already cover every input in order.
 
-* The transaction ID (S.2) includes the [PQ effects digest](https://zips.z.cash/zip-0248#t-3-0d-pq-effects-digest),
+* The transaction ID (S.2) includes the PQ effects digest [^zip-0248-t30d],
   which identifies each previous output by transaction ID and output
   index and records each input's sequence number.
-* The [spent PQ outputs digest (S.4b)](https://zips.z.cash/zip-0248#s-4b-pq-spent-outputs-digest)
-  covers each coin's value, format, signature scheme and script commitment.
+* The spent PQ outputs digest (S.4b) [^zip-0248-s4b] covers each coin's
+  value, format, signature scheme and script commitment.
 
 The [Shared spending rules] require the same spending policy and sequence
-number for both inputs. Alice authorizes both together, so there is no
-single input to pick out. Adding, removing or reordering inputs invalidates
-her signature.
+number for all inputs. Adding, removing or reordering inputs invalidates
+the shared signature.
 
 # Privacy Implications
 
@@ -617,6 +618,12 @@ Proposed for NU9.
 [^protocol]: [Zcash Protocol Specification.](protocol/protocol.pdf)
 
 [^zip-0248]: [ZIP 248. Extensible Transaction Format.](zip-0248.rst)
+
+[^zip-0248-s7]: [ZIP 248. Extensible Transaction Format, section S.7: Transparent Signature Context.](https://zips.z.cash/zip-0248#s-7-transparent-signature-context)
+
+[^zip-0248-t30d]: [ZIP 248. Extensible Transaction Format, section T.3.0d: pq_effects_digest.](https://zips.z.cash/zip-0248#t-3-0d-pq-effects-digest)
+
+[^zip-0248-s4b]: [ZIP 248. Extensible Transaction Format, section S.4b: pq_spent_outputs_digest.](https://zips.z.cash/zip-0248#s-4b-pq-spent-outputs-digest)
 
 [^zip-0273]: [ZIP 273. Post-Quantum Transparent Protocol.](zip-0273.md)
 
