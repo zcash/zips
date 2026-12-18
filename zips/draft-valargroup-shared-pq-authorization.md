@@ -45,23 +45,36 @@ payments at one address.
 
 # Motivation
 
-A Bonsai signature is 7,812 bytes [^zip-0274]. Mining pools and exchanges
-pay this cost most often, because they receive many payments at one
-address and spend them together. A miner may receive repeated payouts from
-a pool at one address. An exchange sweeps the payments at each customer's
-deposit address into its hot wallet.
+A Bonsai signature is 7,812 bytes [^zip-0274]. Currently, every
+transparent input requires a signature that goes on chain.
 
-Mainnet history shows the pattern. Of the 25 most used keys, nine are
-attributed to mining pools and one to an exchange, each spending from a
-single address [^reuse]. The nine pool addresses spent 2,088,919 coins in
-204,684 transactions, about ten per transaction. Of those coins, 91% were
-spent two or more at a time in a transaction with no inputs from any other
-address, which is the case sharing covers. The exchange address spent
-423,975 coins, 48% of them in that way.
+For users, that translates into higher fees and longer signing times.
 
-Spending ten coins at one single-key PQ address takes ten signatures, which
-alone occupy 78,120 bytes. Sharing needs one. It saves 70,740 bytes, or
-89.5% of the encoded inputs.
+For the chain, it increases peer-to-peer bandwidth, historical storage
+and verification work.
+
+Among users, mining pools and exchanges are affected most, because they
+receive many payments at one address and sweep them together.
+
+Over a year of Mainnet history, we observed 1,540,489 transactions
+spending transparent coins [^sample]. Of these, 24.7% spent multiple
+coins. In 15.5% of all transactions, those coins came from a single
+address. The remaining 9.2% spent coins from multiple addresses, a
+pattern consistent with exchanges sweeping funds from different deposit
+addresses into a hot wallet.
+
+The lower fees offered by shared authorization may encourage exchanges to
+sweep funds from each deposit address separately. In our discussions, one
+exchange was comfortable with this approach.
+
+Transactions spending multiple coins from a single address accounted for
+1.89 million signatures. Shared authorization would have reduced this to
+240,000 signatures, a reduction of 87.3%. Had these signatures used
+Bonsai, sharing would have saved 12.89 GB of block space over the year.
+
+Regular users are affected as well. For example, spending ten coins at one
+single-key PQ address takes ten signatures, which occupy 78,120 bytes.
+Sharing saves 70,740 bytes, or 89.5% of the encoded inputs.
 
 | Ten single-key inputs | Individual | Shared |
 |-----------------------|-----------:|-------:|
@@ -69,9 +82,6 @@ alone occupy 78,120 bytes. Sharing needs one. It saves 70,740 bytes, or
 | Bonsai verifications | 10 | 1 |
 | Encoded input bytes | 79,030 | 8,290 |
 | ZIP 317 input actions | 99 | 13 |
-
-We estimate that sharing would have saved 36.3% of transparent signatures
-in the year ending at height 3,615,768.
 
 Sharing also conserves the per-key signing budget specified in ZIP 274
 [^zip-0274]. Spending $N$ coins together consumes one signature per
