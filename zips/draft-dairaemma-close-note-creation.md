@@ -554,7 +554,7 @@ done ahead of any stronger measure.
 Three further considerations favour acting early.
 
 - The *Sapling pool* uses significantly different cryptography to the *Orchard*
-  and *Ironwood* pools: it uses a pairing-friendly curve, BLS12-381, with the
+  and *Ironwood* pools: it uses a pairing-friendly curve, BLS12‑381, with the
   Groth16 proving system. It is reasonable to believe that there might be
   attacks against pairing-friendly curves, or proving systems that use them,
   that do not apply to *Orchard* or *Ironwood*. The possibility of such attacks
