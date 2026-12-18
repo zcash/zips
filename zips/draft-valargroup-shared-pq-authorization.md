@@ -610,15 +610,6 @@ signature, so ZIP TBD counts its bytes at the legacy rate.
 | First shared PQ, single key | 7,903 | 9.88 |
 | Each later shared PQ | 43 | 0.27 |
 
-A later shared input pays about 28% of what a legacy input pays. It needs
-the same coin lookup and state update, but no signature check.
-
-In the legacy P2PKH and batched shared block workloads above, average
-validation time per shared input was about 27% of the legacy P2PKH average
-with warm database pages and 54% with cold pages [^fee-benchmark]. These
-averages include the first input of each transaction. The fee ratio is
-close to the warm-cache ratio and about half the cold-cache ratio.
-
 # Open Questions
 
 * **Which variant byte should the ZIP Editors assign?** The
