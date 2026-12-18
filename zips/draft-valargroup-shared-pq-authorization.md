@@ -283,8 +283,7 @@ that does not sign, as ZIP 273 specifies for a single input. A single evaluation
 body then checks the threshold for all transparent inputs, so a k-of-n
 spend requires k valid signatures for the whole transaction. Each of them
 commits to every input, so a signature cannot be reused in a transaction
-that spends a different set of coins. Test vector “Five inputs with a
-2-of-3 policy” shows an example.
+that spends a different set of coins.
 
 ## Verification and signature operation count
 
@@ -800,52 +799,6 @@ cache authorization results by transaction identifier alone.
 # Deployment
 
 Proposed for NU9.
-
-# Test Vectors
-
-These examples use provisional byte `01`. Signed transactions and their
-expected digests are pending variant assignment and review.
-
-## Shared digest example
-
-This example tests only the final hash in [Shared signature digest].
-The two intermediate digests are synthetic. All bytes are in hash input
-or output order.
-
-```
-S.2    000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
-S.4b   202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f
-
-Input   01 || S.2 || S.4b || 00 || 00
-Digest  bcf41be7c69c6b1a542d1965afe77272a54ef804796ed63d8c441e8a15b6ad02
-```
-
-## Three single-key inputs
-
-For equal commitments and sequences, let `A` be the 7,858-byte single-key
-script. The three authorization records in order are
-
-```
-01 01 fd b2 1e <A>
-01 01 00
-01 01 00
-```
-
-The inputs occupy 7,989 bytes instead of 23,709. They require one signature
-and count as one signature operation.
-
-## Five inputs with a 2-of-3 policy
-
-Keys 1 and 3 sign the shared digest. The first input carries
-
-```
-body    = 28 <K1> ba 28 <K2> bc 28 <K3> bc 52 9c
-script  = 4d 84 1e <sig3> 00 4d 84 1e <sig1> 4c 80 <body>
-```
-
-The body occupies 128 bytes. The 15,761-byte script has a budget of two,
-so its three checking opcodes count as two signature operations. Each later
-record is `01 01 00`. Two signatures suffice in place of ten.
 
 # Reference Implementation
 
