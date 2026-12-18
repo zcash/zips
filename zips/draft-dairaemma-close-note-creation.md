@@ -615,47 +615,51 @@ freeze. That is the time at which an attack is suspected. Taking closure first
 keeps open the option of allowing recovery after a freeze (see
 [Why this should be done early]).
 
-## Rationale for the rule on *Orchard-pool* Actions
+## Rationale for the rule on Actions
+
+As in [Changes to the Zcash Protocol Specification], *Orchard/Ironwood* below
+means the *Orchard pool*, the *Ironwood pool*, or both, whichever is closed.
 
 Every Action description contains a note commitment, which consensus appends to
-the note commitment tree whatever the Action's flags. So it is not possible to
-allow spends from the *Orchard pool* and also stop its tree from changing,
-without changing how treestates are computed.
+its pool's note commitment tree whatever the Action's flags. So it is not
+possible to allow spends from the *Orchard/Ironwood pool* and also stop its tree
+from changing, without changing how treestates are computed.
 
-Such a change would be observable. The root of the Orchard note commitment tree
+Such a change would be observable. The root of the pool's note commitment tree
 as of each block is recorded in that block's node of the chain history tree
-[^zip-0221], which the block header commits to. Nodes that had not adopted the
-change would compute a different root, and would reject the blocks. So it could
-not be deployed as a soft fork.
+[^zip-0221] [^zip-0258], which the block header commits to. Nodes that had not
+adopted the change would compute a different root, and would reject the blocks.
+So it could not be deployed as a soft fork.
 
-Requiring `enableOutputs` to be 0 is a restriction. The commitments appended
-from block height
-$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$ onward are to
-notes of zero value, and the rule on anchors ensures that no transaction refers
-to a tree that includes them. So they do not matter to a mechanism that uses the
-tree as of the block before
-$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$. That tree is
+Requiring `enableOutputs` to be 0 is a restriction. When the pool is closed by a
+soft fork, the commitments appended from block height
+$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard}/\textit{Ironwood})$
+onward are to notes of zero value, and the rule on anchors ensures that no
+transaction refers to a tree that includes them. So they do not matter to a
+mechanism that uses the tree as of the block before that height. That tree is
 fixed.
 
 The root recorded in the chain history tree is then the only use that consensus
-makes of the later states of the Orchard note commitment tree. To compute it, a
+makes of the later states of the pool's note commitment tree. To compute it, a
 node needs the tree's frontier, and nothing else about the note commitments
-appended from block height
-$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$ onward. Wallets
-do not need to track those commitments.
+appended from that height onward. Wallets do not need to track those
+commitments.
 
-Disallowing *Orchard-pool* Actions entirely would also be a restriction, and
-would stop the tree from changing. However, that would freeze the pool
-[^draft-freeze], not only close it for note creation.
+When the pool is closed in a Network Upgrade, no note commitments are appended.
+The rule is still needed there, so that an Action cannot give value to an output
+note that could never be spent.
+
+Disallowing *Orchard/Ironwood-pool* Actions entirely would also be a
+restriction, and would stop the tree from changing. However, that would freeze
+the pool [^draft-freeze], not only close it to note creation.
 
 ## Rationale for the Orchard/Ironwood note commitment tree after closure
 
 The later states of the tree are used by consensus only for the root recorded in
-the chain history tree, as explained in [Rationale for the rule on
-*Orchard-pool* Actions]. So a Network Upgrade that closes the pool can stop
-appending note commitments at no cost, and nodes then do not need to maintain
-the tree's frontier. A soft fork cannot do so, because it cannot change how
-treestates are computed.
+the chain history tree, as explained in [Rationale for the rule on Actions]. So
+a Network Upgrade that closes the pool can stop appending note commitments at no
+cost, and nodes then do not need to maintain the tree's frontier. A soft fork
+cannot do so, because it cannot change how treestates are computed.
 
 After a soft fork, the tree is left to grow. A later Network Upgrade that stopped
 it would need to discard the commitments appended since closure, or to keep them
@@ -681,28 +685,34 @@ assessment of the availability of attacks and on what recovery mechanism is
 available. The loss that forged spends can cause is bounded by each pool's
 chain value pool balance. [^zip-0209]
 
-## Rationale for the rule on Orchard anchors
+## Rationale for the rule on anchors
 
-This rule is what makes the notes created from block height
-$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$ onward
-unspendable, and so it is as much a part of closing the pool as the rule on
-`enableOutputs`. A note commitment continues to be appended to the Orchard note
-commitment tree for every Action, because a soft fork cannot change that. Each
-is a commitment to a note of zero value, which is not enough (see [Rationale for
-defining closure by what can be spent]). Restricting anchors to treestates from
-before $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$ means
-that no transaction can spend any of them.
+This rule is what makes the notes created in the *Orchard/Ironwood pool* from
+block height
+$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard}/\textit{Ironwood})$
+onward unspendable, and so it is as much a part of closing the pool as the rule
+on `enableOutputs`.
+
+When the pool is closed by a soft fork, a note commitment continues to be
+appended to its note commitment tree for every Action, because a soft fork
+cannot change that. Each is a commitment to a note of zero value, which is not
+enough (see [Rationale for defining closure by what can be spent]). Restricting
+anchors to treestates from before that height means that no transaction can
+spend any of them.
 
 It also means that a later mechanism can use, and if necessary rehash, the tree
 only up to the point of closure. Restricting which anchors are valid is itself a
 restriction, so it does not affect deployability as a soft fork.
 
+When the pool is closed in a Network Upgrade, its note commitment tree does not
+change from that height. Every anchor that is otherwise valid then already
+satisfies the rule, as for Sapling anchors below.
+
 An alternative would be to require the anchor to be exactly the root of the tree
-as of the block before
-$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{Orchard})$. That would
-conflict, in the blocks just after closure, with wallets' usual policy of
-choosing an anchor a certain number of blocks back from the chain tip. The rule
-given allows any anchor that was valid before closure.
+as of the block before that height. That would conflict, in the blocks just
+after closure, with wallets' usual policy of choosing an anchor a certain number
+of blocks back from the chain tip. The rule given allows any anchor that was
+valid before closure.
 
 No corresponding rule is needed for Sapling anchors. The Sapling note commitment
 tree does not change from block height
