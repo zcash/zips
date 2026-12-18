@@ -3,7 +3,7 @@
 > This file is read by AI coding agents (Claude Code, GitHub Copilot, Cursor, Devin, etc.).
 > It provides project context and contribution policies.
 >
-> For the full contribution guide, see [CONTRIBUTING.md](CONTRIBUTING.md).
+> For contribution guidance, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 This repo is the defining source of specifications for the Zcash protocol. Our
 priorities are **security, user privacy, performance, and convenience** — in
@@ -46,7 +46,7 @@ to gate on issue discussion for their own work.
 
 ### Contribution Policy
 
-Before contributing please see the [CONTRIBUTING.md] file.
+Before contributing, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - All PRs require human review from a maintainer. This incurs a cost upon the ZIP Editors,
   so ensure your changes are not frivolous.
@@ -149,10 +149,9 @@ syntax.
 For reStructuredText ZIPs, see `zips/zip-guide.rst` for conventions and
 syntax.
 
-For new content, wrap lines at roughly 80 to 100 characters, matching
-the existing wrapping width of the document. Do not rewrap existing
-content unless it is changing anyway. Embedded LaTeX, hyperlinks, and
-tables can exceed the usual wrapping width.
+Wrap ordinary ZIP prose at 80 columns, including indentation. Follow
+[Wrapping ZIP source](CONTRIBUTING.md#wrapping-zip-source) for exceptions
+and preserve unrelated paragraphs as written.
 
 ### ZIP Structure (required sections)
 
