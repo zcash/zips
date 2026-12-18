@@ -26,8 +26,10 @@ Its authorization is entry 0 of `pq_in_auth`. Byte strings are hexadecimal.
 This ZIP allows a v7 transaction to spend multiple post-quantum (PQ)
 transparent coins with one authorization. For example, spending ten coins
 received at the same single-key address requires one signature instead of
-ten, reducing the encoded input size by 89.5% and signature verifications
-from ten to one.
+ten, reducing the encoded input size by 89.5% and the number of signature
+verifications from ten to one. Based on a year of Mainnet spending patterns,
+we estimate that shared authorization could eliminate 36.3% of all PQ
+transparent signatures [^sample].
 
 Shared authorization is optional. All transparent inputs must spend PQ
 coins with identical script commitments and use the same sequence
@@ -53,7 +55,7 @@ For users, that translates into higher fees and longer signing times.
 For the chain, it increases peer-to-peer bandwidth, historical storage
 and verification work.
 
-Among users, mining pools and exchanges are affected most, because they
+Among users, mining pools and exchanges are affected most because they
 receive many payments at one address and sweep them together.
 
 Over a year of Mainnet history, we observed 1,540,489 transactions
@@ -79,10 +81,10 @@ Sharing saves 70,740 bytes, or 89.5% of the encoded inputs.
 
 | Ten single-key inputs | Individual | Shared |
 |-----------------------|-----------:|-------:|
-| Signatures | 10 | 1 |
-| Bonsai verifications | 10 | 1 |
-| Encoded input bytes | 79,030 | 8,290 |
-| ZIP 317 input actions | 99 | 13 |
+| Signatures            |         10 |      1 |
+| Bonsai verifications  |         10 |      1 |
+| Encoded input bytes   |     79,030 |  8,290 |
+| ZIP 317 input actions |         99 |     13 |
 
 Sharing also conserves the per-key signing budget specified in ZIP 274
 [^zip-0274]. Spending $N$ coins together consumes one signature per
@@ -208,11 +210,11 @@ Each PQ input retains its `TransparentInputAuth` record in input order.
 For both variants, `associatedData` MUST be empty. The first byte below is
 `sizeSighashInfo`, the length of the variant byte alone.
 
-| PQ input | `TransparentSighashInfo` | Length-prefixed `scriptSig` |
-|----------|--------------------------|-----------------------------|
-| Individual | `01 00` | Complete ZIP 273 encoding |
-| First shared | `01 01` | Complete ZIP 273 encoding |
-| Each later shared | `01 01` | `00` |
+| PQ input          | `TransparentSighashInfo` | Length-prefixed `scriptSig` |
+|-------------------|--------------------------|-----------------------------|
+| Individual        | `01 00`                  | Complete ZIP 273 encoding   |
+| First shared      | `01 01`                  | Complete ZIP 273 encoding   |
+| Each later shared | `01 01`                  | `00`                        |
 
 An empty script encodes as `00`. A script containing `OP_0` encodes as
 `01 00` and is invalid on a later shared input.
@@ -243,9 +245,9 @@ A.1.0c hashes the exact `pq_in_auth` sequence, including every
 
 ## Shared spending rules
 
-For variant 1, the steps below replace ZIP 273's per-input “Spending a PQ
-output”. A full validator MUST reject the transaction if any step fails. It
-MUST NOT retry with individual authorization.
+For variant 1, the steps below replace the per-input rules in ZIP 273's
+“Spending a PQ output” section. A full validator MUST reject the transaction
+if any step fails. It MUST NOT retry with individual authorization.
 
 1. Check [Variant selection and encoding]. All outpoints MUST be distinct
    and all PQ inputs MUST have the same `nSequence`. Parse the first input
@@ -380,7 +382,7 @@ with:
 ## Changes to ZIP 273
 
 ZIP 273 changes in five places. Its check budget, signature operation count
-and input size formulas remain as written: for an empty input script they
+and input size formulas remain as written: for an empty input script, they
 already give a budget of zero, zero signature operations and 43 bytes. ZIP
 273 is a Markdown document, so `[^zip-tbd]` stands for the reference to
 this ZIP.
@@ -533,7 +535,7 @@ add:
 
 We evaluated an alternative approach that allows multiple wallets to
 contribute shared authorizations to a single transaction. It adds
-meaningful consensus complexity, because consensus must be group-aware,
+meaningful consensus complexity because consensus must be group-aware,
 where a group is the set of inputs from the same wallet.
 
 Based on chain data, it appeared to be a common use case. However, we later
@@ -579,11 +581,11 @@ ZIP 317 discounts PQ input bytes because a Bonsai signature is large
 relative to the cost of verifying it. A later shared input carries no
 signature, so ZIP TBD counts its bytes at the legacy rate.
 
-| Input | Bytes | Input actions |
-|-------|------:|--------------:|
-| Legacy P2PKH | 151 | 0.94 |
-| First shared PQ, single key | 7,903 | 9.88 |
-| Each later shared PQ | 43 | 0.27 |
+| Input                       | Bytes | Input actions |
+|-----------------------------|------:|--------------:|
+| Legacy P2PKH                |   151 |          0.94 |
+| First shared PQ, single key | 7,903 |          9.88 |
+| Each later shared PQ        |    43 |          0.27 |
 
 # Open Questions
 
@@ -609,7 +611,7 @@ Proposed for NU9.
   coin lookup, the single script execution, and fee weighting for mempool
   admission and block templates.
 * [Wallet libraries](https://github.com/zakura-core/wallet-libraries/pull/608):
-  choosing between shared and individual authorization, and coordinating
+  choosing between shared and individual authorization and coordinating
   signing.
 
 # References
@@ -632,20 +634,12 @@ Proposed for NU9.
 
 [^zip-0317]: [ZIP 317. Proportional Transfer Fee Mechanism.](zip-0317.rst)
 
-[^reuse]: Counts cover confirmed transparent spends from genesis through
-    height 3,615,768. Among 8,461,100 P2PKH addresses the median signed once
-    and the 99th percentile 342 times. Pool and exchange names come from
-    published address labels. Of the other 15 keys, two are the ZIP 214
-    funding stream keys and 13 are unlabelled. Per-transaction figures
-    count the inputs each address supplied to a transaction. A transaction
-    counts toward the last two percentages when it has two or more inputs
-    and all of them come from that address. The scan itself is not yet
-    published.
-
-[^sample]: For each transaction whose inputs all come from one address,
-    supplying $m$ inputs and $s$ signatures, retain $\lfloor s/m \rfloor$
-    signatures. Including and excluding spends from
-    `t3cFfPt1Bcvgez9ZbMBFWeZsskxTkPzGCow`, respectively, the sample has
-    4,781,238 and 4,036,866 signatures. Sharing saves 1,463,478 in either
-    sample. The model ignores transaction size limits. Ratios use unrounded
-    counts.
+[^sample]: The sample covers Mainnet heights 3,148,990 through 3,615,768
+    (November 27, 2025, through November 27, 2026). For each transaction
+    with $m$ inputs and $s$ signatures in which all inputs come from one
+    address, we retain $\lfloor s/m \rfloor$ signatures. We exclude
+    sweeps from the former Zcash Community Grants funding address
+    `t3cFfPt1Bcvgez9ZbMBFWeZsskxTkPzGCow`, since the funding stream
+    ended at NU8. Sharing saves 1,649,458 of 4,549,694 signatures (36.3%).
+    When we include these sweeps, sharing saves the same number of signatures
+    out of 5,378,108 (30.7%).
