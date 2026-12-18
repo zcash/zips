@@ -134,9 +134,9 @@ already cover every input in order.
 * The spent PQ outputs digest (S.4b) [^zip-0248-s4b] covers each coin's
   value, format, signature scheme and script commitment.
 
-The [Shared spending rules] require the same spending policy and sequence
-number for all inputs. Adding, removing or reordering inputs invalidates
-the shared signature.
+The only binding we lose is which particular input the signature is
+intended to authorize. Under shared authorization, the signature covers
+all PQ inputs in the transaction, so this binding is unnecessary.
 
 # Privacy Implications
 
