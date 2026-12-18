@@ -73,10 +73,10 @@ deployed either as part of a Network Upgrade, or as a soft fork.
 
 The Sapling and Orchard shielded protocols rely on cryptography that is not
 secure against an adversary able to compute discrete logarithms on the curves
-they use. Such an adversary could forge proofs and signatures, and so could
-create notes that do not correspond to issued funds. Neither the *Sapling pool*
-nor the *Orchard pool* was designed to be recoverable in that situation, as the
-*Ironwood pool* was. [^zip-2005]
+they use. Such an adversary could forge proofs and signatures, and break
+commitment binding, and so could create notes that do not correspond to issued
+funds. Neither the *Sapling pool* nor the *Orchard pool* was designed to be
+recoverable in that situation, as the *Ironwood pool* was. [^zip-2005]
 
 ## Retrospective recoverability
 
