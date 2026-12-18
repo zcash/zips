@@ -176,20 +176,13 @@ rather than paid) are handled separately.
 
 # Specification
 
-This specification defines additions to `compact_formats.proto` and
+This specification describes the extensions in `compact_formats.proto` and
 `service.proto` (package `cash.z.wallet.sdk.rpc`) in `lightwallet-protocol`
-[^lightwallet-protocol]. Field numbers are assigned relative to
-`lightwallet-protocol` v0.6.0.
+v0.7.0 [^lwp-v0.7.0].
 
 Servers supporting these extensions target ZIP 248 [^zip-0248] v7
 transactions with `nVersionGroupId = 0x8787A320` and the ZIP 273
-[^zip-0273] PQ transparent bundle layout. Before advertising
-`pqCompactSupport = true`, a server MUST ensure that every served height
-where v7 PQ transactions can occur has complete PQ compact data (for
-example, by rebuilding affected heights in a persistent cache while
-retaining valid pre-NU8 blocks, or by extracting PQ data on demand).
-Otherwise, the server MUST keep `pqCompactSupport = false` and reject
-`PQ_TRANSPARENT` requests.
+[^zip-0273] PQ transparent bundle layout.
 
 ## Capability Discovery
 
@@ -223,10 +216,19 @@ message LightdInfo {
   consistent with its network. If `chainName` is `"test"`, the client MUST
   also confirm the network's genesis block hash (for example, by checking
   the `prevHash` of block 1) before sending any PQ lookup address.
-* Before trusting a `PQ_TRANSPARENT` compact scan as covering a block
-  range, a client MUST verify that `LightdInfo.pqCompactSupport` is `true`.
+* Before requesting `PQ_TRANSPARENT` or treating empty compact PQ fields
+  in `GetBlock` as evidence of absence, a client MUST verify that
+  `LightdInfo.pqCompactSupport` is `true`.
 * Before sending any PQ lookup address, a client MUST verify that
   `LightdInfo.pqTransparentSupport` is `true`.
+
+Before advertising `pqCompactSupport = true`, a server MUST be able to
+provide complete PQ data for every block it serves, including cached blocks.
+It MAY retain valid pre-NU8 entries, rebuild only affected heights, or
+extract PQ data on demand from the full block with the same hash. Missing
+data in a cache entry is not evidence that the block has no PQ transactions.
+If extraction fails, the server MUST fail any RPC requiring that data rather
+than return an incomplete block.
 
 ## Compact Block and Transaction Extensions
 
@@ -306,9 +308,9 @@ the explicit fee in `mValuePoolDeltas` under bundle type `5`, variant `0`.
   the sum of fees collected by the block rather than a fee paid by the
   coinbase transaction. The server MUST set `CompactTx.fee` to `0`.
 
-Because proto3 cannot distinguish an explicit zero fee from an unreported
-`uint32` fee, a client that requires the exact fee of a transaction SHOULD
-fetch and decode the full transaction via `GetTransaction`.
+A client MUST NOT infer from `CompactTx.fee = 0` alone that a transaction
+paid no fee. If the exact fee is needed in this case, the client SHOULD
+decode the full transaction (available via `GetTransaction`).
 
 ## Pool Selection and Compact Block RPCs
 
@@ -330,9 +332,11 @@ In consensus, PQ coins hold transparent value (ZIP 273 [^zip-0273]);
 separate chain value pool. `TRANSPARENT` MUST NOT select `pqVin` or
 `pqVout`, and `PQ_TRANSPARENT` MUST NOT select `vin` or `vout`.
 
-* `GetBlock` MUST return transaction data for all pools supported by the
-  server, including `vin` and `vout`, and `pqVin` and `pqVout` when
-  `pqCompactSupport` is `true`.
+* `GetBlock` MUST include legacy `vin` and `vout` regardless of
+  `pqCompactSupport`, in addition to shielded data. It MUST also include
+  `pqVin` and `pqVout` when `pqCompactSupport` is `true`. These rules apply
+  both by height and, where supported, by hash. As in `lightwallet-protocol`
+  [^lightwallet-protocol], `vin` omits the coinbase null outpoint.
 * For `GetBlockRange` and `GetMempoolTx`:
   * When `poolTypes` is empty, the server MUST return only shielded pools
     (`SAPLING`, `ORCHARD`, and `IRONWOOD`), omitting `vin`, `vout`,
@@ -601,6 +605,12 @@ unused receiver from a fully spent one.
   downloading legacy `scriptPubKey` outputs. Including `index = n + j` in
   `CompactPqTxOut` avoids forcing clients to download `vout` just to count
   legacy outputs.
+* **Retaining `CompactTx.fee`.** Field `3` is a proto3 `uint32` without
+  presence. A zero fee, an unreported fee, and a fee too large to encode
+  all read as zero. A presence-bearing `uint64` could distinguish these
+  cases, but would require a new field and agreement rules for clients
+  reading both fields. The v0.7.0 schema uses the full v7 transaction as
+  the source of the exact fee in ambiguous cases.
 * **Reusing existing transparent address RPCs.** Extending
   `GetTaddressTransactions`, `GetTaddressBalance`, and `GetAddressUtxos`
   with single-receiver ZIP 316 Revision 2 `tu` addresses avoids adding
@@ -652,19 +662,25 @@ status, covering:
 
 # Reference implementation
 
+These examples illustrate individual features; inclusion here does not
+imply conformance to every requirement of this ZIP.
+
 * Protobuf schema: `zcash/lightwallet-protocol` `v0.7.0` [^lwp-v0.7.0]
-  (`f9394119`)
+  (`f9394119`, MIT)
 * `lightwalletd`: `zcash/lightwalletd` `v0.7.0` [^lightwalletd-v0.7.0]
-  (compact PQ and address-indexed PQ profiles)
+  (compact PQ with cache migration at NU8 and address-indexed PQ profiles,
+  MIT)
 * `ztreamer`: <https://github.com/zcashlabs/ztreamer> (address-indexed PQ
-  profile, plus opt-in on-demand compact PQ support in
-  <https://github.com/zcashlabs/ztreamer/pull/449>, `7264520e`)
+  profile, plus opt-in `--pq-compact-support` on-demand compact PQ support
+  in <https://github.com/zcashlabs/ztreamer/pull/449>, `7264520e`, MIT or
+  Apache-2.0)
 * `zinder`: <https://github.com/ZcashFoundation/zinder> (address-indexed PQ
-  profile, plus schedule-gated compact PQ support in
-  <https://github.com/ZcashFoundation/zinder/pull/1337>, `93658874`)
+  profile, plus schedule-gated compact PQ support when the network schedule
+  includes NU8 in <https://github.com/ZcashFoundation/zinder/pull/1337>,
+  `93658874`, MIT)
 * Wallet library integration:
   <https://github.com/zakura-core/wallet-libraries/pull/471> (`8e368274`,
-  client address-indexed PQ discovery)
+  client address-indexed PQ discovery, MIT or Apache-2.0)
 
 
 # References
