@@ -598,11 +598,6 @@ signature, so ZIP TBD counts its bytes at the legacy rate.
   authorization cannot be combined with deferred broadcast. If both
   proposals advance, their interaction needs to be resolved before
   activation.
-* **Should blocks have a separate budget for coin lookups?** The number
-  of coins a block can spend grows with the block size limit. The
-  measurements in [Resource limit analysis] cover one implementation.
-  What lookup budget, if any, do measurements across implementations
-  support for legacy and PQ transparent spends?
 
 # Deployment
 
