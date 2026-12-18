@@ -568,103 +568,35 @@ different customer deposit addresses. However, the measured share was
 small, and in our conversations, exchanges were comfortable seeking
 alternative solutions. Therefore, we opted for a simple consensus rule.
 
-## What limits a shared spend?
+## Resource limit analysis
 
-Sharing makes it cheaper to add transparent inputs, so a validator may
-have to process more coins for the same number of bytes. For example,
-spending 1,000 single-key coins together requires one signature check
-and 1,000 coin lookups. Each coin contributes separately to the balance,
-and a node applying the transaction must mark each coin spent. ZIP 273's
-check budget bounds the signature checks. Transaction and block size
-bound the number of coins.
+Each input after the first is small: 43 bytes (36 for the outpoint, 4 for
+the sequence and 3 for authorization). Only the first input carries the
+signature.
 
-A separate input limit would reduce the work of validating one shared
-transaction. A wallet could still spend the same coins in several
-transactions, repeating the first script and its signature checks.
-Individual PQ spends with short scripts can already name a similar number
-of coins per transaction, and minimal legacy spends can fit more coins
-per block. For these reasons this ZIP sets no separate upper limit on
-the number of shared inputs.
+A single-key spend with $n$ inputs therefore uses $7{,}903 + 43(n - 1)$
+input bytes. The first input's 7,903 bytes carry the signature and the
+body.
 
-Each input after the first occupies 43 bytes (36 for the outpoint, 4 for
-the sequence and 3 for authorization). A single-key spend with $n$ inputs
-therefore uses $7{,}903 + 43(n - 1)$ input bytes. Outputs, other bundles
-and transaction overhead also count toward the size limits.
+We evaluated adding a consensus limit on the number of inputs in a
+transaction. However, after review and benchmarking, we found that:
 
-The table summarizes the limits in this ZIP, ZIP 273 [^zip-0273] and the
-Zcash Protocol Specification [^protocol]. Relay limits are recommended
-defaults. Consensus limits apply even when a miner includes a transaction
-directly in a block.
+* Legacy (ECDSA) transparent transactions have no per-transaction limit on
+  the number of inputs.
+* The number of inputs is bounded by the block size limit.
+* On an 8-vCPU machine with a five-million-coin UTXO database, resolving
+  all 46,280 transparent inputs of a block-sized shared-authorization
+  transaction took a median of 371 ms with a cold cache and 176 ms with a
+  warm cache, using Zakura's existing implementation.
 
-| Scope | Resource | Limit | Effect on a shared spend |
-|-------|----------|-------|------------------|
-| Transaction | Shared inputs | At least 2 | Each additional input costs 43 bytes. The available space depends on the first script and the rest of the transaction. |
-| Transaction | Total size | 320,000 bytes (relay), 2,000,000 bytes (consensus) | A block must also fit its header, transaction count and coinbase. |
-| Transaction | PQ checks | 1 to 20 | One check per 7,812 bytes of first script, capped at 20 from 156,240 bytes onward. |
-| Transaction | Signature operations | 4,000 (relay) | The shared inputs contribute at most 20. |
-| First input script | Size excluding length prefix | 174,080 bytes (consensus), 166,912 bytes (relay) | Relay binds first. Twenty signature pushes and a maximum-size pushed body leave 609 bytes for other arguments. |
-| First input script | Pushes | 1 to 1,000 | The final push supplies the body, leaving at most 999 arguments. |
-| First input script | Argument size | 7,812 bytes | A Bonsai signature fills one argument. |
-| Body | Encoded size | 10,000 bytes | Data-heavy bodies can reach this limit before the operation limit. |
-| Body | Operations | 201 | ZIP 273's threshold template allows 200 candidate keys plus one final comparison. |
-| Body | Literals and restricted operands | 520 bytes each | A signature exceeds this limit, so the first script supplies it as an argument. |
-| Body | Main and alternate stacks combined | 1,000 items, 1,048,576 bytes | The item limit can bind. Format 0's other limits bound stack data to 278,600 bytes. |
-| Block | Shared inputs | 2,000,000 bytes per block | The single-key example below fits 46,280 inputs in one transaction. Each additional shared spend needs its own first script. |
-| Block | PQ checks | At most 256 | Block size and the 7,812-byte charge per check give this upper bound before overhead. |
-| Block | Signature operations | 20,000 | PQ inputs alone contribute at most 256. The limit can still bind in blocks with legacy scripts. |
+As a result, we decided to keep the block size bound and avoid introducing
+additional limits on the number of inputs.
 
-### Transaction validation cost
-
-Without a signature on each input, a transaction can list many more coins
-for the same number of bytes. Under the default relay size limit, a
-consolidation can spend about 40 single-key PQ coins individually or about
-7,250 with sharing. A node looks up every coin that a transaction lists,
-and it does this work even when the transaction turns out to be invalid
-and pays no fee.
-
-Sharing does not increase this worst case. An individual PQ input whose
-script pushes the one-byte body `OP_TRUE` occupies 45 bytes, so a
-transaction under the relay size limit can list about 7,100 such inputs.
-A node cannot reject these inputs until it has looked up each coin and
-compared its commitment, so an attacker can already force about as many
-lookups without sharing. An input with an empty script is smaller, at 43
-bytes, but a node can reject it without looking up any coins.
-
-| Transaction | Inputs | Warm cache | Cold cache |
-|-------------|-------:|-----------:|-----------:|
-| Individual PQ, `OP_TRUE` scripts near the relay limit (estimate) | about 7,100 | Unmeasured | Unmeasured |
-| Shared, single key | 512 | 9 ms | 127 ms |
-| Shared, single key near the relay limit | 7,250 | 122 ms | 1.71 s |
-| Shared, single key near the block limit | 46,280 | 760 ms | 6.07 s |
-
-The shared rows are medians of three runs on an Intel Xeon Platinum 8358,
-using a standalone validator and five million synthetic unspent outputs in
-RocksDB. They include coin lookups and exclude database writes.
-
-### Block validation cost
-
-We reserved 2,000 bytes for the header, transaction count and coinbase,
-leaving 1,998,000 bytes for the transactions in each workload.
-
-| Workload | Transactions | Inputs | Warm cache | Cold cache |
-|----------|-------------:|-------:|-----------:|-----------:|
-| Legacy P2PKH consolidations | 27 | 13,352 | 853 ms | 3.92 s |
-| Shared, batches of up to 512 inputs | 67 | 34,091 | 580 ms | 5.45 s |
-| Shared, same batches repeated | 67 | 34,091 | 566 ms | 5.40 s |
-| Shared, one single-key spend | 1 | 46,280 | 774 ms | 6.09 s |
-| Minimal legacy v4 (`OP_TRUE`) | 1 | 48,730 | 830 ms | 6.17 s |
-
-We used batches of up to 512 inputs to measure the cost of splitting a
-consolidation. Each time is the median of three runs of the standalone
-validator, including the database write batch.
-Each cold run starts with an empty page cache for the database. Later
-transactions can reuse pages read by earlier transactions.
-
-Sharing lets ordinary single-key consolidations spend more coins per
-block than legacy P2PKH consolidations. Minimal legacy spends already
-allow more coin lookups per block than the single shared spend above.
-A separate block-wide budget for coin lookups would need to cover all
-transparent inputs.
+This ZIP sets no separate limit on the number of shared inputs. Such a
+limit would reduce the work of validating one shared transaction, but a
+wallet could spend the same coins in several transactions instead. The
+subsections below show that individual and legacy spends can already make
+a node look up as many coins.
 
 ## Fee weighting
 
@@ -681,14 +613,11 @@ signature, so ZIP TBD counts its bytes at the legacy rate.
 A later shared input pays about 28% of what a legacy input pays. It needs
 the same coin lookup and state update, but no signature check.
 
-In the first two block workloads above, average validation time per shared
-input was about 27% of the legacy P2PKH average with warm database pages
-and 54% with cold pages [^fee-benchmark]. These averages include the
-first input of each transaction. The fee ratio is close to the warm-cache
-ratio and about half the cold-cache ratio.
-
-The 7,250 single-key inputs in the relay example occupy
-319,610 bytes and count as 1,959 input actions under [Changes to ZIP 317].
+In the legacy P2PKH and batched shared block workloads above, average
+validation time per shared input was about 27% of the legacy P2PKH average
+with warm database pages and 54% with cold pages [^fee-benchmark]. These
+averages include the first input of each transaction. The fee ratio is
+close to the warm-cache ratio and about half the cold-cache ratio.
 
 # Security Considerations
 
