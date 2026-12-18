@@ -1439,6 +1439,60 @@ bytes can construct an address containing them. Independent recipients
 may also give out the same address without learning of each other's use.
 Payments to the same transparent receiver are publicly linkable.
 
+Updating PQ lists and mappings
+''''''''''''''''''''''''''''''
+
+Before merging PQ Items, a wallet MUST authenticate each export and
+establish that the exports belong to the same account or policy on the
+same network. A UIVK alone cannot establish policy membership.
+
+Array positions are local to each export. Let $E_i$ be the 33-byte
+receiver data at position $i$ in a UIVK or in the UIVK derived from a
+UFVK. For each export, the wallet MUST use that export's mapping $f$,
+including the implicit mapping when the Item is absent, to determine:
+
+* The set $M$ of receivers to monitor, containing every $E_i$.
+* The set $A$ of pairs $(j, E_{f(j)})$ for which the wallet has authority
+  to issue an address, one pair for each $j$ where $f(j)$ is defined.
+
+The wallet MUST take the union of the incoming and stored receiver sets
+and the union of the incoming and stored pairs. The resulting pairs MUST
+define an injective partial function from diversifier indices to receivers.
+Even on first import, the wallet MUST reject two different receivers for
+the same diversifier index or the same receiver for two different
+diversifier indices. Receivers are equal if and only if all 33 bytes
+agree, including the scheme byte.
+
+For UFVKs the wallet MUST also check that the scheme and script pattern
+agree across exports and that the keys agree at each common child. It
+MUST retain all previously known keys. For ZIP 333 [#zip-0333]_ the key
+at position $f(j)$ belongs to child $j$.
+For ZIP 48 [#zip-0048-rev1]_ the wallet MUST apply the rules for merging
+viewing exports at every covered child, including keys outside the
+shortest list and children with no mapping. For an unsupported pair
+$(s,p)$ the wallet MUST defer merging that UFVK until it can perform
+these checks.
+
+Whenever a UFVK establishes that receiver $R$ belongs to child $j$,
+the wallet MUST check that every incoming or stored pair containing
+either $j$ or $R$ is exactly $(j,R)$. This check applies regardless of
+import order. Knowledge of the child number alone MUST NOT add a pair
+to $A$.
+
+On conflict the wallet MUST reject the entire import and leave stored
+data unchanged. Otherwise it MUST accept any valid export, including
+repeated, overlapping and disjoint ranges, and retain both unions.
+A receiver in $M$ with no pair in $A$ remains available for monitoring.
+A later authenticated export can add a pair for it. An export with an
+empty mapping leaves all previously received pairs intact.
+
+For example, one ZIP 48 UFVK covers children 9 and 10. Another covers
+children 10 and 11. Both contain empty mappings. The wallet compares
+position 1 in the first export with position 0 in the second because
+both represent child 10. If all checks pass, the wallet watches all
+three receivers regardless of import order. Neither export delegates
+authority to issue an address.
+
 Rationale for PQ Index Mapping Metadata
 '''''''''''''''''''''''''''''''''''''''
 
@@ -2052,6 +2106,20 @@ This allows for a UA containing only a Transparent P2PKH Receiver:
 $\ell^\mathsf{MAX}_M$ bytes is the largest input/output size
 supported by $\mathsf{F4Jumble}$.
 
+A Producer can split a large PQ receiver list across several viewing key
+exports to fit a transport limit, such as the capacity of a single QR
+code, or a Consumer's input size limit. Each export has its own index
+mapping. The Consumer can merge the exports as described in
+`Updating PQ lists and mappings`_.
+
+Splitting a threshold UFVK into smaller ranges reduces the number of
+addresses per export. Each address still requires a public key from every
+cosigner [#zip-0048-rev1]_. With 20 cosigners, the keys alone occupy
+$20 \times 40 = 800$ bytes, exceeding the 256-byte minimum supported
+length. Consumers supporting threshold UFVKs should allow enough space
+for at least one complete receiver entry at the largest cosigner count
+they support, including the Item framing, metadata and padding.
+
 Allowing only a Transparent P2PKH Receiver is consistent with dropping
 the requirement to have at least one shielded Item in Revision 2 UA/UVKs
 (`see rationale <#rationale-for-dropping-the-at-least-one-shielded-item-restriction>`_).
@@ -2230,6 +2298,7 @@ shielded-only and transparent-transfer-permitting address types.
 
 - Defined Revision 2 PQ FVK Items, derivation of ZIP 273 receiver lists,
   and delegation of authority to issue addresses via the index mapping.
+  Defined how to merge overlapping and disjoint PQ viewing key exports.
   Required an explicit request to derive a legacy transparent receiver
   from a UIVK containing a PQ Item.
 
