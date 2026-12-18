@@ -549,7 +549,7 @@ At least one check must run to bind the spend to the digest. This excludes
 signature-free branches without prescribing wallet templates. Timelocks,
 recovery paths and alternative key orders remain available.
 
-## Why require all transparent inputs in a shared transaction
+## Why one shared authorization per transaction?
 
 We evaludated an alternative approach that allows multiple
 wallets contribute shared authorizations in a single transaction. It
