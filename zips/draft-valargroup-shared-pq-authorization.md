@@ -185,10 +185,7 @@ and share only when several payments have already arrived at one address.
 Before the adopting network upgrade activates, full validators MUST reject
 shared authorization. From activation it is available for PQ inputs of the v7
 transparent bundle (`bundleType = 0`, `bundleVariant = 0`), including spends of
-coins created earlier. It remains available under every later network upgrade
-unless that upgrade withdraws it. A transaction's consensus branch ID is that
-of the epoch of the block containing it, so a check by block height and a
-check by branch ID agree.
+coins created earlier.
 
 It MUST NOT be used for other inputs or bundles. In a transaction whose PQ
 inputs select variant 1, every shielded signature still uses the variant 0
@@ -245,9 +242,7 @@ A.1.0c hashes the exact `pq_in_auth` sequence, including every
 
 For variant 1, the steps below replace ZIP 273's per-input “Spending a PQ
 output”. A full validator MUST reject the transaction if any step fails. It
-MUST NOT retry with individual authorization. Because later scripts are
-empty, no transaction satisfies both variants. The rule forbids evaluating
-the first input under the variant 0 digest.
+MUST NOT retry with individual authorization.
 
 1. Check [Variant selection and encoding]. All outpoints MUST be distinct
    and all PQ inputs MUST have the same `nSequence`. Parse the first input
@@ -266,9 +261,8 @@ the first input under the variant 0 digest.
    [Shared signature digest] as the message $M$ and the six ASCII bytes
    `ZcashT` as the context. At least one PQ checking opcode MUST execute with
    a nonempty signature. Every check given a nonempty signature MUST verify,
-   and the final evaluation MUST succeed. A check given an empty signature
-   is false without verification, as in ZIP 273, and does not satisfy this
-   requirement. The result applies to all transparent inputs.
+   and the final evaluation MUST succeed. The result applies to all
+   transparent inputs.
 
 ## Multisignature spends
 
