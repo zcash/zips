@@ -3,6 +3,7 @@
     Title: Emergency Freeze of Shielded Pools
     Owners: DC <dc@zfnd.org>
             {Zakura owner} <{email}>
+    Credits: Daira-Emma Hopwood
     Status: Draft
     Category: Consensus / Wallet
     Created: 2026-12-10
