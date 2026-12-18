@@ -48,12 +48,11 @@ address reuse.
 
 # Motivation
 
-A Bonsai signature is 7,812 bytes [^zip-0274].
-
-Mining pools and exchanges pay this cost most often, because they receive
-many payments at one address and spend them together. A miner may receive
-repeated payouts from a pool at one address. An exchange sweeps the
-payments at each customer's deposit address into its hot wallet.
+A Bonsai signature is 7,812 bytes [^zip-0274]. Mining pools and exchanges
+pay this cost most often, because they receive many payments at one
+address and spend them together. A miner may receive repeated payouts from
+a pool at one address. An exchange sweeps the payments at each customer's
+deposit address into its hot wallet.
 
 Mainnet history shows the pattern. Of the 25 most used keys, nine are
 attributed to mining pools and one to an exchange, each spending from a
@@ -75,24 +74,18 @@ alone occupy 78,120 bytes. Sharing needs one. It saves 70,740 bytes, or
 | ZIP 317 input actions | 99 | 13 |
 
 We estimate that sharing would have saved 36.3% of transparent signatures
-in the year ending at height 3,615,768, excluding sweeps of the former
-Zcash Community Grants address [^sample]. This estimate uses historical
-address reuse as a proxy for eligibility and ignores transaction size
-limits.
-
-An exchange that sweeps each deposit address separately would have saved
-63,255 signatures across 4,829 sweeps [^sweeps].
-
+in the year ending at height 3,615,768.
 Sharing also conserves the per-key signing budget specified in ZIP 274
 [^zip-0274]. Spending $N$ coins together consumes one signature per
 required signer instead of $N$. This extends the useful lifetime of keys
 that receive frequent deposits, such as those operated by exchanges and
 custodians.
 
-Signatures also cost time. With a prepared key, a physical Ledger Nano S
-Plus took 85.27 seconds for ten signatures including USB transfer
-[^ledger]. On an Apple M4 Max, single-threaded verification took a median
-of 61.3 µs per signature [^verification].
+Additionally, it improves signing time on hardware wallets. A Bonsai
+signature takes roughly 8s on a Ledger Nano S device. Given this proposal,
+for a transaction with multiple transparent inputs the signing time stays
+constant rather than growing linearly. On-chain signature verification
+benefits have similar intuition.
 
 ## Why one signature can cover several inputs (non-normative)
 
@@ -640,16 +633,3 @@ Proposed for NU9.
     4,781,238 and 4,036,866 signatures. Sharing saves 1,463,478 in either
     sample. The model ignores transaction size limits. Ratios use unrounded
     counts.
-
-[^sweeps]: Attribution is inferred from two clusters of addresses spent
-    together in transparent-only, single-output payments to
-    [labelled exchange hot wallets](https://api.zecblock.com/v1/labels).
-    Model single-key PQ inputs, one PQ output and sufficient funds for fees.
-    Each address with several deposits is swept in its own transaction with
-    shared authorization, and the remaining single coins are batched, up to
-    40 per transaction under the default relay size. No address supplied
-    more than 59 inputs per sweep.
-
-[^ledger]: [Bonsai. Ledger Nano S Plus signing measurements, messages 130 through 139.](https://github.com/valargroup/bonsai/blob/55798ebb147b4293c4d7708e15b458645a407941/docs/ledger-parents-blake2s-stream.csv)
-
-[^verification]: [Bonsai. Signature verification per input byte, 6 December 2026.](https://bonsai.zakura.com/integration#verification)
