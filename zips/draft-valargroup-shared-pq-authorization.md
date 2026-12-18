@@ -532,23 +532,6 @@ add:
 
 # Rationale
 
-## Why one execution suffices
-
-A format 0 body has the same arguments and signature digest for every shared
-input. It cannot directly inspect the input position, outpoint, amount or
-outputs.
-
-`OP_CHECKLOCKTIMEVERIFY` checks the transaction's `lock_time` and the input's
-`nSequence`. The former is transaction-wide, and the shared spending rules
-require the latter to be identical across all inputs.
-
-Exposing additional per-input data to scripts would require revisiting the
-single-execution rule.
-
-At least one check must run to bind the spend to the digest. This excludes
-signature-free branches without prescribing wallet templates. Timelocks,
-recovery paths and alternative key orders remain available.
-
 ## Why one shared authorization per transaction?
 
 We evaluated an alternative approach that allows multiple wallets to
