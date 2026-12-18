@@ -392,30 +392,50 @@ All six transparent address RPCs operate on mined transactions only and
 exclude mempool transactions. Clients SHOULD send canonical PQ lookup
 addresses to avoid disclosing metadata.
 
-For a PQ lookup address, `GetTaddressTransactions` and `GetTaddressTxids`
-MUST return, once each, every mined transaction in the requested block
-range that creates an output to the receiver or spends an output previously
-created to it, even when the creating transaction is outside the requested
-range.
-
-* When `range.end` specifies an explicit height $H > 0$, a successful
-  (`OK`) response MUST reflect complete address-index coverage through $H$
-  on a single coherent chain. If the server's index lags behind $H$ or a
-  reorganization prevents a coherent answer across the requested range, the
-  server MUST fail the RPC rather than silently shorten the range. This
-  applies even when zero transactions match the receiver.
-* When `range.end` is omitted or has height `0`, the server MUST treat its
-  current indexed tip height as the upper bound and return a coherent
-  answer through that tip (failing if a reorganization invalidates the
-  stream before completion).
-* A stream that terminates with an RPC error after delivering one or more
-  messages is incomplete; clients MUST wait for final `OK` and verify the
-  end block against the intended chain before recording discovery coverage.
-
 Multi-address requests (`AddressList`, `GetTaddressBalanceStream`, and
 `GetAddressUtxosArg`) MAY mix legacy t-addresses and PQ lookup addresses in
 one call. Servers MUST return the combined balance or union of UTXOs across
 all supplied addresses.
+
+### Mined PQ History
+
+For a PQ lookup address, `GetTaddressTransactions` and `GetTaddressTxids`
+both stream complete `RawTransaction` messages. The following rules apply
+to both RPCs.
+
+* The client MUST specify `range.start` and use heights, not hashes.
+  Let $S$ be `range.start.height`. A nonzero `range.end.height` selects
+  exactly that height $H$. If `range.end` is absent or its height is zero,
+  the server MUST select $H$ once, at the tip of its best chain when it
+  begins the lookup. It MUST NOT follow a moving tip or substitute a
+  lagging address index's tip.
+* The range is inclusive. The server MUST reject an explicit $S > H$ with
+  `INVALID_ARGUMENT`. It MUST NOT swap, clamp, or truncate either bound.
+  If $S$ exceeds a tip selected by default, the range is empty and the
+  server MUST NOT return transactions from the tip.
+* The server MUST return exactly once each transaction mined in $[S, H]$
+  that creates an output to the receiver or spends an output created to
+  it, including spends of outputs created before $S$. A transaction that
+  matches multiple times still produces one message. Each message MUST
+  contain the matching transaction's bytes and its mined height on that
+  chain, never a mempool or side-chain sentinel.
+
+The server MUST bind the lookup to the identity of the best-chain block
+at $H$ when it starts the index read. Before completing with gRPC status
+`OK`, it MUST establish that the block is still on the best chain, that
+its address index covers the entire range through that block, and
+that the index lookup and all transaction reads refer to one coherent
+best-chain history through that block. This applies even when the lookup
+returns no transaction IDs. A backend guarantee binding those reads to
+the indexed chain can establish coverage; checking the heights of returned
+transactions alone cannot.
+
+If the requested end is unavailable, the index falls short of $H$ or has
+gaps in the range, or a reorganization invalidates the end block or any read, the
+server MUST fail the RPC with a non-`OK` status, even if it has already
+sent messages. The same applies if a transaction is missing or no longer
+mined in the range. An extension or reorganization strictly above $H$
+does not by itself invalidate the result.
 
 ### Parsing and Validation
 
@@ -553,41 +573,52 @@ In particular, it MUST check that:
 
 ## Client Synchronization
 
-A wallet tracking PQ transparent funds MAY establish historical discovery
-coverage through either path:
+Discovery coverage records which receivers a wallet has checked for
+receipts and spends over a range of mined blocks on a particular chain.
+To establish coverage, a client MUST select an end height $H$ and the
+intended block hash at $H$ before the pass, and use one of these paths:
 
-* Request `PoolType.PQ_TRANSPARENT` in `GetBlockRange` after confirming
-  `LightdInfo.pqCompactSupport == true`, match
-  `CompactPqTxOut.(format, scheme, commitment)` against watched receivers
-  (ZIP 333 [^zip-0333]), and match spends via `CompactTx.pqVin` against
-  tracked `(txid, index)` outpoints.
-* Call `GetTaddressTransactions` with canonical PQ lookup addresses and an
-  explicit end height $H$ after confirming
-  `LightdInfo.pqTransparentSupport == true`, parsing returned v7
-  transactions to record both receipts and spends.
+* **Compact scan.** With `pqCompactSupport = true`, request
+  `PQ_TRANSPARENT` in `GetBlockRange`. Check that the stream contains
+  every requested height, including blocks with no matches, in the
+  requested order, and verify chain continuity through the intended block
+  (for example, using `hash` and `prevHash`). Match
+  `(format, scheme, commitment)` in `pqVout` against watched receivers
+  and `pqVin` against tracked `(txid, index)` outpoints.
+* **Bounded history.** With `pqTransparentSupport = true`, query
+  `GetTaddressTransactions` or `GetTaddressTxids` for each receiver with
+  an explicit nonzero end height $H$. Check that every transaction is
+  mined in the requested range and parse it to identify receipts and
+  spends. An omitted or zero end does not tell the client which tip the
+  server selected.
 
-In either path, a client MUST wait for final gRPC `OK`, stage receipts and
-spends independently of response order, verify that the end block at $H$
-still lies on the intended chain before recording coverage through $H$,
-discard incomplete streams that fail mid-transfer, and rewind coverage
-affected by a later reorganization.
+The client MUST account for receipts and spends independently of response
+order, including spends of previously tracked outputs. Before recording
+coverage it MUST receive final `OK` for every contributing RPC and
+confirm that the server's block at $H$ still has the intended hash (for
+example, with `GetBlock` by height). A failed stream, even after rows,
+or a missing or mismatched end-block identity MUST NOT establish coverage.
+An empty history stream with final `OK` is subject to the same chain
+check. The client MUST rewind affected coverage and wallet state on a
+later reorganization. These checks rely on the server's completeness
+guarantee; they do not prove that a malicious server included every match.
 
-`GetAddressUtxos`, `GetAddressUtxosStream`, `GetTaddressBalance`, and
-`GetTaddressBalanceStream` carry no as-of block height or snapshot
-selector. The chain can advance to $H + 1$ and spend an output between
-calls without changing the block hash at $H$, so rechecking the hash at $H$
-does not make those responses a snapshot at $H$. Clients MUST treat UTXO
-and balance results as live observations and MUST NOT rely on them alone to
-establish historical discovery coverage.
+Balance and UTXO RPCs are live observations of mined state. They have no
+as-of selector or response block identity; `startHeight` filters by
+creation height. A spend at $H + 1$ can change either result without
+changing the hash at $H$. Clients MUST NOT use these observations to
+establish discovery coverage, infer that a receiver was never used, or
+reconstruct a snapshot at $H$ merely by rechecking that hash.
 
-Under ZIP 333's Initial Restrictions [^zip-0333], the external window is
-fixed at $[0, 1)$ with no internal window, and settled payments do not
-advance it. When sliding-window discovery is used (for example, during
-recovery of accounts created under an earlier draft as described in ZIP 333
-Deployment [^zip-0333], or under a future revision that lifts the initial
-restrictions), the window advances on settled receipts even if those
-outputs are later spent, so an empty UTXO set alone cannot distinguish an
-unused receiver from a fully spent one.
+Under the initial restrictions of ZIP 333 [^zip-0333], a full wallet
+MUST watch external index 0. The external window is fixed at $[0, 1)$,
+there is no internal window, and settlement MUST NOT advance the window.
+On upgrade, wallets MUST continue watching known previously issued
+receivers. The exception for seed recovery of earlier accounts is
+specified in ZIP 333, “Deployment”: wallets supporting that recovery MUST
+apply the external sliding window with $W = 1$, recompute it for each
+settled payment (even if later spent), and watch every receiver below the
+resulting window end.
 
 
 # Rationale
