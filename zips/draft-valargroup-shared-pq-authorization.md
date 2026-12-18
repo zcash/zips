@@ -551,21 +551,22 @@ recovery paths and alternative key orders remain available.
 
 ## Why one shared authorization per transaction?
 
-We evaludated an alternative approach that allows multiple
-wallets contribute shared authorizations in a single transaction. It
-adds meaningful consensus complexity, requiring for consensus to
-be group-aware where groups refer to inputs created from the same wallet.
+We evaluated an alternative approach that allows multiple wallets to
+contribute shared authorizations to a single transaction. It adds
+meaningful consensus complexity, because consensus must be group-aware,
+where a group is the set of inputs from the same wallet.
 
-Based on chain data, it appeared as a common use case. However, we later
-discovered that the primary use case was ZCG funding that was stopped in NU8.
+Based on chain data, it appeared to be a common use case. However, we later
+discovered that the primary use case was ZCG funding, which stopped in NU8.
 
-Additionally, the primary reason it required multiple wallets to contribute inputs
-in the same transaction was an implementation detail that could be done differently.
+Additionally, the primary reason it required multiple wallets to contribute
+inputs to the same transaction was an implementation detail that could be
+done differently.
 
-The only other use cases we found where exchanges sweeping funds from
-different customer deposit addresses. That being said, the measured share
-was small, and, in our conversations with exchanges, they were comfortable
-to seek alternative solutions. Therefore, we opted for a simple consensus rule
+The only other use case we found was exchanges sweeping funds from
+different customer deposit addresses. However, the measured share was
+small, and in our conversations, exchanges were comfortable seeking
+alternative solutions. Therefore, we opted for a simple consensus rule.
 
 ## What limits a shared spend?
 
