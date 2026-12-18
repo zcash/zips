@@ -24,27 +24,24 @@ Its authorization is entry 0 of `pq_in_auth`. Byte strings are hexadecimal.
 # Abstract
 
 This ZIP allows a v7 transaction to spend multiple post-quantum (PQ)
-transparent coins with one authorization. Spending ten coins received
-at the same single-key address requires one signature instead of ten,
-reducing the encoded input size by 89.5% and signature verifications
+transparent coins with one authorization. For example, spending ten coins
+received at the same single-key address requires one signature instead of
+ten, reducing the encoded input size by 89.5% and signature verifications
 from ten to one.
 
 Shared authorization is optional. All transparent inputs must spend PQ
 coins with identical script commitments and use the same sequence
-number. Coin values may differ. The transaction can pay any permitted
-recipients and include shielded bundles.
+number.
 
 The first input supplies the script and signatures. A validator checks
 every coin independently and executes the script once. Each signature
 commits to all transaction effects and every spent transparent coin.
 Shared authorization also covers multisignature (k-of-n threshold)
-scripts. Each required signer signs once for all inputs, so a k-of-n
-spend needs k signatures in total instead of k per input.
+scripts. Each multisignature signer signs once for all inputs, so a k-of-n
+spend requires k signatures in total instead of k per input.
 
-Sharing can lower transaction fees for wallets that receive repeated
-payments at one address. The matching script commitments already link
-these payments publicly, although cheaper consolidation may encourage
-address reuse.
+Sharing lowers transaction fees for wallets that receive repeated
+payments at one address.
 
 # Motivation
 
@@ -75,17 +72,18 @@ alone occupy 78,120 bytes. Sharing needs one. It saves 70,740 bytes, or
 
 We estimate that sharing would have saved 36.3% of transparent signatures
 in the year ending at height 3,615,768.
+
 Sharing also conserves the per-key signing budget specified in ZIP 274
 [^zip-0274]. Spending $N$ coins together consumes one signature per
 required signer instead of $N$. This extends the useful lifetime of keys
 that receive frequent deposits, such as those operated by exchanges and
 custodians.
 
-Additionally, it improves signing time on hardware wallets. A Bonsai
-signature takes roughly 8s on a Ledger Nano S device. Given this proposal,
-for a transaction with multiple transparent inputs the signing time stays
-constant rather than growing linearly. On-chain signature verification
-benefits have similar intuition.
+Sharing also improves signing time on hardware wallets. A Bonsai signature
+takes roughly 8 seconds on a Ledger Nano S device. With this proposal, the
+signing time for a transaction with multiple transparent inputs stays
+constant rather than growing linearly. The same reasoning applies to
+on-chain signature verification.
 
 ## Why one signature can cover several inputs (non-normative)
 
@@ -176,7 +174,7 @@ and share only when several payments have already arrived at one address.
 ## Activation and scope
 
 Before the adopting network upgrade activates, full validators MUST reject
-shared authorization. From activation it is available for PQ inputs of the v7
+shared authorization. From activation, it is available for PQ inputs of the v7
 transparent bundle (`bundleType = 0`, `bundleVariant = 0`), including spends of
 coins created earlier.
 
