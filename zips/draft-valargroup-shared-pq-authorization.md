@@ -619,36 +619,6 @@ with warm database pages and 54% with cold pages [^fee-benchmark]. These
 averages include the first input of each transaction. The fee ratio is
 close to the warm-cache ratio and about half the cold-cache ratio.
 
-# Security Considerations
-
-A signer given only a 32-byte digest cannot tell whether it is signing for
-one input or for every PQ input in the transaction. The variant byte (S.1)
-is part of the data hashed to produce the digest.
-
-Before signing, each signer SHOULD authenticate every spent transparent
-coin, check that all inputs share the same spending policy and sequence
-number, review the full transaction effects, including recipients, change
-and fee, and compute the signature digest itself. A signer SHOULD refuse to
-sign the variant 1 digest for a transaction that has legacy transparent
-inputs. That digest does not cover their amounts or scripts, and the
-transaction is invalid.
-
-In a single-key shared spend, one signature authorizes every transparent
-input in the transaction. A signing service that limits the number of
-requests still needs to examine the transaction effects to enforce a
-limit on the number or value of coins spent.
-
-S.1 separates the two signing variants. Omitting S.3 and S.4 relies on
-the rule excluding legacy inputs. Every spent transparent coin is a PQ
-coin, so S.2 and S.4b together cover the ordered list of inputs and their
-coins. Under the security assumptions of ZIPs 248 and
-273, changing the list, any spent coin, a sequence, payment, fee, expiry
-height or consensus branch invalidates the signatures.
-
-Valid individual and shared authorizations of the same effects have the same
-transaction identifier and different authorizing digests. A validator cannot
-cache authorization results by transaction identifier alone.
-
 # Open Questions
 
 * **Which variant byte should the ZIP Editors assign?** The
