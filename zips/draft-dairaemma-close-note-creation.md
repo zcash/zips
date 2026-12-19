@@ -457,13 +457,18 @@ the source pool is not frozen.
 
 ## Configuration and RPC names
 
-This section applies if this proposal is deployed as a soft fork, by the
-mechanism described in [Deployment].
-[^draft-freeze-other-rules-deployed-by-this-mechanism] In that case each
-$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$ is $\bot$ on each
-network until a height is built into a release or configured, and the rules of
-[Consensus rules] for $\textit{pool}$ are its deployed rules in the sense of
-that mechanism.
+This section applies if and only if this proposal is deployed as a soft fork. It
+is then a client ZIP of `draft-alchemydc-emergency-shielded-pool-freeze`.
+[^draft-freeze-other-rules-deployed-by-this-mechanism]
+
+For each pool $\textit{pool}$, this proposal defines a restriction. Its deployed
+rules are those of [Consensus rules] for $\textit{pool}$, and its restriction
+height is $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$, which is
+$\bot$ on each network by default.
+
+A full validator MUST implement these restrictions as that draft specifies for
+every restriction. In particular, it MUST allow its operator to configure each
+of these restriction heights.
 
 In a TOML configuration file, the configured heights SHOULD be given in a table
 `consensus.shielded_pool_closed_to_note_creation_heights`, with an optional key
@@ -759,16 +764,15 @@ In either case, a transaction created before the change that does not satisfy
 the new rules, and has not been mined by the height from which they apply to it,
 becomes invalid.
 
-A soft-fork deployment is intended to use a mechanism from
-`draft-alchemydc-emergency-shielded-pool-freeze` [^draft-freeze]. That mechanism
-is for a height that an announcement assigns, and the draft extends it to rules
-that other ZIPs define. [^draft-freeze-other-rules-deployed-by-this-mechanism]
-Each $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$ is then a
-height that an announcement assigns, and the rules that it brings into force are
-those of [Consensus rules] for $\textit{pool}$. The mechanism provides
-configured and built-in heights, authenticated announcements, checks at startup,
-persistence across Network Upgrades, and a way to retry a height that was not
-enforced.
+A soft-fork deployment is intended to use the restriction mechanism of
+`draft-alchemydc-emergency-shielded-pool-freeze` [^draft-freeze], of which this
+proposal is then a client ZIP.
+[^draft-freeze-other-rules-deployed-by-this-mechanism] The restriction for each
+pool, with restriction height
+$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$, is defined in
+[Configuration and RPC names]. The mechanism provides configured and built-in
+heights, authenticated announcements, checks at startup, persistence across
+Network Upgrades, and a way to retry a height that was not enforced.
 
 That mechanism's rules about checkpoints matter here as they do for a freeze. A
 full validator does not apply transaction rules to a block that it verifies
@@ -777,9 +781,9 @@ does not yet enforce the rules of [Consensus rules], would let through blocks
 that violate them. A release therefore does not include such a checkpoint until
 closure has been enforced.
 
-So that a soft-fork deployment is possible at short notice, it would be useful
-for node implementations to support these rules in advance, disabled by default
-and enabled by setting the height.
+So that a soft-fork deployment is possible at short notice, full validators are
+required to support these restrictions in advance, disabled by default and
+enabled by configuring a height: see [Configuration and RPC names].
 
 
 # Reference implementation
