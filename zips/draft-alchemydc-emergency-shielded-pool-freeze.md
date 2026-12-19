@@ -422,10 +422,14 @@ equal to the height of the last checkpoint in its software release, and the
 release does not have that restriction height built in for $R$, the full
 validator MUST refuse to start.
 
-A software release MUST NOT include a built-in restriction height for $R$ until
-$R$ has been enforced at that height. A software release MUST NOT include a
-checkpoint at or above an announced restriction height for $R$ until $R$ has
-been enforced.
+A software release MUST NOT include a built-in restriction height for $R$ other
+than one that a restriction announcement has assigned. Before $R$ has been
+enforced at that height, a software release SHOULD NOT include it as a built-in
+restriction height unless the developers of full validators have agreed to
+deploy $R$ at that height.
+
+A software release MUST NOT include a checkpoint at or above an announced
+restriction height for $R$ until $R$ has been enforced.
 
 ### Rationale for effective restriction heights
 
@@ -438,19 +442,27 @@ make the restriction independent of configuration once it has taken effect, so
 that nodes installed later, and operators who never configured it, enforce it
 too.
 
-A built-in restriction height cannot be changed by configuration, so a release
-only includes one after the restriction has been enforced. This avoids fixing a
-height that a later restriction announcement moves or replaces. Refusing to
-start on a conflict stops an outdated or mistaken configuration from silently
-applying a different rule from the rest of the network. Full validators do not
-apply transaction rules to blocks verified against checkpoints, so checkpoints
-wait for the restriction to be enforced too. That keeps checkpoints at or above
-an announced restriction height out of new releases. A release published earlier
-can already have checkpoints at or above a height that an operator configures,
-for example one that has already been reached, so a full validator refuses to
-start with such a height unless its release builds it in. Together, these mean
-that no full validator verifies a block at or above its effective restriction
-height against a checkpoint that was not made under that restriction.
+A built-in restriction height cannot be changed by configuration: moving or
+withdrawing it needs a new release. For a restriction called at short notice, a
+release therefore includes one only after the restriction has been enforced.
+This avoids fixing a height that a later restriction announcement moves or
+replaces. A planned restriction is different. When the developers of full
+validators have agreed on its height in advance, releases can have that height
+built in before it is reached. This is how a release already treats the
+activation height of a network upgrade, although a planned restriction need not
+coincide with one.
+
+Refusing to start on a conflict stops an outdated or mistaken configuration from
+silently applying a different rule from the rest of the network. Full validators
+do not apply transaction rules to blocks verified against checkpoints, so
+checkpoints wait for the restriction to be enforced too. That keeps checkpoints
+at or above an announced restriction height out of new releases. A release
+published earlier can already have checkpoints at or above a height that an
+operator configures, for example one that has already been reached, so a full
+validator refuses to start with such a height unless its release builds it in.
+Together, these mean that no full validator verifies a block at or above its
+effective restriction height against a checkpoint that was not made under that
+restriction.
 </details>
 
 ## Requirements for full validators
