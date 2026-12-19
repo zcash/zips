@@ -249,11 +249,14 @@ the Ironwood bundle (`bundleType` $=$ `IronwoodBundleId`). The count and the
 flags are in a bundle's effecting data, and the anchor is in its authorizing
 data.
 
-A ZIP that defines a new transaction version, or a new variant of the Sapling,
-Orchard, or Ironwood bundle type, MUST specify how these rules apply to it.
+A ZIP that defines a new transaction version; a new variant of the Sapling, the
+Orchard, or the Ironwood bundle type; or a new bundle type that can change the
+chain value pool balance, nullifier set, or note commitment tree of any of the
+Sapling, Orchard, and Ironwood pools, MUST define how the rules for closing a
+pool to note creation apply to it.
 
-The rule on anchors restricts the existing rule that an Orchard or Ironwood
-anchor refers to some earlier block's final treestate of its pool.
+The rule on anchors is in addition to the existing rule that an Orchard or
+Ironwood anchor refers to some earlier block's final treestate of its pool.
 [^protocol-actions]
 
 The following rule applies if $\textit{pool}$ is the *Orchard pool* or the
@@ -271,11 +274,11 @@ If $\textit{pool}$ is closed to note creation by a soft fork, the note
 commitments continue to be appended. This proposal does not specify any later
 change to that.
 
-No other consensus rule is changed. The encodings of transactions and blocks,
-and the signature hashes, are unchanged. The computation of treestates
-[^protocol-transactions] changes only by the rule above, for a pool that is
-closed in a Network Upgrade. This proposal does not by itself change the
-consensus branch ID.
+These rules are strictly additive to other consensus rules, except that when a
+pool is closed in a Network Upgrade, the computation of treestates for that pool
+changes by the rule above. [^protocol-transactions] The encodings of
+transactions and blocks, and the signature hashes, are unchanged. This proposal
+does not by itself change the consensus branch ID.
 
 ## Changes to the Zcash Protocol Specification
 
@@ -462,9 +465,10 @@ is then a client ZIP of `draft-alchemydc-emergency-shielded-pool-freeze`.
 [^draft-freeze-other-rules-deployed-by-this-mechanism]
 
 For each pool $\textit{pool}$, this proposal defines a restriction. Its deployed
-rules are those of [Consensus rules] for $\textit{pool}$, and its restriction
-height is $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$, which is
-$\bot$ on each network by default.
+rules are the rules of [Consensus rules] that apply to $\textit{pool}$ when it
+is closed by a soft fork, and its restriction height is
+$\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$, which is $\bot$ on
+each network by default.
 
 A full validator MUST implement these restrictions as that draft specifies for
 every restriction. In particular, it MUST allow its operator to configure each
@@ -753,9 +757,10 @@ tree does not change from that height, as specified in [Consensus rules].
 **As a soft fork.**
 $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$, for each pool
 closed, is a block height announced for each network. The consensus branch ID
-does not change. A block or transaction that satisfies the new rules also
-satisfies the previous ones, so a node that has not adopted the change continues
-to follow the chain as long as a majority of hash power enforces the new rules.
+does not change. The rules that apply are added to the other consensus rules and
+change none of them. So a block or transaction that is valid with them is also
+valid without them, and a node that has not adopted the change continues to
+follow the chain as long as a majority of hash power enforces the new rules.
 Until then, such a node may accept blocks that enforcing nodes reject. Block
 producers need to adopt the change by the announced height, and should stop
 including the disallowed transactions somewhat before it.
