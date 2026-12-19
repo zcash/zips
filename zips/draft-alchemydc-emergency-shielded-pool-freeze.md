@@ -220,12 +220,11 @@ This proposal introduces no new data on the block chain.
 * It does not protect transparent funds. Those are protected separately by the
   post-quantum transparent protocol of ZIP 273 [^zip-0273], which uses the
   Bonsai hash-based signature scheme of ZIP 274 [^zip-0274]. Both are part of
-  NU8, which at the time of writing (December 2026) is about to activate, at
-  block height 3685000 on Mainnet. [^zip-0280] Funds in post-quantum
-  transparent outputs do not depend on discrete logarithms. Funds in legacy
-  transparent outputs are still spent with ECDSA signatures over secp256k1, and
-  an adversary who can compute discrete logarithms on secp256k1 can steal those
-  whose public keys have been revealed.
+  NU8, which activated at block height 3685000 on Mainnet. [^zip-0280] Funds in
+  post-quantum transparent outputs do not depend on discrete logarithms. Funds
+  in legacy transparent outputs are still spent with ECDSA signatures over
+  secp256k1, and an adversary who can compute discrete logarithms on secp256k1
+  can steal those whose public keys have been revealed.
 * It does not change the coinbase shielding requirement (see
   [Coinbase and funding streams]).
 
@@ -237,8 +236,9 @@ This proposal introduces no new data on the block chain.
 A *restriction* $R$ consists of consensus rules, called its *deployed rules*,
 and for each network a consensus parameter $\textsf{RESTRICTION\_HEIGHT}(R)$
 whose value is either $\bot$ or a positive block height. The deployed rules only
-restrict: every block and transaction that satisfies them also satisfies the
-consensus rules that apply without them.
+restrict: they are added to the other consensus rules, and do not change or
+replace any of them. So every block and transaction that is valid with them is
+also valid without them.
 
 The deployed rules of $R$ apply at every block height greater than or equal to
 $\textsf{RESTRICTION\_HEIGHT}(R)$, when it is not $\bot$.
@@ -299,9 +299,9 @@ Non-normative notes:
   $\mathsf{v}^{\textit{IronwoodPoolBalance}}$) is also zero under the existing
   rules of each transaction version. [^protocol-saplingbalance]
   [^protocol-orchardbalance]
-* A block that satisfies these rules is valid under the rules without them.
-  Full validators that do not adopt a freeze therefore accept the chain of
-  full validators that do.
+* These rules only restrict: a block that is valid with them is also valid
+  without them. Full validators that do not adopt a freeze therefore accept the
+  chain of full validators that do.
 * The rules imply the value rules of ZIP 2006 for the *Orchard pool* and of ZIP
   219 for the *Sapling pool*. From $\textsf{FREEZE\_HEIGHT}(\textit{pool})$, the
   chain value pool balance of $\textit{pool}$
@@ -363,8 +363,10 @@ a network upgrade whose deployment ZIP names $R$ and states that it ends.
 The deployment ZIP of every network upgrade specified while any restriction
 height is assigned, or a restriction announcement is outstanding, MUST state for
 each restriction concerned whether it continues. A ZIP that defines a new
-transaction version, or a new variant of a bundle type that a restriction's
-deployed rules refer to, MUST define how those deployed rules apply to it.
+transaction version, a new variant of a bundle type that a restriction's
+deployed rules refer to, or a new bundle type that can change the chain value
+pool balance, nullifier set or note commitment tree of a restrictable pool, MUST
+define how the deployed rules of every restriction apply to it.
 
 Implementations MUST test that the deployed rules still apply at a height after
 a later network upgrade activates.
@@ -391,7 +393,10 @@ A Recovery Protocol using the *Ironwood pool*, such as the proposed interim PQ
 shielded protocol [^pqzcash-shielded], will likely require an entirely new
 bundle format and therefore a new bundle identifier, rather than reusing
 `IronwoodBundleId`. If it did reuse `IronwoodBundleId`, its network upgrade
-would need to amend the version 7 rule.
+would need to amend the version 7 rule. A new bundle identifier is not covered
+by the version 7 rule at all, which is why a ZIP that defines a new bundle type
+able to change a restrictable pool has to say how each restriction applies to
+it.
 </details>
 
 ## Effective restriction heights
@@ -763,8 +768,8 @@ each restriction that it defines, a client ZIP MUST:
   every restriction, meaning that the rules defined by the client ZIP are not
   scheduled to apply.
 * Identify the deployed rules.
-* Establish that every block and transaction that satisfies the deployed rules
-  also satisfies the consensus rules that apply without them.
+* Establish that the deployed rules only restrict, as defined in
+  [Restrictions].
 * Give a configuration key and an RPC field for the restriction height,
   corresponding to those of [Configuration and RPC names].
 
