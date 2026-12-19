@@ -310,11 +310,11 @@ Non-normative notes:
   to hold trivially. No note commitments are added to the note commitment tree
   of $\textit{pool}$, but a later network upgrade can change how that tree is
   defined.
-* A transaction that satisfies these rules for both the *Sapling* and *Orchard*
-  pools, also satisfies the rules of `draft-dairaemma-close-note-creation`
-  [^draft-close] when they are active. Freezing either pool closes it to note
-  creation from $\textsf{FREEZE\_HEIGHT}(\textit{pool})$, whether or not it was
-  closed earlier.
+* A transaction that satisfies these rules for $\textit{pool}$ also satisfies
+  the rules of `draft-dairaemma-close-note-creation` [^draft-close] for
+  $\textit{pool}$. So freezing a restrictable pool closes it to note creation
+  from $\textsf{FREEZE\_HEIGHT}(\textit{pool})$, whether or not it was closed
+  earlier.
 
 ### Rationale for the consensus rules
 
@@ -763,7 +763,9 @@ For example, `draft-dairaemma-close-note-creation` is intended to be a client
 ZIP when it is deployed as a soft fork. It defines a restriction for each
 restrictable pool $\textit{pool}$, with restriction height
 $\textsf{CLOSED\_TO\_NOTE\_CREATION\_HEIGHT}(\textit{pool})$.
-[^draft-close]
+[^draft-close] If the same rules are deployed in a network upgrade instead,
+they take effect as that upgrade's deployment ZIP specifies, and this mechanism
+is not used.
 
 ### Rationale for other rules deployed by this mechanism
 
