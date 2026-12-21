@@ -794,10 +794,10 @@ imply conformance to every requirement of this ZIP.
   profile, plus opt-in `--pq-compact-support` on-demand compact PQ support
   in <https://github.com/zcashlabs/ztreamer/pull/449>, `7264520e`, MIT or
   Apache-2.0)
-* `zinder`: <https://github.com/ZcashFoundation/zinder> (address-indexed PQ
-  profile, plus schedule-gated compact PQ support when the network schedule
-  includes NU8 in <https://github.com/ZcashFoundation/zinder/pull/1337>,
-  `93658874`, MIT)
+* `zinder`: <https://github.com/ZcashFoundation/zinder> (backend-derived
+  address-indexed PQ profile and compact PQ support in
+  <https://github.com/ZcashFoundation/zinder/pull/1337> and
+  <https://github.com/ZcashFoundation/zinder/pull/1425>, `1cbaaa0a`, MIT)
 * Wallet library integration:
   <https://github.com/zakura-core/wallet-libraries/pull/471> (`8e368274`,
   client address-indexed PQ discovery, MIT or Apache-2.0)
