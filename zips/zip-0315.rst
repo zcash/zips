@@ -16,9 +16,9 @@
 Terminology
 ===========
 
-The key words "MUST", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED",
-and "MAY" in this document are to be interpreted as described in BCP 14 [#BCP14]_
-when, and only when, they appear in all capitals.
+The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED",
+"NOT RECOMMENDED", and "MAY" in this document are to be interpreted as
+described in BCP 14 [#BCP14]_ when, and only when, they appear in all capitals.
 
 The terms below are to be interpreted as follows:
 
@@ -206,6 +206,163 @@ This has the consequence that, for wallets that implement address rotation,
 care must be taken to avoid accidentally leaking information that allows an
 observer to link the ownership of addresses that are intended by the wallet
 user to be unrelated to one another.
+
+
+Post-quantum transparent wallets
+--------------------------------
+
+This section applies to wallets and signers that derive PQ keys as specified
+in ZIP 333 [#zip-0333]_. It uses the terms defined in that ZIP, and "the
+initial restrictions" means the rules in its Initial restrictions section
+[#zip-0333-initial-restrictions]_.
+
+Unified Addresses with a PQ receiver
+''''''''''''''''''''''''''''''''''''
+
+When a wallet derives the Unified Address at diversifier index $j$ that
+contains a PQ receiver, the wallet MUST NOT include the Orchard receiver at
+diversifier index $j$ if the wallet has shown that Orchard receiver in any
+other address. A wallet MUST treat an Orchard receiver as shown in another
+address if a transaction mined before ZIP 273 [#zip-0273]_ activates on the
+network pays that receiver. A wallet restored from its seed finds such
+transactions on the block chain.
+
+Rationale for not reusing an Orchard receiver
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Under ZIP 316, an Orchard receiver in an address with a PQ receiver at
+diversifier index $j$ uses index $j$ too [#zip-0316]_. A wallet may already
+have shown the Orchard receiver at index $j$ in another address, such as a
+Unified Address that also holds a P2PKH receiver. A wallet that showed that
+Orchard receiver again would let an observer link the two addresses.
+
+External key indices
+''''''''''''''''''''
+
+A full wallet MUST store the record of each issued key index before it
+shows the receiver of that index to any person or party. The record MUST
+survive a restart of the wallet.
+
+While the initial restrictions apply, settlement does not make a new receiver
+available. Otherwise, if every external key index below the window end is
+issued, the wallet SHOULD tell its user that it can give out a new receiver
+only after a payment settles.
+
+A wallet MUST NOT show an issued receiver again unless the wallet has told
+its user that payments to that receiver are publicly linked, and the user
+has agreed. Once the user has agreed for a receiver, the wallet MAY show
+that receiver again without telling its user again.
+
+Rationale for requiring consent to reuse an external receiver
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The block chain records every payment to a transparent receiver publicly
+and permanently, so every party can link the payments to one reused
+receiver. Under `User consent`_, a wallet obtains its user's consent before
+it reveals such information.
+
+Reservation of internal key indices
+'''''''''''''''''''''''''''''''''''
+
+A transaction is signed once any signer has signed any of its inputs. An
+internal key index is reserved from the time a wallet creates a transaction
+that pays change to the index, until one of the following release
+conditions holds:
+
+* The wallet discards the transaction, and the transaction is not signed.
+* The transaction is signed, it has a nonzero expiry height $E$, and the
+  block at height $E$ has at least $\mathsf{SettlementDepth}$
+  confirmations.
+
+A signed transaction with an expiry height of zero meets neither release
+condition, so its index stays reserved.
+
+A wallet MUST NOT pay change to an internal key index in either of the
+following cases:
+
+* The index is reserved for another transaction.
+* A mined transaction pays the receiver of the index.
+
+A wallet MUST store the record of each reserved key index before it gives a
+signing request for the transaction to a signer. The record MUST survive a
+restart of the wallet.
+
+Rationale for reservation of internal key indices
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Suppose a wallet never released an internal index after it created a
+transaction that pays change to the index. The indices of abandoned
+transactions would then fill the internal window. No payment to those
+indices would ever settle, so the window would never move, and the wallet
+could no longer pay change. Abandoned transactions are common with hardware
+signers, where a user can decline to sign.
+
+A wallet can pay change to an index again once no transaction that pays the
+index can be mined. Nobody can mine an unsigned transaction. A signed
+transaction can be mined in a block at or below its expiry height. After
+that height, a reorganization of up to $\mathsf{SettlementDepth}$ blocks
+can still include it. A signed transaction with an expiry height of zero
+never expires, so it keeps its reservation.
+
+An unsigned transaction reveals its change receiver to no party except the
+signer. A signed transaction that expires unmined may have revealed its
+change receiver to the nodes that relayed it. A later payment to the same
+receiver then links two transactions, of which the block chain holds only
+one. A wallet therefore pays change to a released index without asking its
+user. A wallet never releases an external index, because another person may
+hold its receiver.
+
+Presenting PQ outputs as change
+'''''''''''''''''''''''''''''''
+
+A signer MUST NOT present a PQ output to its user as change unless both
+of the following hold:
+
+* One of the following holds:
+
+  * Except while the initial restrictions apply, the signing request
+    contains a key origin with scope 1 for the output.
+  * While the initial restrictions apply, the transaction spends a previous
+    PQ output with the same scheme and commitment as the output, and the
+    signing request contains a key origin with scope 0 and key index 0 for
+    that spent output.
+
+* The signer derives a receiver from that key origin, and that receiver's
+  scheme and commitment equal the output's scheme and commitment.
+
+A signer MAY defer the second check until after its user approves the
+transaction, for example once its seed is unlocked. It then MUST NOT
+release any signature for the transaction, or any part of one, until the
+check passes for every PQ output that it presented as change. ZIP 374 adds a
+condition on this deferral for a PCZT [#zip-0374-change-outputs]_.
+
+Rationale for deferring the receiver check
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A signer can defer the check of the derived receiver because deriving a key
+needs its seed, which a hardware signer may unlock only once its user
+approves, and a regular-mode key can take more than 8 seconds to derive
+[#zip-0274]_. A signer that already stores the public key can check before
+its user approves. Either way, a transaction in which the signer presented
+a payment to another party as change gets no signature.
+
+Signature size
+''''''''''''''
+
+A Bonsai signature is 7,812 bytes [#zip-0274]_, and a single-key input script
+is 7,858 bytes [#zip-0273]_. A PCZT [#zip-0374]_ that carries one PQ signature
+is therefore larger than the capacity of a single QR code: a version 40 QR
+code holds at most 2,953 bytes of binary data [#iso-18004]_. A wallet and a
+signing device that exchange such a PCZT by QR code must split that PCZT
+across several codes.
+
+A Bonsai signer outputs each signature in parts, in the order of its signing
+steps [#zip-0274]_. A signing device with little memory can therefore write
+each part of a signature to its output as it computes the part, instead of
+holding the whole 7,812-byte signature in memory. ZIP 274 places one
+condition on such a device. A signer that takes sibling nodes from a cache
+checks those nodes before it releases any part of a signature that depends
+on those nodes [#zip-0274]_.
 
 
 Allowed transfers
@@ -445,6 +602,12 @@ have an expiry height), and their balances as described in
 
 Display of voluntary fund removal
 ''''''''''''''''''''''''''''''''''
+
+A Signer of a PCZT [#zip-0374]_ that asks its user to confirm a v7
+transaction MUST show a nonzero ``Global.zip233_amount`` to the user, as an
+amount that the transaction removes from circulation [#zip-0233]_. No output
+of the transaction holds this amount, so a display of the outputs and the
+fee does not include the amount.
 
 Wallets that support voluntary removal of funds from circulation as specified
 in ZIP 233 [#zip-0233]_ SHOULD display clear, user-friendly messaging at
@@ -796,13 +959,20 @@ References
 .. [#BCP14] `Information on BCP 14 — "RFC 2119: Key words for use in RFCs to Indicate Requirement Levels" and "RFC 8174: Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words" <https://www.rfc-editor.org/info/bcp14>`_
 .. [#bip-0039] `BIP 39: Mnemonic code for generating deterministic keys <https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki>`_
 .. [#slip-0039] `SLIP 39: Shamir's Secret-Sharing for Mnemonic Codes <https://github.com/satoshilabs/slips/blob/master/slip-0039.md>`_
+.. [#iso-18004] `ISO/IEC 18004:2015, Information technology — Automatic identification and data capture techniques — QR Code bar code symbology specification <https://www.iso.org/standard/62021.html>`_
 .. [#zip-0032] `ZIP 32: Shielded Hierarchical Deterministic Wallets <zip-0032.rst>`_
 .. [#zip-0032-wallet-seeds] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Specification: Wallet seeds <zip-0032.rst#specification-wallet-seeds>`_
 .. [#zip-0032-wallet-usage] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Specification: Wallet usage <zip-0032.rst#specification-wallet-usage>`_
 .. [#zip-0203] `ZIP 203: Transaction Expiry <zip-0203.rst>`_
 .. [#zip-0233] `ZIP 233: Network Sustainability Mechanism: Removing Funds From Circulation <zip-0233.md>`_
 .. [#zip-0235] `ZIP 235: Remove 60% of Transaction Fees From Circulation <zip-0235.md>`_
+.. [#zip-0273] `ZIP 273: Post-Quantum Transparent Protocol <zip-0273.md>`_
+.. [#zip-0274] `ZIP 274: Bonsai: A Post-Quantum Transparent Signature Scheme <zip-0274.md>`_
 .. [#zip-0316] `ZIP 316: Unified Addresses and Unified Viewing Keys <zip-0316.rst>`_
 .. [#zip-0316-deriving-a-unified-address] `ZIP 316: Unified Addresses and Unified Viewing Keys — Deriving a Unified Address from a UIVK <zip-0316-deriving-a-unified-address-from-a-uivk.rst>`_
 .. [#zip-0317] `ZIP 317: Proportional Transfer Fee Mechanism <zip-0317.rst>`_
 .. [#zip-0320] `ZIP 320: Defining an Address Type to which funds can only be sent from Transparent Addresses <zip-0320.rst>`_
+.. [#zip-0333] `ZIP 333: Post-Quantum Transparent Key and Address Derivation <zip-0333.md>`_
+.. [#zip-0333-initial-restrictions] `ZIP 333: Post-Quantum Transparent Key and Address Derivation — Initial restrictions <zip-0333.md#initialrestrictions>`_
+.. [#zip-0374] `ZIP 374: Partially Created Zcash Transaction Format <zip-0374.md>`_
+.. [#zip-0374-change-outputs] `ZIP 374: Partially Created Zcash Transaction Format — Change outputs <zip-0374.md#changeoutputs>`_
