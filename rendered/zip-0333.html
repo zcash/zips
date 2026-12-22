@@ -121,8 +121,10 @@ The <em>window end</em> is <span class="math">\(\mathit{start} + W\kern-0.05em\t
 
 <dt>Issued</dt>
 <dd>An external key index is issued once the wallet has displayed or sent its
-receiver to any person or party, or once the wallet has seen a transaction,
-mined or not, that pays its receiver.</dd>
+receiver as a payment destination, delegated authority to issue an
+address containing that receiver, or seen a transaction, mined or
+not, that pays its receiver. Exporting a receiver solely for monitoring
+does not count as issuing it.</dd>
 
 <dt>Reserved</dt>
 <dd>An internal key index is reserved from the time a wallet creates a
@@ -144,9 +146,9 @@ and to watch.</p>
 the keys of an account into an external scope and an internal scope. The
 wallet gives out receivers of the external scope, and pays change to
 receivers of the internal scope. The Unified Address at diversifier index
-<span class="math">\(j\)</span> holds the receiver of external key <span class="math">\(j\kern-0.05em\textsf{.}\)</span> Entry <span class="math">\(j\)</span> of an exported PQ
-list holds the same receiver, so a full wallet and a watch-only wallet
-derive the same address at each index.</p>
+<span class="math">\(j\)</span> holds the receiver of external key <span class="math">\(j\kern-0.05em\textsf{.}\)</span> The ZIP 316 index mapping
+selects the corresponding receiver in an exported PQ list, so a full
+wallet and a watch-only wallet agree on each covered receiver.</p>
 
 <p>No party can derive a Bonsai public key from public data. A wallet that
 restores an account from the seed therefore cannot search an unbounded
@@ -185,10 +187,8 @@ and a later restore does not watch those receivers.</li>
 receivers. A hardware signer shows its user each payment to the user&#8217;s
 own external receivers. The signer needs a way to tell change apart from
 such a payment.</li>
-<li>Under ZIP 273, diversifier index <span class="math">\(j\)</span> selects entry <span class="math">\(j\)</span> of a PQ list. A
-full wallet and a watch-only wallet show the same address for index <span class="math">\(j\)</span>
-only if the full wallet places the receivers of its keys at the same
-indices.</li>
+<li>A full wallet and a watch-only wallet need to agree on which receiver
+in a PQ list corresponds to each diversifier index.</li>
 </ul>
 
 <h1 id="privacyimplications"><span class="section-heading">Privacy Implications</span><span class="section-anchor"> <a rel="bookmark" href="#privacyimplications"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
@@ -223,9 +223,8 @@ receiver from the same seed and key origin.</li>
 origins without the seed. The one exception is a Testnet origin and a
 Regtest origin that agree in every other field: they give the same key.</li>
 <li>A signer can recognize a change output from its key origin.</li>
-<li>A full wallet and a watch-only wallet derive the same Unified Address at
-each diversifier index below the length of the watch-only wallet&#8217;s PQ
-list.</li>
+<li>A full wallet and a watch-only wallet derive the same PQ receiver at
+each index where the watch-only wallet may issue an address.</li>
 <li>A wallet restored from the seed watches every receiver that the original
 wallet gave out or paid change to.</li>
 <li>A change of the window size or the settlement depth changes no key.</li>
@@ -457,11 +456,25 @@ Address.</p>
 
 <h2 id="pqlistexport"><span class="section-heading">PQ list export</span><span class="section-anchor"> <a rel="bookmark" href="#pqlistexport"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>When a full wallet exports a UIVK with a PQ list for an account, the wallet
-MUST set entry <span class="math">\(e_j\)</span> to the receiver of the external key with key index
-<span class="math">\(j\kern-0.05em\textsf{,}\)</span> for each <span class="math">\(j\)</span> from <span class="math">\(0\)</span> to <span class="math">\(N - 1\kern-0.05em\textsf{.}\)</span> A wallet MUST NOT include the
-receiver of an internal key in a PQ list. A full wallet SHOULD export every
-entry below the window end of the external scope.</p>
+<p>A full wallet exporting a PQ list MUST include only receivers of external
+keys of the account. For each diversifier index <span class="math">\(j\)</span> where the ZIP 316
+mapping <span class="math">\(f\)</span> is defined, <span class="math">\(j\)</span> MUST be below <span class="math">\(2^{31}\)</span> and <span class="math">\(e_{f(j)}\)</span> MUST
+be the receiver of external key <span class="math">\(j\kern-0.05em\textsf{.}\)</span></p>
+
+<p>When exporting a UFVK for these keys, the wallet MUST use scheme 1 and
+script pattern <code>0x00</code> <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>. It MUST include only external public
+keys of the account and place the public key of external key <span class="math">\(j\)</span> at
+position <span class="math">\(f(j)\)</span> for each such <span class="math">\(j\kern-0.05em\textsf{.}\)</span> The derived PQ list MUST satisfy the
+same requirements as a directly exported list.</p>
+
+<p>A full wallet SHOULD include the receiver of every index below the
+external window end for monitoring. By exporting a mapping for <span class="math">\(j\kern-0.05em\textsf{,}\)</span>
+including an implicit mapping, it delegates authority to issue an address
+containing that receiver. This counts as issuing index <span class="math">\(j\kern-0.05em\textsf{.}\)</span> The wallet
+MUST apply <a href="#window">Window</a>, <a href="#unifiedaddresses">Unified Addresses</a> and <a href="#externalkeyindices">External key indices</a> before
+export. While <a href="#initialrestrictions">Initial restrictions</a> apply, it MUST leave <span class="math">\(f\)</span> undefined
+at every index other than 0. For monitoring alone it MUST export an
+explicitly empty mapping <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>.</p>
 
 <h2 id="window"><span class="section-heading">Window</span><span class="section-anchor"> <a rel="bookmark" href="#window"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -508,19 +521,19 @@ apply, it MUST compute the window again each time it finds a settled payment.</l
 
 <h2 id="externalkeyindices"><span class="section-heading">External key indices</span><span class="section-anchor"> <a rel="bookmark" href="#externalkeyindices"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
-<p>A full wallet MUST store the record of each issued key index before it
-shows the receiver of that index to any person or party. The record MUST
-survive a restart of the wallet.</p>
+<p>A wallet MUST record an index as issued before showing its receiver as a
+payment destination or delegating authority to issue an address containing
+it. The record MUST survive a restart of the wallet.</p>
 
 <p>While <a href="#initialrestrictions">Initial restrictions</a> apply, settlement does not make a new receiver
 available. Otherwise, if every external key index below the window end is
 issued, the wallet SHOULD tell its user that it can give out a new receiver
 only after a payment settles.</p>
 
-<p>A wallet MUST NOT show an issued receiver again unless the wallet has told
-its user that payments to that receiver are publicly linked, and the user
-has agreed. Once the user has agreed for a receiver, the wallet MAY show
-that receiver again without telling its user again.</p>
+<p>For an index it has already issued, a wallet MUST NOT show the receiver
+again or delegate authority to issue an address containing it unless it
+has told its user that payments to that receiver are publicly linked and
+the user has agreed. The user need only agree once per receiver.</p>
 
 <h2 id="reservationofinternalkeyindices"><span class="section-heading">Reservation of internal key indices</span><span class="section-anchor"> <a rel="bookmark" href="#reservationofinternalkeyindices"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -690,13 +703,12 @@ cost is small, because each window holds few keys.
 <details>
 <summary>Click to show/hide</summary>
 
-<p>Under ZIP 273, diversifier index <span class="math">\(j\)</span> selects entry <span class="math">\(j\)</span> of a PQ list
-<a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>. Suppose a full
-wallet put the receiver of key <span class="math">\(j\)</span> in the address at some other diversifier
-index. A watch-only wallet would then show a different address for key <span class="math">\(j\)</span>
-than the full wallet. Both wallets would still find the payments, but they
-would disagree on the address of each payment. Under this ZIP, external key
-<span class="math">\(j\kern-0.05em\textsf{,}\)</span> entry <span class="math">\(e_j\)</span> and diversifier index <span class="math">\(j\)</span> always name the same receiver.</p>
+<p>A wallet may need to monitor past payments to keys 0 and 7 while the
+initial restrictions permit new addresses only at index 0. If those
+receivers occupy positions 0 and 1, the single mapping <span class="math">\((0,0)\)</span> in ZIP 316
+<a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a> lets the recipient issue an address at index 0 and watch both
+receivers. Omitting the mapping item would incorrectly associate the
+second receiver with index 1 and authorize its use.</p>
 
 <p>Under ZIP 316, an Orchard receiver in the same address uses diversifier
 index <span class="math">\(j\)</span> too <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a>. A wallet may already have shown the Orchard
@@ -849,12 +861,8 @@ these restrictions.</p>
 
 <p>The fixed window also means that a wallet needs only one entry in an
 exported UIVK&#8217;s PQ list to cover all receivers issued under these
-restrictions. Under ZIP 273 <a href="#fn:6" title="see footnote" class="footnote"><sup>6</sup></a>, the position of each receiver in
-the list determines its diversifier index. Exporting a receiver at index
-<span class="math">\(j\)</span> therefore requires including every receiver at indices <span class="math">\(0\)</span> through
-<span class="math">\(j\kern-0.05em\textsf{,}\)</span> even if the wallet has never issued some of those receivers. A future
-revision could support sparse lists by defining a MUST-understand Metadata
-Item <a href="#fn:4" title="see footnote" class="footnote"><sup>4</sup></a> that maps list positions to diversifier indices.</p>
+restrictions. For a list containing only key 0, the default identity
+mapping delegates authority to issue an address at that index.</p>
 
 <p>A wallet could pre-generate additional public keys while the signer is
 connected. This introduces a trade-off between the time spent generating

@@ -173,7 +173,6 @@ scheme.</li>
 <li>One signature that authorizes several inputs sharing a key.</li>
 <li>A standalone address encoding for a single PQ destination. This ZIP
 specifies only the Unified Address receiver.</li>
-<li>PQ receivers in a Unified Full Viewing Key.</li>
 </ul>
 
 <h1 id="specification"><span class="section-heading">Specification</span><span class="section-anchor"> <a rel="bookmark" href="#specification"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h1>
@@ -841,10 +840,9 @@ Until then the typecode is provisional.</p>
 </table>
 
 <p>The R0 and R2 columns apply to Producers of Unified Addresses.
-Typecode <code>0x04</code> is also permitted in a Revision 2 Unified Incoming Viewing
-Key (UIVK), as specified in <a href="#unifiedincomingviewingkeyitem">Unified Incoming Viewing Key item</a>. It is not
-permitted in a Unified Full Viewing Key (UFVK) under this ZIP. Support for
-PQ receivers in UFVKs is deferred to a future proposal.</p>
+Typecode <code>0x04</code> is also permitted in Revision 2 Unified Incoming Viewing
+Keys (UIVKs), as specified in <a href="#unifiedincomingviewingkeyitem">Unified Incoming Viewing Key item</a>, and
+Unified Full Viewing Keys (UFVKs), as specified in ZIP 316 <a href="#fn:11" title="see footnote" class="footnote"><sup>11</sup></a>.</p>
 
 <ul>
 <li><strong>Data.</strong> The data is 33 bytes: the <code>scheme</code> byte and then the 32-byte
@@ -904,39 +902,14 @@ framed by the typecode and length fields of ZIP 316, with no separate
 count. Consumers MUST reject an item with empty data, or with data whose
 length is not a multiple of 33.</p>
 
-<p>A UIVK that contains this item MAY also contain one Orchard incoming
-viewing key item (typecode <code>0x03</code>) and Metadata Items. Producers MUST NOT
-include any other viewing key item unless a subsequent ZIP explicitly
-permits that combination. Consumers MUST reject a UIVK that combines this
-item with a P2PKH (<code>0x00</code>), P2SH (<code>0x01</code>), or Sapling (<code>0x02</code>) item.
-Consumers MUST ignore viewing key items with typecodes they do not
-recognize, including when deriving a Unified Address. ZIP 316 governs
-Metadata Items, including MUST-understand Metadata Items.</p>
+<p>ZIP 316 <a href="#fn:11" title="see footnote" class="footnote"><sup>11</sup></a> specifies which other items may accompany this item,
+how to derive it from a UFVK and how to map a diversifier index to a list
+position. When the mapping selects position <span class="math">\(i\kern-0.05em\textsf{,}\)</span> the PQ receiver is the
+item <code>04 | 21 | e_i</code>. The address restrictions above still apply.</p>
 
-<p>When a Unified Address is derived from the UIVK at diversifier index <span class="math">\(j\)</span>
-(ZIP 316, &#8220;Deriving a Unified Address from a UIVK&#8221; <a href="#fn:11" title="see footnote" class="footnote"><sup>11</sup></a>):</p>
-
-<ul>
-<li><strong>Index mapping.</strong> The index <span class="math">\(j\)</span> is valid for this item if and only if
-<span class="math">\(0 \leq j &lt; N\kern-0.05em\textsf{.}\)</span> Derivation then selects <span class="math">\(e_j\)</span> as the PQ receiver, the
-Item <code>04 | 21 | e_j</code>.</li>
-<li><strong>List exhaustion.</strong> An index <span class="math">\(j \geq N\)</span> is invalid for this item.
-Consumers MUST NOT derive a PQ receiver, or a Unified Address containing
-one, at such an index until the exporter provides a UIVK whose
-list covers it.</li>
-<li><strong>Append-only re-exports.</strong> A watch-only wallet can watch only the
-receivers it was given, and cannot derive further ones. When the exporter
-provides an updated UIVK for the same account, it MUST keep
-every earlier entry at its index and append new entries at the end. On
-reimport for the same account, a wallet MUST reject a UIVK whose list
-changes an entry at an index it already knows, and SHOULD add any new
-entries while continuing to watch the earlier ones. If the imported
-list is identical to the known list or is a shorter prefix of it, the
-wallet MUST accept the import and keep watching its full known list.</li>
-</ul>
-
-<p>UFVK semantics, including change receivers and the derivation of a UIVK
-from a UFVK, are left to a later proposal.</p>
+<p>A wallet MUST merge PQ lists for the same account or policy as specified
+in ZIP 316 <a href="#fn:11" title="see footnote" class="footnote"><sup>11</sup></a>. It MUST continue watching every previously known
+receiver, even if a later export omits it or lists it at another position.</p>
 
 <h2 id="relaypolicy"><span class="section-heading">Relay policy</span><span class="section-anchor"> <a rel="bookmark" href="#relaypolicy"><img width="24" height="24" class="section-anchor" src="assets/images/section-anchor.png" alt=""></a></span></h2>
 
@@ -1472,8 +1445,9 @@ unknown-receiver cases.</p>
 
 <p>A watch-only wallet cannot derive further Bonsai public keys from an
 extended public key. The exporter therefore supplies a finite list.
-Keeping earlier entries at their indices ensures that wallets importing
-the same exports agree on every address they derive.</p>
+Overlapping exports can place the same receiver at different positions.
+ZIP 316 associates a diversifier index with the receiver selected in each
+export, so a wallet can check agreement across exports of different ranges.</p>
 
 <p>Listing receivers keeps each entry at 33 bytes regardless of the spending
 policy and lets a wallet detect payments without learning the public keys
