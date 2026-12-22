@@ -4,10 +4,10 @@
   Title: Funding Streams
   Owners: Jack Grigg <thestr4d@gmail.com>
           Daira-Emma Hopwood <daira@jacaranda.org>
-  Status: [Revision 0: Canopy, Revision 1: NU6, Revision 2: NU7] Final
+  Status: [Revision 0: Canopy, Revision 1: NU6, Revision 2: NU7, Revision 3: NU8] Final
   Category: Consensus
   Created: 2019-01-04
-  Last-Updated: 2026-10-13
+  Last-Updated: 2026-12-22
   License: MIT
 
 
@@ -48,6 +48,12 @@ the high-level requirements for that fund.
 Revision 2 preserves the approximate duration and value of each address
 period when NU7 reduces the target block spacing to 25 seconds.
 
+Revision 3 adds the `Future Dev and Legal Defense Fund Lockbox`_ as a potential
+recipient of funding streams. A lockbox is a reserve that receives part of the
+block subsidy without a corresponding coinbase output, and that has its own chain
+value pool balance. This lockbox holds funds for future Zcash development and
+legal defense.
+
 
 Motivation
 ==========
@@ -68,6 +74,15 @@ ZIP 2001 [#zip-2001]_ modified this ZIP to augment the funding stream mechanism
 with a common mechanism to implement this proposal.
 ZIP 271 [#zip-0271]_ specifies a one-time disbursement from this reserve at
 NU6.1 activation, which is deducted from the
+`Deferred Development Fund Chain Value Pool Balance`_.
+
+Immediately before NU8 activation, one Mainnet funding stream was paid to a
+transparent P2PKH address.
+The signature scheme that protects funds held at such an address is not secure
+against a quantum adversary. Revision 3 allows ZIP 214 [#zip-0214]_ to direct
+the value of that funding stream to a lockbox instead, so that the consensus
+rules no longer require payments to that address. The lockbox has its own chain
+value pool balance, so that its funds remain distinct from the funds in the
 `Deferred Development Fund Chain Value Pool Balance`_.
 
 
@@ -110,6 +125,11 @@ Revisions
   subsequent address periods in proportion to the change in target block
   spacing specified in ZIP 218 [#zip-0218]_, and permits transparent P2PKH
   addresses per ZIP 2008 [#zip-2008]_.
+
+.. _`Revision 3`:
+
+* Revision 3: Adds the `Future Dev and Legal Defense Fund Lockbox`_ as a
+  potential recipient of funding streams.
 
 Definitions
 -----------
@@ -172,6 +192,14 @@ As of `Revision 2`_, each recipient identifier MUST be either the string encodin
 of a transparent P2PKH or P2SH address or of a Sapling address (as specified in
 [#protocol-transparentaddrencoding]_ or [#protocol-saplingpaymentaddrencoding]_)
 or the identifier $\mathsf{DEFERRED\_POOL}$.
+
+As of `Revision 3`_, each recipient identifier MUST be either the string encoding
+of a transparent P2PKH or P2SH address or of a Sapling address (as specified in
+[#protocol-transparentaddrencoding]_ or [#protocol-saplingpaymentaddrencoding]_),
+or one of the identifiers $\mathsf{DEFERRED\_POOL}$ or $\mathsf{FDLDF\_POOL}$.
+The identifier $\mathsf{FDLDF\_POOL}$, added in the NU8 network upgrade
+[#zip-0280]_, indicates that the value is to be deposited into the
+`Future Dev and Legal Defense Fund Lockbox`_.
 
 Each address is used for at most 1/48th of a halving interval, creating a
 roughly-monthly sequence of funding periods. The address to be used for a
@@ -319,6 +347,52 @@ $\mathsf{totalDeferredInput}(\mathsf{h})$ is necessarily zero for heights
 $\mathsf{h}$ prior to NU6.1 activation.
 
 
+Future Dev and Legal Defense Fund Lockbox
+-----------------------------------------
+
+The Future Dev and Legal Defense Fund Lockbox holds funds for future Zcash
+development and legal defense. It is separate from the reserve designated by
+$\mathsf{DEFERRED\_POOL}$, and has its own chain value pool balance.
+
+As of `Revision 3`_ of this specification, full node implementations MUST track
+an additional $\mathsf{ChainValuePoolBalance^{FDLDF}}$ chain value pool balance,
+in addition to $\mathsf{ChainValuePoolBalance^{Deferred}}$ and the other chain
+value pool balances defined in [#protocol-chainvaluepoolbalances]_.
+
+Define $\mathsf{totalFDLDFOutput}(\mathsf{height}) := \sum_{\mathsf{fs} \in \mathsf{FDLDFFundingStreams}(\mathsf{height})} \mathsf{fs.Value}(\mathsf{height})$
+where $\mathsf{FDLDFFundingStreams}(\mathsf{height})$ is the set of
+funding streams with recipient identifier $\mathsf{FDLDF\_POOL}$
+that are active at height $\mathsf{height}$.
+
+The $\mathsf{ChainValuePoolBalance^{FDLDF}}$ chain value pool balance for a block
+chain up to and including height $\mathsf{height}$ is given by
+$\sum_{\mathsf{h} = 0}^{\mathsf{height}} \mathsf{totalFDLDFOutput}(\mathsf{h})$.
+
+From NU8 activation:
+
+- $\mathsf{totalFDLDFOutput}(\mathsf{height})$ is added to the total output value
+  of the coinbase transaction in the block at height $\mathsf{height}$, as defined
+  in [#protocol-txnconsensus]_, in the same way as
+  $\mathsf{totalDeferredOutput}(\mathsf{height})$.
+- $\mathsf{ChainValuePoolBalance^{FDLDF}}$ is included in the total issued supply
+  $\mathsf{IssuedSupply}$ defined in [#protocol-chainvaluepoolbalances]_.
+- The rules of ZIP 209 [#zip-0209]_ apply to
+  $\mathsf{ChainValuePoolBalance^{FDLDF}}$: a node MUST reject a block that would
+  cause this balance to become negative, or that would cause the sum of all chain
+  value pool balances, including this one, to exceed $\mathsf{MAX\_MONEY}$.
+
+The encoding of these deposits in a v7 coinbase transaction is specified in
+ZIP 248 [#zip-0248]_, which assigns lockbox identifier 1 to
+$\mathsf{FDLDF\_POOL}$.
+
+No consensus rule currently permits a withdrawal from this lockbox. A mechanism
+for withdrawals would need to be specified in a future ZIP and activated in a
+future network upgrade.
+
+Note: $\mathsf{totalFDLDFOutput}(\mathsf{h})$ is necessarily zero for heights
+$\mathsf{h}$ prior to NU8 activation.
+
+
 Consensus rules
 ---------------
 
@@ -377,6 +451,19 @@ distinct for each funding stream. In particular, a single output cannot be
 counted for two active funding streams that have the same recipient and the
 same value.
 
+Once the NU8 network upgrade activates:
+
+- Rule 2 above, as replaced at NU6 activation, is replaced by:
+  In each block with coinbase transaction $\mathsf{cb}$ at block height
+  $\mathsf{height}$, for each funding stream $\mathsf{fs}$
+  active at that block height with a recipient identifier other than
+  $\mathsf{DEFERRED\_POOL}$ or $\mathsf{FDLDF\_POOL}$ given by
+  $\mathsf{fs.Recipient}(\mathsf{height})$,
+  $\mathsf{cb}$ MUST contain at least one output that pays
+  $\mathsf{fs.Value}(\mathsf{height})$ zatoshi in the prescribed way to
+  the address represented by that recipient identifier, distinct from the
+  outputs counted for every other such funding stream.
+
 Rule 5 has subsequently been clarified as follows:
 
 - The "prescribed way" to pay a Sapling or Orchard address is as defined in
@@ -390,12 +477,13 @@ Rule 5 has subsequently been clarified as follows:
 Note: The recipient identifiers permitted above do not include Orchard
 addresses; the "prescribed way" to pay an Orchard address is defined in
 anticipation of a future change.
-Up to and including NU7 there have been no funding streams defined
+Up to and including NU8 there have been no funding streams defined
 with a shielded payment address as a recipient. That might change in future,
 so implementations are encouraged to support Sapling and Orchard addresses as
 recipients, as permitted by [#zip-0213]_.
 
-These rules are reproduced in [#protocol-fundingstreams]_.
+The rules that apply before NU8 activation are reproduced in
+[#protocol-fundingstreams]_.
 
 The effect of the definition of $\mathsf{ChainValuePoolBalance^{Deferred}}$
 above is that payments to the $\mathsf{DEFERRED\_POOL}$ cause
@@ -404,8 +492,13 @@ $\mathsf{ChainValuePoolBalance^{Deferred}}$ for the block chain including
 that block, and that the lockbox disbursement specified in ZIP 271
 [#zip-0271]_ causes $\mathsf{ZIP271DisbursementAmount}$ to be subtracted from it.
 
-For the funding stream definitions activated at Canopy, NU6, and NU6.1, and
-their changes at NU7, see
+Similarly, payments to $\mathsf{FDLDF\_POOL}$ cause
+$\mathsf{FundingStream[FUND].Value}(\mathsf{height})$ to be added to
+$\mathsf{ChainValuePoolBalance^{FDLDF}}$ for the block chain including
+that block.
+
+For the funding stream definitions activated at Canopy, NU6, NU6.1, and NU8,
+and their changes at NU7 and NU8, see
 ZIP 214. [#zip-0214]_ Funding stream definitions can be added, changed, or
 deleted in ZIPs associated with subsequent network upgrades, subject to the
 ZIP process. [#zip-0000]_
@@ -420,6 +513,9 @@ Changes to support deferred funding streams were deployed with NU6. [#zip-0253]_
 
 Revision 2 was deployed with NU7, as specified in ZIP 259
 [#zip-0259]_.
+
+Revision 3 was deployed with NU8, as specified in ZIP 280
+[#zip-0280]_.
 
 
 Backward compatibility
@@ -439,10 +535,17 @@ Reference Implementation
 * https://github.com/zcash/zcash/pull/4675
 * https://github.com/zcash/zcash/pull/4830
 * Revision 2, Zebra: [#zebra-11529]_ [#zebra-11527]_
+* Revision 3, Zebra: [#zebra-12800]_ [#zebra-12807]_
 
 
 Change History
 ==============
+
+2026-12-22
+----------
+
+- Added Revision 3, which specifies the Future Dev and Legal Defense Fund
+  Lockbox as deployed in NU8.
 
 2026-10-13
 ----------
@@ -515,10 +618,12 @@ References
 .. [#zip-0213] `ZIP 213: Shielded Coinbase <zip-0213.rst>`_
 .. [#zip-0214] `ZIP 214: Consensus rules for a Zcash Development Fund <zip-0214.rst>`_
 .. [#zip-0218] `ZIP 218: 25-second Block Target Spacing <zip-0218.md>`_
+.. [#zip-0248] `ZIP 248: Extensible Transaction Format <zip-0248.rst>`_
 .. [#zip-0251] `ZIP 251: Deployment of the Canopy Network Upgrade <zip-0251.rst>`_
 .. [#zip-0253] `ZIP 253: Deployment of the NU6 Network Upgrade <zip-0253.md>`_
 .. [#zip-0259] `ZIP 259: Deployment of the NU7 Network Upgrade <zip-0259.md>`_
 .. [#zip-0271] `ZIP 271: Dev Fund Extension and One-Time Disbursement <zip-0271.md>`_
+.. [#zip-0280] `ZIP 280: Deployment of the NU8 Network Upgrade <zip-0280.md>`_
 .. [#zip-1014] `ZIP 1014: Establishing a Dev Fund for ECC, ZF, and Major Grants <zip-1014.rst>`_
 .. [#zip-1015] `ZIP 1015: Block Subsidy Allocation for Non-Direct Development Funding <zip-1015.rst>`_
 .. [#zip-2001] `ZIP 2001: Lockbox Funding Streams <zip-2001.rst>`_
@@ -526,3 +631,5 @@ References
 .. [#Bitcoin-P2SH] `Transactions: P2SH Scripts — Bitcoin Developer Guide <https://developer.bitcoin.org/devguide/transactions.html#pay-to-script-hash-p2sh>`_
 .. [#zebra-11529] `Zebra PR 11529: feat(consensus)!: implement NU7 spacing, funding schedules, and shielded limits <https://github.com/ZcashFoundation/zebra/pull/11529>`_
 .. [#zebra-11527] `Zebra PR 11527: feat(nu7)!: prepare ZIP 259 deployment and ZIP 2008 payouts <https://github.com/ZcashFoundation/zebra/pull/11527>`_
+.. [#zebra-12800] `Zebra PR 12800: feat(chain)!: credit FDLDF deposits to the lockbox balance <https://github.com/ZcashFoundation/zebra/pull/12800>`_
+.. [#zebra-12807] `Zebra PR 12807: fix(consensus): account for FDLDF deposits in the coinbase <https://github.com/ZcashFoundation/zebra/pull/12807>`_
