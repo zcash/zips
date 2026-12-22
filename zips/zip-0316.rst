@@ -14,7 +14,7 @@
   Status: [Revision 0] Active, [Revision 1] Withdrawn, [Revision 2] Draft
   Category: Standards / RPC / Wallet
   Created: 2021-04-07
-  Last-Updated: 2026-12-10
+  Last-Updated: 2026-12-18
   License: MIT
   Discussions-To: <https://github.com/zcash/zips/issues/482>
 
@@ -345,6 +345,10 @@ Revisions
   Unified Incoming Viewing Keys respectively, drops the restriction that a UVK
   must contain at least one shielded Item, and adds support for
   `P2SH Viewing Key Items`_ using BIP 388 wallet policies [#bip-0388]_.
+  Revision 2 also defines post-quantum (PQ) transparent receivers and
+  Viewing Key Items ($\mathtt{0x04}$) and `PQ Index Mapping Metadata`_
+  ($\mathtt{0xE2}$) for specifying which PQ receivers a wallet may use
+  to issue addresses.
 
 A Revision 0 UA/UVK is distinguished from a Revision 2 UA/UVK by its
 Human-Readable Part, as follows.
@@ -399,8 +403,18 @@ Priority List:
 * Typecode $\mathtt{0x02}$ — a Sapling raw address as defined
   in [#protocol-saplingpaymentaddrencoding]_;
 
+* Typecode $\mathtt{0x04}$ — a format 0 post-quantum (PQ) transparent
+  receiver as defined in ZIP 273 [#zip-0273]_,
+
 * Typecode $\mathtt{0x01}$ — a Transparent P2SH address, *or*
   Typecode $\mathtt{0x00}$ — a Transparent P2PKH address.
+
+As specified in ZIP 273 [#zip-0273]_, a Producer MAY pair a PQ receiver
+with an Orchard receiver but MUST NOT include any other receiver with
+a PQ receiver unless a subsequent ZIP explicitly permits it. Consumers
+MUST reject a Unified Address that combines a PQ receiver with P2PKH,
+P2SH or Sapling. For ZIP 48 threshold addresses [#zip-0048-rev1]_, the
+Producer MUST include only the PQ receiver.
 
 If, and only if, the user of a Producer or Consumer wallet explicitly
 opts into an experiment as described in `Experimental Usage`_, the
@@ -437,9 +451,10 @@ fields MUST be less than or equal to $\mathtt{0x2000000}$.
 (The limitation on the total length of encodings described below imposes
 a smaller limit for $\mathtt{length}$ in practice.)
 
-A Receiver Encoding is the raw encoding of a Shielded Payment Address,
-or the $160$-bit script hash of a P2SH address [#P2SH]_, or the
-$160$-bit validating key hash of a P2PKH address [#P2PKH]_.
+A Receiver Encoding is the raw encoding of a Shielded Payment Address, the
+33-byte encoding of a PQ receiver [#zip-0273]_, or the $160$-bit script hash
+of a P2SH address [#P2SH]_, or the $160$-bit validating key hash of a P2PKH
+address [#P2PKH]_.
 
 Let ``padding`` be the lowercase US-ASCII bytes of the Human-Readable Part
 of the Unified Address, padded to 16 bytes with zero bytes. We append ``padding`` to
@@ -584,8 +599,126 @@ $\mathtt{addr}$ field:
   external (non-change) child key at the Change level, i.e. at path
   $m / 44' / coin\_type' / account' / 0$.
 
+* For `Revision 2`_, a PQ FVK or IVK has Typecode $\mathtt{0x04}$
+  and the encoding specified in `PQ Viewing Key Items`_.
+
 The Human-Readable Part is as specified for a Unified Viewing Key in
 `Revisions`_.
+
+PQ Viewing Key Items
+''''''''''''''''''''
+
+As for a ZIP 273 receiver [#zip-0273]_, Typecode $\mathtt{0x04}$ implies
+output format 0. Later schemes within format 0 use this same Typecode.
+A different output format requires a separate Typecode.
+
+The PQ IVK is the list of $N$ receiver encodings specified in ZIP 273
+[#zip-0273]_. Each entry is a scheme byte followed by a 32-byte commitment.
+The Item length in bytes is $33N$. There is no header or separate count.
+A Consumer MUST reject an empty list or a length that is not a multiple
+of 33. It MUST NOT reject a receiver solely because its scheme is unknown.
+
+A PQ FVK supplies the public keys and script pattern needed to compute
+these commitments. Several script bodies can use the same signature
+scheme. The script pattern Typecode appears only in the FVK.
+
+The PQ FVK data consist of the following fields in order:
+
+* The ZIP 273 scheme identifier $s$, encoded as one byte.
+* The script pattern Typecode $p$, encoded as one byte.
+* The number $N$ of receiver entries, encoded as a minimal
+  $\mathtt{compactSize}$ [#Bitcoin-CompactSize]_.
+* The data for $(s,p)$, occupying the remainder of the Item.
+
+Consumers MUST reject a truncated header, a non-minimal count, an empty
+data field or $N$ outside $1 \leq N \leq 2^{31}$. The count lets a Consumer
+check `PQ Index Mapping Metadata`_ without interpreting the script pattern.
+Entry numbers start at zero.
+
+Script pattern Typecodes are local to FVK Items of Typecode
+$\mathtt{0x04}$. This ZIP assigns $\mathtt{0x00}$ to single-key scripts
+and $\mathtt{0x01}$ to ZIP 48 threshold scripts. Values $\mathtt{0x02}$
+through $\mathtt{0xFF}$ are reserved for future assignments. Producers
+MUST use only pairs $(s,p)$ defined by this or a subsequent ZIP. Each
+new pair MUST specify FVK encoding and validation and how to construct
+the script body for each entry.
+
+Consumers MUST NOT reject an otherwise valid UFVK solely because they
+do not recognise $(s,p)$. In that case they MUST treat the data following
+$N$ as opaque, report that scanning these receivers is unsupported and
+MUST NOT claim complete coverage of the account. UIVK derivation MUST
+fail because the Consumer cannot compute the commitments.
+
+This ZIP defines both patterns for scheme 1 (Bonsai):
+
+* For $p = \mathtt{0x00}$, concatenate $N$ external 40-byte public keys in array
+  order, as specified in ZIP 333 [#zip-0333]_. Consumers MUST check that
+  exactly $40N$ bytes remain, using arithmetic that cannot overflow,
+  before allocating space for the keys.
+* For $p = \mathtt{0x01}$, the payload is a ZIP 48 Revision 1 ``Z48P`` policy
+  including its header [#zip-0048-rev1]_. Producers MUST follow ZIP 48's
+  rules for exporting a policy for viewing. Consumers MUST validate the
+  encoding and reject a mismatch with the UVK network, format 0 or scheme
+  $s$. They MUST reject a count $N$ different from the length of the
+  shortest cosigner list. Entry $i$ consists of the key at position $i$
+  from each list in policy order. Keys beyond the shortest list are
+  retained but cannot be used until every list covers their position.
+  If ``start`` is nonzero, Producers MUST include
+  `PQ Index Mapping Metadata`_ and Consumers MUST reject its absence.
+
+A threshold UFVK MAY disclose any subset of the cosigner origins. Producers
+SHOULD omit them for viewing alone. A Consumer MUST NOT treat import of a
+viewing key as authentication or backup of a signing policy. Even with
+origins omitted, the UFVK links a cosigner's keys across entries. A seed
+fingerprint can also link accounts. The IVK lets its holder link payments
+to the listed receivers without disclosing the keys or spending policy.
+
+A Producer MAY include a PQ Viewing Key Item together with an Orchard
+Viewing Key Item and at most one legacy transparent Viewing Key Item
+(P2PKH or P2SH), subject to the following restrictions:
+
+* Producers MUST NOT include a PQ Viewing Key Item in Revision 0, with
+  Sapling, or with both legacy Items. Consumers MUST reject such UVKs.
+* If a UFVK or UIVK contains both a PQ Viewing Key Item and a P2PKH or
+  P2SH Viewing Key Item, the Producer MUST include `PQ Index Mapping Metadata`_
+  even for the identity mapping. Consumers MUST reject such a viewing key
+  if the mapping is absent.
+* ZIP 48 [#zip-0048-rev1]_ requires the threshold receiver to be the only
+  receiver in its address. A Producer MUST NOT include an Orchard Item in
+  a UFVK or UIVK containing ZIP 48 threshold receivers. Consumers MUST reject
+  such a UFVK. A UIVK holder cannot infer this restriction from a commitment,
+  so the exporter enforces it before the script pattern is discarded.
+
+Neither the PQ FVK nor the PQ IVK supplies internal keys, an outgoing
+viewing key or the ability to derive additional Bonsai keys.
+
+Rationale for PQ Viewing Key Items
+''''''''''''''''''''''''''''''''''
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+A single ZIP 273 scheme can support several script patterns. To compute
+a commitment from public keys, a UFVK holder needs to know which script
+to construct. A UIVK holder already has the commitment. This allows new
+patterns to share the same IVK and receiver encodings.
+
+Although a Consumer that understands the pattern can compute $N$ from
+the payload, including $N$ in the header lets any Consumer check the
+bounds of mapping records even for an unfamiliar pattern.
+
+A UIVK holder cannot tell from a commitment whether ZIP 48 requires the
+PQ receiver to appear alone. Excluding Orchard when exporting a threshold
+viewing key lets the holder follow that rule without learning the policy.
+The Sapling restriction mirrors ZIP 273's address rules. A legacy
+transparent Item can still be used to monitor earlier payments or to issue
+a separate address on explicit request.
+
+.. raw:: html
+
+   </details>
 
 Rationale for address derivation
 ''''''''''''''''''''''''''''''''
@@ -595,11 +728,9 @@ Rationale for address derivation
    <details>
    <summary>Click to show/hide</summary>
 
-The design of address derivation is designed to maintain unlinkability
-between addresses derived from the same UIVK, to the extent possible.
-(This is only partially achieved if the UA contains a Transparent P2PKH
-Address, since the on-chain transaction graph can potentially be used to
-link transparent addresses.)
+Address derivation aims to preserve unlinkability between addresses
+derived from the same UIVK. When a UA contains a transparent receiver,
+the on-chain transaction graph can reveal links between addresses.
 
 Note that it may be difficult to retain this property for Metadata Items,
 and this should be taken into account in the design of such Items.
@@ -620,9 +751,9 @@ Requirements for both Unified Addresses and Unified Viewing Keys
   reject addresses that violate this restriction.
 
 * A `Revision 2`_ Unified Address encoded with the ``zu`` prefix MUST NOT
-  contain any transparent Items (currently Typecodes $\mathtt{0x00}$ and
-  $\mathtt{0x01}$). Consumers MUST reject addresses that violate this
-  restriction.
+  contain any transparent Items (currently Typecodes $\mathtt{0x00}$,
+  $\mathtt{0x01}$ and $\mathtt{0x04}$). Consumers MUST reject addresses
+  that violate this restriction.
 
 * A `Revision 0`_ Unified Viewing Key MUST contain at least one shielded Item
   (currently Typecodes $\mathtt{0x02}$ and $\mathtt{0x03}$). This requirement
@@ -630,9 +761,7 @@ Requirements for both Unified Addresses and Unified Viewing Keys
   violates the restriction applying to its Revision.
 
 * The $\mathtt{typecode}$ and $\mathtt{length}$ fields are encoded as
-  $\mathtt{compactSize}$. [#Bitcoin-CompactSize]_ (Although existing Receiver
-  Encodings and Viewing Key Encodings are all less than 256 bytes and so could
-  use a one-byte length field, encodings for experimental types may be longer.)
+  $\mathtt{compactSize}$. [#Bitcoin-CompactSize]_
 
 * Within a single UA or UVK, all HD-derived Receivers, FVKs, and IVKs SHOULD
   represent an Address or Viewing Key for the same account (as used in
@@ -643,7 +772,7 @@ Requirements for both Unified Addresses and Unified Viewing Keys
   of ZIPs 312 and 2005, in particular the "Usage with FROST" section of the
   latter [#zip-2005-usagewithfrost]_.
 
-* For Transparent Addresses, the Receiver Encoding does not include
+* For P2PKH and P2SH addresses, the Receiver Encoding does not include
   the first two bytes of a raw encoding.
 
 * There is intentionally no Typecode defined for a Sprout Shielded
@@ -977,7 +1106,9 @@ UIVK, that a user of the viewing key should scan in order to detect funds.
 A Producer MAY include a $\mathtt{0xC0}$ item in a UFVK or UIVK. A Producer
 SHOULD set the Birthday Height to a height no greater than the height of the
 earliest block that contains a transaction sending funds to any address
-derivable from the Items of the UFVK or UIVK.
+derivable from the Items of the UFVK or UIVK. This includes payments to
+listed PQ receivers even when the viewing key grants no authority to
+issue addresses containing them.
 
 A Producer MUST NOT include a $\mathtt{0xC0}$ item in a Unified Address. A
 Consumer MUST ignore a $\mathtt{0xC0}$ item in a Unified Address.
@@ -1179,6 +1310,211 @@ P2SH FVK Items are not covered, because each key of a multisignature policy
 can be derived from a different seed. Key origins for such keys would need a
 per-key encoding, which can be defined in a future revision.
 
+A PQ FVK likewise contains a list of keys rather than a single key at
+one path. The $\mathtt{0xC2}$ Item does not describe such lists. ZIP 48
+provides optional origins for individual cosigners in ``Z48P``.
+
+.. raw:: html
+
+   </details>
+
+PQ Index Mapping Metadata
+-------------------------
+
+Typecode $\mathtt{0xE2}$ is a MUST-understand Metadata Item. Consumers MUST
+reject it except in a `Revision 2`_ UFVK or UIVK containing a PQ Viewing Key
+Item. It defines an injective partial function $f$ from diversifier indices
+to array indices in that Item.
+
+A Consumer that recognises this Metadata Item but cannot apply the mapping
+to the PQ Viewing Key Item MUST treat the entire viewing key as unsupported
+and stop processing it. This does not require recognising the scheme or
+script pattern. The entry count $N$ suffices to check the array indices.
+
+The data is a concatenation of zero or more 8-byte records, with no count.
+Each record encodes $f(j) = i$ as the diversifier index $j$ followed by
+the array index $i$, each an unsigned 32-bit integer in little-endian order.
+Consumers MUST reject the Item if its data length is not a multiple of 8,
+if the records are not in strictly increasing order of $j$, if any two
+records have the same array index $i$, or if any record has $j \geq 2^{31}$
+or $i \geq N$.
+
+The function is undefined at every unlisted index. If the Item is
+permitted to be absent (see `PQ Viewing Key Items`_) and is omitted,
+$f(j) = j$ for $0 \leq j < N$ and is undefined elsewhere. In either case,
+Consumers MUST treat $f(j)$ as undefined for $j \geq 2^{31}$ without
+truncating the diversifier index.
+
+When importing a UFVK whose PQ scheme and script pattern it recognises,
+a Consumer MUST reject the UFVK if it can determine from the UFVK and
+the applicable protocol rules that the explicit or implicit mapping
+defines $f(j)$ at a prohibited issuance index. Under the initial
+restrictions of ZIP 333 [#zip-0333]_ and ZIP 48 [#zip-0048-rev1]_, the
+Consumer MUST reject a UFVK for either pattern if $f(j)$ is defined at
+any $j \ne 0$. This check limits the domain of $f$ and leaves the wallet
+free to monitor entries for other indices.
+
+Whenever $f(j) = i$, including when the mapping is implicit, $j$ MUST
+equal the child number used to derive each public key for entry $i$.
+The Producer MUST place those keys at position $i$ in a PQ FVK and the
+receiver generated from those keys at position $i$ in a PQ IVK.
+
+In a ZIP 48 Revision 1 FVK, let $b$ be the shared ``start`` in the ``Z48P``
+encoding [#zip-0048-rev1]_. Each list starts at child $b$ and contains
+consecutive keys. Consumers MUST reject any defined $f(j) = i$ with
+$j \ne b + i$. Each record reveals $b = j - i$ to a recipient who knows
+the list comes from a ZIP 48 range. Under the initial ZIP 48 address
+window, a range starting above zero can only be exported with an
+explicitly empty mapping.
+
+For example, a ZIP 48 export covering children 0 through 3 can delegate
+authority to issue an address at child 0 while allowing monitoring of all
+four receivers. The single record $(0,0)$ has the following encoding in
+hexadecimal, excluding the Item Typecode and length:
+
+::
+
+  00000000 00000000
+
+If the Producer omits the Item, the Consumer MUST reject this UFVK
+because the implicit mapping authorizes all four entries. An empty Item
+authorizes none and permits monitoring of all four receivers.
+
+A Consumer MUST copy this Item unchanged, if present, when deriving a UIVK
+from a UFVK and MUST NOT include it in a Unified Address.
+
+Delegating authority to issue an address
+''''''''''''''''''''''''''''''''''''''''
+
+A Producer that exports a UFVK or UIVK with $f(j) = i$ delegates authority
+to issue an address containing the PQ receiver at position $i$ at
+diversifier index $j$. This applies equally to the implicit mapping. To
+export a list for monitoring alone, the Producer MUST include an empty
+PQ Index Mapping Item. Omitting the Item authorizes every entry.
+
+The Producer first granting this authority MUST satisfy the requirements
+for issuing the address at $j$ before export. Under the initial
+restrictions of ZIP 333 [#zip-0333]_ and ZIP 48 [#zip-0048-rev1]_, only
+$j = 0$ is permitted for their respective receivers. For ZIP 48 the
+Producer is also responsible for authenticating every cosigner's contribution
+at $j$, confirming backup coverage and excluding Orchard from the viewing
+key. The Producer remains responsible for checks that depend on wallet
+state unavailable to the Consumer, such as backup coverage.
+
+A PQ IVK does not identify the script pattern. A UIVK Consumer therefore
+relies on the authenticated exporter to have enforced the issuance
+restrictions for that pattern.
+
+A wallet that can compute or read the commitments MUST watch every PQ
+receiver in the list, including those selected by no mapping record.
+Before using a viewing key to issue an address or delegate authority
+to issue one, the recipient MUST authenticate the key and its mapping
+as coming from a trusted source for the intended account. A wallet
+relying on that key MUST NOT issue an address containing a PQ receiver
+at diversifier index $j$ unless $f(j)$ is defined and selects that receiver.
+
+A recipient MAY delegate the same authority or a subset of it. Deriving
+a UIVK from a UFVK preserves the list order and mapping unchanged. In a
+separate UIVK export, the recipient MAY reorder the list. For each
+retained authorization it MUST map the same diversifier index to the
+new position of the same receiver. It MUST encode the mapping explicitly
+whenever the implicit mapping would give a different result. The recipient
+MUST NOT delegate authority it did not receive. Restricting a new export
+does not revoke authority already delegated.
+
+Each wallet MUST record $j$ as issued before it gives out an address
+containing the PQ receiver at $j$ or delegates authority to issue it. The
+record MUST survive a restart. Merely importing a viewing key, deriving
+a UIVK locally or exporting an entry for monitoring alone does not count
+as issuing an address. Each recipient keeps its own records.
+
+A wallet relying on delegated authority to issue a PQ address MUST follow
+the receiver reuse and consent rules of ZIP 333 [#zip-0333]_ when issuing
+the address or delegating further.
+
+These restrictions govern wallet behavior. Anyone who knows the receiver
+bytes can construct an address containing them. Independent recipients
+may also give out the same address without learning of each other's use.
+Payments to the same transparent receiver are publicly linkable.
+
+Updating PQ lists and mappings
+''''''''''''''''''''''''''''''
+
+Before merging PQ Items, a wallet MUST authenticate each export and
+establish that the exports belong to the same account or policy on the
+same network. A UIVK alone cannot establish policy membership.
+
+Array positions are local to each export. Let $E_i$ be the 33-byte
+receiver data at position $i$ in a UIVK or in the UIVK derived from a
+UFVK. For each export, the wallet MUST use that export's mapping $f$,
+including the implicit mapping when the Item is absent, to determine:
+
+* The set $M$ of receivers to monitor, containing every $E_i$.
+* The set $A$ of pairs $(j, E_{f(j)})$ for which the wallet has authority
+  to issue an address, one pair for each $j$ where $f(j)$ is defined.
+
+The wallet MUST take the union of the incoming and stored receiver sets
+and the union of the incoming and stored pairs. The resulting pairs MUST
+define an injective partial function from diversifier indices to receivers.
+Even on first import, the wallet MUST reject two different receivers for
+the same diversifier index or the same receiver for two different
+diversifier indices. Receivers are equal if and only if all 33 bytes
+agree, including the scheme byte.
+
+For UFVKs the wallet MUST also check that the scheme and script pattern
+agree across exports and that the keys agree at each common child. It
+MUST retain all previously known keys. For ZIP 333 [#zip-0333]_ the key
+at position $f(j)$ belongs to child $j$.
+For ZIP 48 [#zip-0048-rev1]_ the wallet MUST apply the rules for merging
+viewing exports at every covered child, including keys outside the
+shortest list and children with no mapping. For an unsupported pair
+$(s,p)$ the wallet MUST defer merging that UFVK until it can perform
+these checks.
+
+Whenever a UFVK establishes that receiver $R$ belongs to child $j$,
+the wallet MUST check that every incoming or stored pair containing
+either $j$ or $R$ is exactly $(j,R)$. This check applies regardless of
+import order. Knowledge of the child number alone MUST NOT add a pair
+to $A$.
+
+On conflict the wallet MUST reject the entire import and leave stored
+data unchanged. Otherwise it MUST accept any valid export, including
+repeated, overlapping and disjoint ranges, and retain both unions.
+A receiver in $M$ with no pair in $A$ remains available for monitoring.
+A later authenticated export can add a pair for it. An export with an
+empty mapping leaves all previously received pairs intact.
+
+For example, one ZIP 48 UFVK covers children 9 and 10. Another covers
+children 10 and 11. Both contain empty mappings. The wallet compares
+position 1 in the first export with position 0 in the second because
+both represent child 10. If all checks pass, the wallet watches all
+three receivers regardless of import order. Neither export delegates
+authority to issue an address.
+
+Rationale for PQ Index Mapping Metadata
+'''''''''''''''''''''''''''''''''''''''
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+Monitoring a payment requires the receiver commitment. Issuing an
+address also requires knowing which receiver the exporter authorized
+at the requested diversifier index. The implicit identity mapping saves
+space when every position is authorized at its own index and the viewing
+key contains no legacy transparent Item.
+
+Ignoring an explicit mapping would apply that default. A wallet could
+then issue an address at the wrong index or even treat a list exported
+for monitoring alone as authority to issue every address in it. This is
+why the mapping is a MUST-understand Item.
+
+A Revision 2 wallet that ignores an unrecognised PQ Item could otherwise
+derive a legacy transparent receiver without an explicit request. Requiring
+the mapping whenever both kinds of Item are present makes such a wallet
+stop before deriving an address, even when the mapping is the identity.
+
 .. raw:: html
 
    </details>
@@ -1228,7 +1564,9 @@ properties of ``zu`` addresses.
   +-------------------+--------------------------------------+----+--------+--------+
   | 0x03              | Orchard                              | ✅ | ✅     | ✅     |
   +-------------------+--------------------------------------+----+--------+--------+
-  | 0x04..=0xBF       | Unassigned                           | ❌ | ❌     | ❌     |
+  | 0x04              | PQ transparent, format 0 [4]         | ❌ | ❌     | ✅     |
+  +-------------------+--------------------------------------+----+--------+--------+
+  | 0x05..=0xBF       | Unassigned                           | ❌ | ❌     | ❌     |
   +-------------------+--------------------------------------+----+--------+--------+
   | 0xC0              | Viewing Key Birthday Height [2]      | ❌ | ❌     | ❌     |
   +-------------------+--------------------------------------+----+--------+--------+
@@ -1242,7 +1580,9 @@ properties of ``zu`` addresses.
   +-------------------+--------------------------------------+----+--------+--------+
   | 0xE1              | Address Expiry Time                  | ❌ | ✅     | ✅     |
   +-------------------+--------------------------------------+----+--------+--------+
-  | 0xE2..=0xFC       | Unassigned MUST-understand Metadata  | ❌ | ❌     | ❌     |
+  | 0xE2              | PQ Index Mapping [5]                 | ❌ | ❌     | ❌     |
+  +-------------------+--------------------------------------+----+--------+--------+
+  | 0xE3..=0xFC       | Unassigned MUST-understand Metadata  | ❌ | ❌     | ❌     |
   +-------------------+--------------------------------------+----+--------+--------+
   | 0xFD..=0xFFF9     | Unassigned                           | ❌ | ❌     | ❌     |
   +-------------------+--------------------------------------+----+--------+--------+
@@ -1256,6 +1596,12 @@ properties of ``zu`` addresses.
 
 [3] Permitted only in UFVKs, as specified in `Key Derivation Metadata`_.
 
+[4] Provisional assignment by ZIP 273 [#zip-0273]_. See `PQ Viewing Key Items`_
+for the corresponding UFVK and UIVK encoding.
+
+[5] Permitted only in UFVKs and UIVKs. See `PQ Viewing Key Items`_ and
+`PQ Index Mapping Metadata`_.
+
 Additions to this registry are made via 2xxx-series ZIPs. This table will be
 updated by the ZIP Editors when such a ZIP transitions to ``Proposed`` status.
 
@@ -1266,6 +1612,9 @@ Deriving Internal Keys
 In addition to external addresses suitable for giving out to Senders,
 a wallet typically requires addresses for internal operations such as
 change and auto-shielding.
+
+The PQ Viewing Key Item covers only the external receivers supplied by
+the exporter. The following derivation properties apply to the other Items.
 
 We desire the following properties for viewing authority of both
 shielded and transparent key trees:
@@ -1355,6 +1704,21 @@ The following derivations are applied to each component FVK:
   is obtained by deriving the child key with non-hardened index $0$
   as described in [#bip-0032-public-to-public]_.
 
+* For a PQ FVK, the Consumer MUST construct the body for each entry $i$
+  from $0$ through $N-1$, in order:
+
+  * For $(s,p) = (1,0)$, use the ZIP 273 single-key body of the public
+    key at position $i$ [#zip-0273]_.
+  * For $(s,p) = (1,1)$, use the threshold from the policy and key $i$
+    from every cosigner. Sort these keys as specified for the ZIP 48
+    Revision 1 threshold body [#zip-0048-rev1]_.
+
+  For each body, compute its ZIP 273 format 0 commitment. The PQ IVK
+  data MUST be the concatenation of the $N$ entries, each consisting of
+  the byte $s$ followed by the corresponding commitment. The Consumer
+  MUST copy any `PQ Index Mapping Metadata`_ unchanged into the Revision 2
+  UIVK. The mapping does not reorder or filter the list.
+
 * For a P2SH FVK (as of `Revision 2`_), the corresponding P2SH IVK
   is obtained by:
 
@@ -1372,6 +1736,33 @@ are unrecognised by a given Consumer, or that are specified in experiments
 that the user has not opted into (see `Experimental Usage`_), MUST be
 dropped when the Consumer derives a UIVK from a UFVK.
 
+Example of PQ IVK derivation
+''''''''''''''''''''''''''''
+
+The complete Testnet policy in ZIP 48 [#zip-0048-rev1]_ has two keys for
+the first cosigner and one for the second. The PQ FVK data begins with
+``01 01 01`` followed by the ``Z48P`` policy. Only position 0 has a complete set
+of keys. After sorting, the key consisting of 40 ``01`` bytes precedes the
+key consisting of 40 ``03`` bytes. The threshold is 1. Whether the policy
+discloses both origins, one or neither, the resulting PQ IVK Item,
+including Typecode and length, is (in hexadecimal):
+
+::
+
+  04 21 01 c28458ae25ccf2396aa9561e4c9d90a14944ada2d964ce761f5497c51c144a60
+
+For the 141-byte partial policy export on Testnet in ZIP 48 [#zip-0048-rev1]_,
+the PQ FVK data again begins with ``01 01 01``, followed by the partial
+export. Its only entry is at position 0 and corresponds to child 9,
+outside the initial address window. The UFVK contains an explicitly
+empty mapping for monitoring alone. The resulting PQ IVK and unchanged
+Metadata Items, including Typecodes and lengths, are:
+
+::
+
+  04 21 01 87a47f165b3028c1134f11ecf67c3746c32abfd2608f4e52f89f9ac7b164dd7a
+  e2 00
+
 Deriving a Unified Address from a UIVK
 --------------------------------------
 
@@ -1388,15 +1779,53 @@ For Metadata Items recognised by the Consumer, the processing of the
 Item when deriving a Unified Address is specified in the section or
 ZIP describing that Item.
 
-To derive a Unified Address from a UIVK we need to choose a diversifier
-index, which MUST be valid for all of the Viewing Key Types in the
-UIVK. That is,
+To derive a Unified Address from a UIVK, choose a diversifier index $j$
+in the range $0 \leq j < 2^{88}$. The derivation request specifies which
+receivers the caller requires, permits or excludes.
+
+When deriving an address from a UIVK containing a PQ Item, the Consumer
+MUST NOT include a legacy transparent receiver (P2PKH or P2SH) unless the
+caller explicitly requests one. A request for any transparent receiver
+does not authorize use of a legacy receiver. The Consumer MUST apply the
+first matching rule below to select the transparent receiver.
+
+* If the caller excludes transparent receivers, omit them.
+* If the caller explicitly requests a legacy transparent receiver, select
+  only the requested legacy Item for transparent derivation at $j$, even
+  if $f(j)$ is defined. If it is unavailable, derivation MUST fail.
+* Otherwise, if $f(j)$ is defined (see `PQ Index Mapping Metadata`_),
+  select entry $f(j)$ of the PQ Item. Copy the selected 33-byte entry
+  unchanged as the $\mathtt{0x04}$ receiver data [#zip-0273]_. This
+  requires no knowledge of the scheme or script pattern. The address
+  MUST use the Revision 2 ``tu`` prefix. The Consumer MUST enforce the
+  address restrictions of ZIP 273 and follow
+  `Delegating authority to issue an address`_ before giving out the
+  address. Failure of an applicable check MUST NOT trigger fallback
+  to a legacy receiver.
+* Otherwise, $f(j)$ is undefined. If the caller requires a transparent
+  receiver, derivation MUST fail. If it is optional, the Consumer MUST
+  omit it.
+
+When deriving an address containing a transparent receiver from a UIVK
+containing a PQ Item, the Consumer MUST omit the Orchard receiver at $j$
+if its issuance records or observed payments establish that the receiver
+has been shown in another address. This applies even when the caller
+explicitly requests a legacy transparent receiver. As specified in ZIP 333
+[#zip-0333]_, the Consumer MUST treat the Orchard receiver as shown in
+another address if a transaction mined before ZIP 273 activation on that
+network pays that receiver.
+
+Derivation MUST fail if a required receiver is unavailable or if no
+receivers remain.
+
+The array index replaces $j$ only for the PQ lookup. The chosen diversifier
+index MUST be valid for all selected components. In particular,
 
 * A Sapling diversifier index MUST generate a valid diversifier as
   defined in ZIP 32 section “Sapling diversifier derivation”
   [#zip-0032-sapling-diversifier-derivation]_.
 
-* A Transparent diversifier index MUST be in the range $0$ to
+* A transparent diversifier index MUST be in the range $0$ to
   $2^{31} - 1$ inclusive.
 
 * There are no additional constraints on an Orchard diversifier index.
@@ -1413,7 +1842,7 @@ wallet implementation would not generate a Unified Address with that
 index for a given account. This is necessary to ensure reliable recovery
 of funds if key material is imported between wallets.
 
-The following derivations are applied to each component IVK using the
+The following derivations are applied to each selected non-PQ IVK using the
 diversifier index:
 
 * For a Sapling IVK, the corresponding Sapling Receiver is obtained as
@@ -1452,16 +1881,50 @@ dropped when the Consumer derives a Unified Address from a UIVK.
 See `Address Expiration Metadata`_ for discussion of potential linking of
 Diversified Unified Addresses via their metadata.
 
+Rationale for requiring an explicit legacy receiver request
+'''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+A wallet can use a legacy Item to monitor older addresses or to issue an
+address for a sender that cannot pay a PQ receiver. A wallet may need
+both capabilities even when it normally issues PQ addresses.
+
+For example, a UIVK might contain a P2PKH Item and a PQ list authorizing
+only index 0. If a wallet automatically switched to P2PKH at index 1,
+both addresses could start with ``tu``. A caller asking for a fresh
+transparent address could receive funds protected only by ECDSA without
+realizing that the spending conditions had changed. Requiring an explicit
+choice avoids this risk even when the PQ list is for monitoring alone.
+
+If the wallet already gave out an address containing both the PQ and
+Orchard receivers at index 0, it can still issue a P2PKH-only address
+there on request. Including the same Orchard receiver in both addresses
+would let anyone who sees both addresses link them.
+
+A payment mined after ZIP 273 activation does not by itself establish
+that the Orchard receiver appeared in a different address. The sender
+could have used the same address the wallet is deriving. Wallets sharing
+a UIVK can each be unaware of addresses the others have shown. Preventing
+this kind of reuse across wallets requires coordinating issuance records.
+
+.. raw:: html
+
+   </details>
+
 Usage of Outgoing Viewing Keys
 ------------------------------
 
-When a Sender constructs a transaction that creates Sapling or
-Orchard notes, it uses an outgoing viewing key, as described in
-[#protocol-saplingsend]_ and [#protocol-orchardsend]_, to encrypt
-an outgoing ciphertext. Decryption with the outgoing viewing key
-allows recovering the sent note plaintext, including destination
-address, amount, and memo. The intention is that this outgoing
-viewing key should be associated with the source of the funds.
+When a Sender creates a Sapling or Orchard note, it can use an outgoing
+viewing key to encrypt an outgoing ciphertext [#protocol-saplingsend]_
+[#protocol-orchardsend]_. This key lets its holder recover the sent note
+plaintext, including the destination address, amount and memo. The
+intention is to associate this key with the source of the funds. The
+Sender can also use $\mathsf{ovk} = \bot$, which disables recovery via
+the outgoing ciphertext [#protocol-note-encryption]_.
 
 However, the specification of which outgoing viewing key should
 be used is left somewhat open in [#protocol-saplingsend]_ and
@@ -1486,8 +1949,33 @@ from addresses associated with some Account, then it SHOULD treat
 that as the sending Account. If not, then the sending Account is
 undetermined.
 
-The Sender also determines a "preferred sending protocol" —one of
-"transparent", "Sapling", or "Orchard"— corresponding to the
+When selecting inputs automatically, a wallet SHOULD NOT combine PQ
+outputs locked by a ZIP 48 Revision 1 threshold script [#zip-0048-rev1]_
+with Sapling or Orchard notes. Doing so disables outgoing payment recovery
+for the entire transaction.
+
+The following exceptions apply when a transaction spends PQ outputs.
+Apply the first matching rule:
+
+* If any input spends a PQ output with a ZIP 48 Revision 1 threshold
+  script [#zip-0048-rev1]_, the Sender MUST use $\mathsf{ovk} = \bot$
+  for every Sapling or Orchard note created by the transaction, even
+  when it also spends Orchard or Sapling notes.
+* If the transaction spends PQ outputs and spends neither Orchard nor
+  Sapling notes, PQ transparent takes precedence over legacy transparent
+  in the Priority List. A dummy spend does not count as spending a note.
+
+  * If the Sender cannot establish that all PQ inputs spend ZIP 333
+    single-key outputs [#zip-0333]_ belonging to the sending Account,
+    it SHOULD use $\mathsf{ovk} = \bot$.
+  * Otherwise, if available, the Sender SHOULD use the sending Account's
+    external or internal Orchard $\mathsf{ovk}$ according to the type of
+    transfer. The diversifier index does not affect this choice
+    [#zip-0032-orchard-ovk]_. If the appropriate Orchard key is unavailable,
+    the Sender SHOULD use $\mathsf{ovk} = \bot$.
+
+In all other cases, the Sender determines a "preferred sending protocol"
+—one of "transparent", "Sapling", or "Orchard"— corresponding to the
 most preferred Receiver Type (as given in `Encoding of Unified Addresses`_)
 of any funds sent in the transaction.
 
@@ -1503,6 +1991,44 @@ preferred sending protocol, from which funds are being sent
 (for example, the first one for that protocol), and then use
 the external or internal $\mathsf{ovk}$ (according to the
 type of transfer) of the full viewing key for that address.
+
+Rationale for outgoing viewing keys when spending PQ funds
+''''''''''''''''''''''''''''''''''''''''''''''''''''''''''
+
+.. raw:: html
+
+   <details>
+   <summary>Click to show/hide</summary>
+
+A PQ FVK contains public keys that a spend reveals [#zip-0273]_. An
+outgoing viewing key derived from those keys could therefore become
+public. The set of keys in the FVK can also change between exports.
+
+For a ZIP 48 threshold wallet [#zip-0048-rev1]_, the cosigners agree on
+a spending policy without establishing a shared secret for outgoing
+viewing. Choosing one cosigner's outgoing viewing key would give that
+cosigner access to payment details that the others could not recover.
+
+For example, if a transaction spends both a threshold coin and an Orchard
+note, the Orchard account holder cannot recover the recipient's address
+or memo from the outgoing ciphertext. A wallet that needs those details
+later can retain its own payment records.
+
+ZIP 333 associates single-key PQ receivers with a ZIP 32 Account. Using
+that Account's Orchard outgoing viewing key lets its holder recover sent
+note details even when the transaction spends only single-key PQ coins.
+An Orchard receiver need not have appeared in the address that received
+those coins. Possession of the PQ public keys alone does not grant this
+viewing capability.
+
+Automatically falling back to a legacy transparent outgoing viewing key
+could let its holder recover payment details even when the transaction
+spends only PQ outputs. Using no outgoing viewing key by default avoids
+extending that holder's viewing authority.
+
+.. raw:: html
+
+   </details>
 
 
 Jumbling
@@ -1641,9 +2167,23 @@ This allows for a UA containing only a Transparent P2PKH Receiver:
 $\ell^\mathsf{MAX}_M$ bytes is the largest input/output size
 supported by $\mathsf{F4Jumble}$.
 
+A Producer can split a large PQ receiver list across several viewing key
+exports to fit a transport limit, such as the capacity of a single QR
+code, or a Consumer's input size limit. Each export has its own index
+mapping. The Consumer can merge the exports as described in
+`Updating PQ lists and mappings`_.
+
+Splitting a threshold UFVK into smaller ranges reduces the number of
+addresses per export. Each address still requires a public key from every
+cosigner [#zip-0048-rev1]_. With 20 cosigners, the keys alone occupy
+$20 \times 40 = 800$ bytes, exceeding the 256-byte minimum supported
+length. Consumers supporting threshold UFVKs should allow enough space
+for at least one complete receiver entry at the largest cosigner count
+they support, including the Item framing, metadata and padding.
+
 Allowing only a Transparent P2PKH Receiver is consistent with dropping
 the requirement to have at least one shielded Item in Revision 2 UA/UVKs
-(`see rationale <#rationale-for-dropping-the-at-least-one-shielded-item-restriction>`_).
+(`see rationale <#rationale-for-dropping-the-at-least-one-shielded-item-restriction-for-uvks>`_).
 
 Note that Revision 0 of this ZIP specified a minimum input length to
 $\mathsf{F4Jumble}^{-1}$ of 48 bytes. Since there were no sets
@@ -1814,6 +2354,16 @@ shielded-only and transparent-transfer-permitting address types.
   US-ASCII Human-Readable Part on both encoding and decoding without uppercase
   retry.
 
+2026-12-18
+----------
+
+- Defined Revision 2 PQ FVK Items, derivation of ZIP 273 receiver lists,
+  and delegation of authority to issue addresses via the index mapping.
+  Defined how to merge overlapping and disjoint PQ viewing key exports.
+  Required an explicit request to derive a legacy transparent receiver
+  from a UIVK containing a PQ Item. Specified outgoing viewing key
+  selection when spending PQ transparent funds.
+
 References
 ==========
 
@@ -1824,6 +2374,7 @@ References
 .. [#protocol-orchardkeycomponents] `Zcash Protocol Specification, Version 2023.4.0. Section 4.2.3: Orchard Key Components <protocol/protocol.pdf#orchardkeycomponents>`_
 .. [#protocol-saplingsend] `Zcash Protocol Specification, Version 2023.4.0. Section 4.7.2: Sending Notes (Sapling) <protocol/protocol.pdf#saplingsend>`_
 .. [#protocol-orchardsend] `Zcash Protocol Specification, Version 2023.4.0. Section 4.7.3: Sending Notes (Orchard) <protocol/protocol.pdf#orchardsend>`_
+.. [#protocol-note-encryption] `Zcash Protocol Specification, Version 2025.6.1 [NU6.1]. Section 4.20.1: Encryption (Sapling and Orchard) <protocol/protocol.pdf#saplingandorchardencrypt>`_
 .. [#protocol-concretediversifyhash] `Zcash Protocol Specification, Version 2023.4.0. Section 5.4.1.6: DiversifyHash^Sapling and DiversifyHash^Orchard Hash Functions <protocol/protocol.pdf#concretediversifyhash>`_
 .. [#protocol-addressandkeyencoding] `Zcash Protocol Specification, Version 2023.4.0. Section 5.6: Encodings of Addresses and Keys <protocol/protocol.pdf#addressandkeyencoding>`_
 .. [#protocol-saplingpaymentaddrencoding] `Zcash Protocol Specification, Version 2023.4.0. Section 5.6.3.1: Sapling Payment Addresses <protocol/protocol.pdf#saplingpaymentaddrencoding>`_
@@ -1837,12 +2388,16 @@ References
 .. [#zip-0032-sapling-diversifier-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Sapling diversifier derivation <zip-0032.rst#sapling-diversifier-derivation>`_
 .. [#zip-0032-sapling-internal-key-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Sapling internal key derivation <zip-0032.rst#sapling-internal-key-derivation>`_
 .. [#zip-0032-orchard-child-key-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard child key derivation <zip-0032.rst#orchard-child-key-derivation>`_
+.. [#zip-0032-orchard-ovk] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard diversifier and OVK derivation <zip-0032.rst#orchard-diversifier-and-ovk-derivation>`_
 .. [#zip-0032-orchard-internal-key-derivation] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard internal key derivation <zip-0032.rst#orchard-internal-key-derivation>`_
 .. [#zip-0032-seed-fingerprints] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Seed Fingerprints <zip-0032.rst#seed-fingerprints>`_
 .. [#zip-0032-specification-wallet-usage] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Specification: Wallet usage <zip-0032.rst#specification-wallet-usage>`_
 .. [#zip-0032-sapling-key-path] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Sapling key path <zip-0032.rst#sapling-key-path>`_
 .. [#zip-0032-orchard-key-path] `ZIP 32: Shielded Hierarchical Deterministic Wallets — Orchard key path <zip-0032.rst#orchard-key-path>`_
+.. [#zip-0273] `ZIP 273: Post-Quantum Transparent Protocol <zip-0273.md>`_
+.. [#zip-0333] `ZIP 333: Post-Quantum Transparent Key and Address Derivation <zip-0333.md>`_
 .. [#zip-0048] `ZIP 48: Transparent Multisig Wallets <zip-0048.md>`_
+.. [#zip-0048-rev1] `ZIP 48 Revision 1: Post-quantum threshold wallets <zip-0048.md#post-quantumthresholdwallets>`_
 .. [#zip-0173-uppercase-lowercase] `ZIP 173: Bech32 Format — Uppercase/lowercase <zip-0173.rst#uppercase-lowercase>`_
 .. [#zip-0173-encoding] `ZIP 173: Bech32 Format — Encoding <zip-0173.rst#encoding>`_
 .. [#zip-0173-decoding] `ZIP 173: Bech32 Format — Decoding <zip-0173.rst#decoding>`_
