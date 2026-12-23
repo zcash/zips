@@ -51,7 +51,7 @@ which activated at Mainnet block height 3543405 on November 6, 2026, at 02:34 UT
 
 NU7 is described in `ZIP 259: Deployment of the NU7 Network Upgrade <zips/zip-0259.md>`__.
 
-The following non-consensus ZIP is Active, but is not part of NU7:
+The following non-consensus ZIP is Active, but is not part of a Network Upgrade:
 
 - `ZIP 2009: Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10 <zips/zip-2009.md>`__
 
