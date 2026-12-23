@@ -582,10 +582,8 @@ An Ironwood Action has one output, while an `IronwoodJoinSplit` has multiple out
 future JoinSplit bundle variant would index `vOpaquePayloads` by output, keeping the same
 fixed payload size and per-payload digest structure.
 
-Every output gets an entry, even if its value is zero. For
-example, in the proposed hardware wallet design, a change note can carry the authority to
-approve a later spend. The wallet may need to discover and recover this authority note even
-when it holds no funds.
+Every output gets an entry, including zero-valued outputs. The following
+diagram illustrates a payment transaction.
 
 ```
 -Ironwood bundle (this ZIP)
@@ -604,22 +602,25 @@ when it holds no funds.
 -    ├── proofsOrchard                 ← independent of sighash
 -    ├── vSpendAuthSigsOrchard         ← binds sighash
 -    └── bindingSigOrchard
-+    ├── JoinSplit proofs
-+    ├── Hardware wallet binding proofs  ← setup spends only
-+    └── Bonsai signatures                ← subsequent hardware wallet spends
++    └── JoinSplit proofs              ← include spend authorization
 ```
 
 ### Partially created transaction workflows
 
-In the proposed Hinoki design, the signature digest (`SigHash`) commits to
-`vOpaquePayloads`. The JoinSplit proof and either the binding proof at setup or the Bonsai
-signature on subsequent spends would bind the same `SigHash`. This would authenticate the
-payloads even when nodes verify the signature outside the circuit.
+In the proposed Hinoki design, software and hardware wallets use the same
+JoinSplit circuit for payments. A software wallet proves knowledge of the
+spending key. A hardware wallet signs the transaction signature digest
+(`SigHash`) once using its registered Bonsai key. Each JoinSplit proof verifies
+the signature privately, so neither the signature nor the Bonsai public key
+appears on chain.
 
-In a partially created Zcash transaction (PCZT) workflow, the hardware wallet may construct
-the change output and its opaque payload. Participants must finalize all payloads
-before computing `SigHash` for proving or signing. Changing a payload afterward invalidates any proof or
-signature bound to that digest.
+Both authorization methods bind the same `SigHash`, which commits to
+`vOpaquePayloads`.
+
+In a partially created Zcash transaction (PCZT) workflow, participants must
+finalize all opaque payloads before computing `SigHash` for signing or proving.
+Changing a payload afterward invalidates the payment proofs and any signature
+over the previous digest.
 
 ### Fees for future JoinSplit outputs
 
