@@ -495,9 +495,15 @@ However, Orchard deliberately unified spends and outputs into Actions to hide th
 respective counts. Decoupling the number of opaque payloads from the number of Actions could
 reintroduce some of that information leakage, even if the payloads are unindexed.
 
-We therefore assign one payload to each Action. This prevents the payload count
-from revealing the number of nonzero outputs. Hiding which outputs are real also
-depends on how wallets construct the payload contents.
+We therefore assign one fixed-size payload to each Action. This prevents the
+number and lengths of payloads from revealing which Actions have dummy outputs,
+simplifies resource accounting, and gives each Action a corresponding payload
+at the same index.
+
+To preserve the existing protection against spend and output count leakage,
+the wallet protocol must ensure that payloads for dummy outputs are computationally
+indistinguishable from those for real outputs. Uniformly random bytes do not
+necessarily satisfy this requirement.
 
 ## Fixed payload length
 
