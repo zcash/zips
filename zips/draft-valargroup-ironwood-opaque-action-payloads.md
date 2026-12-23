@@ -23,10 +23,9 @@ its framing and commitment. Wallet protocols determine its meaning.
 Byte strings in examples are hexadecimal.
 
 **Discovery metadata** is optional data in an opaque payload that helps a recipient’s wallet
-find incoming payments. Wallets may use this metadata with private information retrieval
-(PIR) to query a payment index privately. For example, 32 bytes of discovery metadata may
-consist of a 16-byte discovery tag and a 16-byte encrypted recovery hint. Wallet standards
-define the format and length of this metadata.
+find incoming payments. For example, a 16-byte discovery tag may allow a wallet to
+privately query a payment index using private information retrieval (PIR). Wallet
+standards define the format and length of this metadata.
 
 # Abstract
 
@@ -64,9 +63,9 @@ Post-quantum key exchange introduces additional data that the sender must make a
 an offline recipient. The amount of data depends on the choice of key exchange and payment
 discovery protocol.
 
-For example, ML-KEM-768 produces a 1,088-byte ciphertext [^fips203]. A payment discovery
-protocol that adds 32 bytes of discovery metadata would use 1,120 of the 1,600 bytes. Other
-constructions may have different requirements.
+For example, ML-KEM-1024 produces a 1,568-byte ciphertext [^fips203]. A payment
+discovery protocol that attaches a 16-byte discovery tag would require 1,584 bytes
+per Action, with 16 bytes of buffer.
 
 We propose defining a common encoding for this data while leaving the choice of protocol to
 wallet standards. This lets wallets adopt new payment protocols without requiring a network
@@ -106,7 +105,7 @@ of individual encryption and payment discovery protocols require separate analys
 # Non-requirements
 
 Wallet standards define the encryption scheme, key encapsulation mechanism (KEM), key
-derivation, address or receiver format, tag or hint format, scanning method, PIR protocol
+derivation, address or receiver format, discovery metadata format, scanning method, PIR protocol
 and any wallet type-code registry.
 
 # Non-normative description
@@ -358,13 +357,21 @@ relatively new, and its standardization status remains pending.
 
 ML-KEM [^fips203], while standardized, does not natively support public key diversification.
 
-Both Xiphos-768 and ML-KEM-768 produce 1,088-byte ciphertexts. However, the requirements of
-a post-quantum payment protocol may extend beyond the ciphertext itself.
+The proposed payload length accommodates both ML-KEM and Xiphos at the 768 and 1024
+parameter sets, including space for payment discovery metadata.
 
-For example, adding 32 bytes of discovery metadata to a 1,088-byte ciphertext
-leaves 480 bytes in the fixed-size payload. Wallet standards define how to use
-the full payload. They can evolve without a network upgrade provided they fit
-the fixed representation.
+The following table assumes a 16-byte discovery tag.
+
+| Key exchange | Ciphertext | Discovery tag | Buffer |
+|--------------|-----------:|--------------:|-------:|
+| ML-KEM-768   |    1,088 B |          16 B |  496 B |
+| Xiphos-768   |    1,088 B |          16 B |  496 B |
+| ML-KEM-1024  |    1,568 B |          16 B |   16 B |
+| Xiphos-1024  |    1,472 B |          16 B |  112 B |
+
+Wallet standards define how to construct the complete payload. Accommodating multiple
+key exchange mechanisms within the same payload length does not establish that their
+on-chain representations are indistinguishable.
 
 ## No consensus payload validation
 
@@ -410,9 +417,9 @@ wallets adopting post-quantum note encryption.
 A wallet performing ML-KEM decapsulation for every Action would additionally process up to
 1,140,480 ciphertexts per day per scanning key.
 
-Payment discovery protocols can substantially reduce both costs. For example, downloading 32
-bytes of discovery metadata per Action would increase worst-case daily synchronization
-bandwidth from 169 MB to approximately 205 MB, before retrieving candidate payments.
+Payment discovery protocols can substantially reduce both costs. For example, downloading
+a 16-byte discovery tag per Action would increase worst-case daily synchronization
+bandwidth from 169 MB to approximately 187 MB, before retrieving candidate payments.
 PIR-based discovery can further reduce the amount of data downloaded by individual wallets.
 
 The appropriate fee policy may evolve with observed network usage and the adoption of these
@@ -507,8 +514,13 @@ necessarily satisfy this requirement.
 
 ## Fixed payload length
 
-All variant 2 Actions carry 1,600-byte payloads. This accommodates a 1,568-byte
-ML-KEM-1024 ciphertext [^fips203] and 32 bytes of discovery metadata.
+We provisionally select 1,600 bytes to accommodate the largest ciphertext under
+consideration, ML-KEM-1024 at 1,568 bytes [^fips203], while leaving 32 bytes for
+payment discovery and other wallet protocol requirements.
+
+A proposed PIR-based payment discovery protocol requires a 16-byte discovery tag,
+leaving 16 bytes of buffer. The allocation of these bytes within the payload is left
+to wallet standards.
 
 If payments to existing addresses used shorter payloads than hybrid payments,
 observers could distinguish them by length. A fixed length removes this distinction
@@ -597,10 +609,11 @@ already included in its fee calculation.
 
 # Open Questions
 
-**What fixed payload length should variant 2 use?** The 1,600-byte length used
-throughout this draft is provisional. The final choice depends on the hybrid key
-exchange and payment discovery protocols, including the space required to give
-existing addresses, hybrid receivers and dummy outputs a common representation.
+**Is 1,600 bytes sufficient for the intended payment protocols?** The proposed length
+accommodates ML-KEM-1024 and a 16-byte discovery tag, with 16 bytes of buffer.
+The final length depends on the requirements of the selected key exchange and
+discovery protocols, including the representation of payments to existing addresses
+and dummy outputs.
 
 # Deployment
 
