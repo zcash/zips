@@ -46,10 +46,10 @@ See `here <protocol/README.rst>`__ for the project dependencies.
 Settled Mainnet Network Upgrade
 -------------------------------
 
-The most recent `settled <https://zips.z.cash/protocol/protocol.pdf#blockchain>`__ Network Upgrade on Mainnet is NU7,
-which activated at Mainnet block height 3543405 on November 6, 2026, at 02:34 UTC.
+The most recent `settled <https://zips.z.cash/protocol/protocol.pdf#blockchain>`__ Network Upgrade on Mainnet is NU8,
+which activated at Mainnet block height 3685000 on December 17, 2026, at 03:33 UTC.
 
-NU7 is described in `ZIP 259: Deployment of the NU7 Network Upgrade <zips/zip-0259.md>`__.
+NU8 is described in `ZIP 280: Deployment of the NU8 Network Upgrade <zips/zip-0280.md>`__.
 
 The following non-consensus ZIP is Proposed, but is not part of NU7:
 
