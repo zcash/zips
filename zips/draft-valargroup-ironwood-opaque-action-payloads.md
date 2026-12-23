@@ -73,10 +73,13 @@ upgrade, provided they stay within the consensus constraints.
 
 # Privacy Implications
 
-All variant 2 payloads have the same length across transactions. An observer cannot
-use payload length alone to distinguish payment protocols or identify real outputs.
-The bundle variant and payload contents remain public. If variant 0 remains valid,
-the choice of variant may itself reveal information about the wallet or payment protocol.
+Under the proposed activation plan, all Ironwood payments use the same bundle
+variant and payload length. Neither field distinguishes classical from hybrid
+payments or real outputs from dummy outputs.
+
+Payload contents remain public. Preserving a common anonymity set also requires
+that the complete on-chain representations of these payments be computationally
+indistinguishable.
 
 Wallet protocols should preserve recipient key privacy and ensure that an observer without
 the relevant private keys cannot distinguish between:
@@ -205,9 +208,12 @@ It requests `bundleType = 4`, `bundleVariant = 2`. The variant number is
 provisional. In this ZIP, “variant 2” refers to this bundle variant.
 
 Before activation, full validators MUST reject transactions containing variant 2.
-The adopting network upgrade activates variant 2 and determines whether
-Ironwood variant 0 remains valid. A v7 transaction can contain at most one
-Ironwood bundle.
+A v7 transaction can contain at most one Ironwood bundle.
+
+This proposal assumes that `IronwoodJoinSplit` (Hinoki) and opaque payloads
+activate together in a single Ironwood bundle variant, replacing variant 0.
+From activation, every Ironwood output carries a fixed-size opaque payload,
+including payments to existing addresses and zero-valued outputs.
 
 Variant 2 inherits the rules of Ironwood variant 0 except as specified below.
 
@@ -337,8 +343,7 @@ Action itself and four account for the 1,600-byte payload at one additional
 logical action per 500 bytes or fraction thereof, rounded up per Action.
 Two variant 2 Actions therefore contribute ten logical actions.
 
-Each variant 0 Action continues to contribute one logical action. A transaction
-without an Ironwood bundle has no Ironwood contribution.
+A transaction without an Ironwood bundle has no Ironwood contribution.
 
 Wallets use the height at which they expect the transaction to be mined.
 Nodes use the height of the next block. The marginal fee, grace actions and
@@ -546,10 +551,30 @@ of signer. The shared signature still identifies the transparent bundle
 
 ## Compatibility with IronwoodJoinSplit and Hinoki
 
-We assume that `IronwoodJoinSplit` (Hinoki) and opaque payloads will activate in the
-same network upgrade as a single Ironwood bundle variant. Once the PQ Ironwood
-design is final, we will update this ZIP to match it. The following discussion
-is illustrative.
+Under the joint activation plan, a single Ironwood bundle variant combines
+`IronwoodJoinSplit` (Hinoki) and opaque payloads. The Action-based description
+above specifies the payload encoding and commitment structure independently of
+the final JoinSplit design. Once that design is final, we will update this ZIP
+to specify the combined variant. The following discussion is illustrative.
+
+### Recipient binding
+
+The `IronwoodJoinSplit` statement [^ironwood-joinsplit] binds each output to the
+recipient's diversified base `g_d` and diversified transmission key `pk_d` through
+the note commitment. When the note is spent, the statement checks that
+`pk_d = ivk × g_d`, where `ivk` is the spender's incoming viewing key.
+
+Both components also participate in the existing Ironwood key exchange. A hybrid
+key exchange can retain them and introduce an additional public encapsulation
+key used exclusively for note encryption. Under this approach, the note commitment
+and spending conditions remain unchanged. The circuit need not perform the
+additional key exchange.
+
+The wallet specification defines how the recipient communicates the additional
+key material and how the sender constructs the encrypted note and its opaque
+payload. The transaction signature digest commits to both. As with existing
+Ironwood payments, the proof does not establish that the intended recipient
+can decrypt the note.
 
 ### Payloads per output
 
@@ -615,6 +640,20 @@ The final length depends on the requirements of the selected key exchange and
 discovery protocols, including the representation of payments to existing addresses
 and dummy outputs.
 
+**How should a recipient communicate support for hybrid key exchange?**
+
+The wallet specification must determine how the recipient communicates the
+additional key material and how the sender selects a key exchange when a
+payment address contains multiple compatible receiver types.
+
+**Should activation of nonempty opaque payloads be deferred until the wallet
+specification is complete?**
+
+An alternative to the proposed activation plan would introduce parsing support
+while initially permitting only empty payloads under consensus. A subsequent
+network upgrade could enable the fixed-size payloads once the wallet
+specification is complete.
+
 # Deployment
 
 Proposed for NU9.
@@ -626,6 +665,8 @@ Proposed for NU9.
 [^zip-0248]: [ZIP 248. Extensible Transaction Format.](zip-0248.rst)
 
 [^zip-2005]: [ZIP 2005. Ironwood Quantum Recoverability.](zip-2005.md)
+
+[^ironwood-joinsplit]: [IronwoodJoinSplit. Interim Post-Quantum Protocol.](https://zcash.github.io/pqzcash/interim-pq-protocol/shielded/ironwood-joinsplit.html)
 
 [^zip-0317]: [ZIP 317. Proportional Transfer Fee Mechanism.](zip-0317.rst)
 
