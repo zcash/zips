@@ -51,7 +51,7 @@ which activated at Mainnet block height 3543405 on November 6, 2026, at 02:34 UT
 
 NU7 is described in `ZIP 259: Deployment of the NU7 Network Upgrade <zips/zip-0259.md>`__.
 
-The following non-consensus ZIP is Proposed, but is not part of NU7:
+The following non-consensus ZIP is Active, but is not part of NU7:
 
 - `ZIP 2009: Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10 <zips/zip-2009.md>`__
 
@@ -128,7 +128,7 @@ Released ZIPs
     <tr> <td>2005</td> <td class="left"><a href="zips/zip-2005.md">Ironwood Quantum Recoverability</a></td> <td>Final</td>
     <tr> <td>2006</td> <td class="left"><a href="zips/zip-2006.md">Restricting Transfers into the Orchard Pool</a></td> <td>Final</td>
     <tr> <td>2008</td> <td class="left"><a href="zips/zip-2008.md">Update to `FS_FPF_ZCG_H3` address list</a></td> <td>Final</td>
-    <tr> <td>2009</td> <td class="left"><a href="zips/zip-2009.md">Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10</a></td> <td>Proposed</td>
+    <tr> <td>2009</td> <td class="left"><a href="zips/zip-2009.md">Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10</a></td> <td>Active</td>
   </table></embed>
 
 Draft ZIPs
@@ -411,7 +411,7 @@ Index of ZIPs
     <tr> <td>2006</td> <td class="left"><a href="zips/zip-2006.md">Restricting Transfers into the Orchard Pool</a></td> <td>Final</td>
     <tr> <td><span class="reserved">2007</span></td> <td class="left"><a class="reserved" href="zips/zip-2007.md">Quantum Recoverability for a Subset of Transparent Addresses</a></td> <td>Reserved</td>
     <tr> <td>2008</td> <td class="left"><a href="zips/zip-2008.md">Update to `FS_FPF_ZCG_H3` address list</a></td> <td>Final</td>
-    <tr> <td>2009</td> <td class="left"><a href="zips/zip-2009.md">Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10</a></td> <td>Proposed</td>
+    <tr> <td>2009</td> <td class="left"><a href="zips/zip-2009.md">Reduce Marginal Fee to 1000 Zatoshis and Raise the Weight Ratio Cap to 10</a></td> <td>Active</td>
     <tr> <td>guide-markdown</td> <td class="left"><a href="zips/zip-guide-markdown.md">{Something Short and To the Point}</a></td> <td>Draft</td>
     <tr> <td>guide</td> <td class="left"><a href="zips/zip-guide.rst">{Something Short and To the Point}</a></td> <td>Draft</td>
     <tr> <td>template</td> <td class="left"><a href="zips/zip-template.md">{Template for new ZIPs}</a></td> <td>Draft</td>
