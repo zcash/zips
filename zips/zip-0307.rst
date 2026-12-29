@@ -269,8 +269,14 @@ describe its support for PQ transparent data:
 
 The ``GetStandardFee`` method returns a marginal fee, in zatoshis per logical action as
 defined in ZIP 317 [#zip-0317]_. The proxy's full node recommends this fee for a transaction
-to be mined in the next block. A proxy whose full node does not provide this information returns the gRPC
-status ``UNIMPLEMENTED``.
+to be mined in the next block. A proxy whose full node does not provide this information
+returns the gRPC status ``UNIMPLEMENTED``.
+
+A proxy that returned an unusual fee to one light client could recognize that client's
+transactions on the block chain by the fee that they pay, or could cause the client to
+overpay. A light client SHOULD compare the returned value with the marginal fee that ZIP 317
+specifies for the height at which the client expects the transaction to be mined. It SHOULD NOT
+use a different value unless the user approves that value.
 
 Client operation
 ================
@@ -473,6 +479,9 @@ it retrieves the full transaction via the ``GetTransaction`` RPC method. The lig
 client SHOULD check that the returned transaction has the requested transaction ID,
 and that its shielded inputs and outputs match the corresponding compact data.
 
+Before a light client first retrieves a full transaction, it MUST inform the user
+that retrieving full transactions can reduce the user's privacy.
+
 Since a ``GetTransaction`` request reveals to the proxy server that the light
 client is interested in a specific transaction, full transaction retrieval
 SHOULD be performed over a privacy-preserving network connection such as Tor
@@ -544,18 +553,19 @@ However, other API methods reveal more specific interests to the proxy server:
   such as Tor [#tor]_ or the Nym mixnet [#nym]_.
 - Transparent address queries (``GetTaddressTransactions``, ``GetTaddressBalance``,
   ``GetAddressUtxos``, and the streaming variants of the latter two) reveal the transparent
-  addresses, including PQ addresses, held by the light client. A light client can avoid this
-  disclosure by requesting the ``TRANSPARENT`` pool type, and the ``PQ_TRANSPARENT`` pool type
-  if the proxy supports it, via ``GetBlockRange`` instead. These
-  queries SHOULD be performed over a privacy-preserving network connection such as
-  Tor [#tor]_ or the Nym mixnet [#nym]_.
+  addresses, including PQ addresses, held by the light client. These queries SHOULD be
+  performed over a privacy-preserving network connection such as Tor [#tor]_ or the Nym
+  mixnet [#nym]_. A light client can avoid disclosing its other transparent addresses
+  by instead including ``TRANSPARENT`` in the ``poolTypes`` of its ``GetBlockRange`` requests,
+  along with the shielded pools that it needs. It can avoid disclosing its PQ addresses by also
+  including ``PQ_TRANSPARENT``, but only if ``pqCompactSupport`` is true.
 - If a client queries for transactions related to multiple transparent addresses in
   a single request, this will leak the fact that those addresses are controlled by
   the same client. If the ``GetTaddressTransactions``, ``GetTaddressBalance`` 
   or ``GetAddressUtxos`` methods are used, even over a privacy-preserving network
-  connect, the client SHOULD NOT request data for more than one address at a time
+  connection, the client SHOULD NOT request data for more than one address at a time
   and SHOULD make such requests in a fashion that is not temporally linkable to
-  other operation of the wallet.
+  other operations of the wallet.
 - ``GetMempoolTx`` and ``GetMempoolStream`` reveal the light client's interest in
   unconfirmed transactions.
 
