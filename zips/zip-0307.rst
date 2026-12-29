@@ -105,23 +105,37 @@ A **compact block** is a packaging of ONLY the data from a block needed to:
 1. Detect a payment to your shielded address (in the Sapling, Orchard, or Ironwood pool).
 2. Detect a spend of your shielded notes.
 3. Update note commitment tree witnesses.
+4. Detect the creation and spending of transparent outputs, if the light client requests
+   transparent data.
 
 Compact blocks and their component compact transactions are encoded on the wire using
 Protocol Buffers [#protocolbuffers]_. The normative definitions of the compact block format
 are specified in the ``compact_formats.proto`` file of the Zcash Light Client Protocol
 [#lightwallet-protocol]_.
 
-The protocol has evolved through several major versions:
+This ZIP describes version 0.7.0 of that protocol. The protocol has evolved through
+several major versions:
 
-- **v0.3.x** (2021–2023): Added Orchard shielded protocol support via
-  ``CompactOrchardAction`` and note commitment tree state queries
-  (``GetTreeState``, ``GetLatestTreeState``) and subtree root retrieval
-  (``GetSubtreeRoots``) to support efficient witness construction.
+- **v0.2.x** (2020–2021): Added note commitment tree state queries (``GetTreeState``),
+  and balance and unspent output queries by transparent address.
 
-- **v0.4.x** (2025): Added transparent transaction data (``CompactTxIn``, ``TxOut``) to
+- **v0.3.x** (2021–2025): Added Orchard shielded protocol support via
+  ``CompactOrchardAction``, and subtree root retrieval (``GetSubtreeRoots``) to support
+  efficient witness construction.
+
+- **v0.4.x** (2025–2026): Added transparent transaction data (``CompactTxIn``, ``TxOut``) to
   compact blocks, enabling transparent outputs to be discovered without revealing
   the client's addresses to the light wallet server. The update also added
-  ``PoolType``-based filtering for selective retrieval by shielded protocol.
+  ``PoolType``-based filtering for selective retrieval by pool, and deprecated
+  ``GetBlockNullifiers`` and ``GetBlockRangeNullifiers``.
+
+- **v0.5.0** (2026): Added Ironwood pool support, and removed the ``protoVersion``
+  field of ``CompactBlock``.
+
+- **v0.6.0** (2026): Added the ``GetStandardFee`` method.
+
+- **v0.7.0** (2026): Added support for the post-quantum (PQ) transparent inputs and
+  outputs that ZIP 273 [#zip-0273]_ defines for version 7 transactions.
 
 The following sections describe the rationale for the compact format design.
 
@@ -185,6 +199,29 @@ For **Orchard** and **Ironwood**, spend detection is handled by checking the nul
 in each ``CompactOrchardAction`` (as described in `Output Compression`_ above),
 since the Orchard Action structure combines a spend and an output.
 
+Transparent Inputs and Outputs
+------------------------------
+
+When a light client requests the ``TRANSPARENT`` pool type, each ``CompactTx`` includes the
+transaction's transparent inputs (``vin``) and outputs (``vout``). A ``CompactTxIn``
+contains only the outpoint being spent, i.e. a transaction ID and an output index. A
+``TxOut`` contains the value and ``scriptPubKey`` of the output, and so is not compressed.
+The light client compares these entries with its own scripts and unspent outputs locally.
+
+The null-outpoint input of a coinbase transaction is omitted. A light client can recognize
+the coinbase transaction in a ``CompactBlock`` because its ``index`` is 0.
+
+The PQ inputs and outputs of a version 7 transaction [#zip-0248]_ [#zip-0273]_ appear in
+the separate fields ``pqVin`` and ``pqVout``, which a light client requests with the
+``PQ_TRANSPARENT`` pool type. Each ``pqVin`` entry is a ``CompactTxIn``. Each ``pqVout`` entry
+is a ``CompactPqTxOut``, which contains the output's value, format, scheme, and commitment
+as defined in ZIP 273. The light client compares the format, scheme, and commitment with
+those of its own PQ addresses. PQ outputs share a single sequence of output
+indices with the other transparent outputs of the same transaction, and come after them in
+that sequence. Each ``CompactPqTxOut`` therefore also includes its output index, so
+that a light client can recognize a later spend of the output even if ``vout`` was not
+requested.
+
 Proxy operation
 ===============
 
@@ -196,7 +233,37 @@ above.
 The proxy offers a gRPC API to clients, defined by the ``service.proto`` file of the
 Zcash Light Client Protocol [#lightwallet-protocol]_. The ``CompactTxStreamer`` service
 provides methods for retrieving compact blocks, submitting transactions, querying note
-commitment tree state, and querying for transparent outputs by address.
+commitment tree state, querying for transparent outputs by address, and querying the
+standard fee.
+
+``GetBlockRange`` and ``GetMempoolTx`` requests have a ``poolTypes`` field that selects the
+pools for which the proxy returns data: any of ``TRANSPARENT``, ``SAPLING``, ``ORCHARD``,
+``IRONWOOD``, and ``PQ_TRANSPARENT``. ``TRANSPARENT`` does not select PQ inputs and outputs.
+If ``poolTypes`` is empty, the proxy returns data only for the Sapling, Orchard, and Ironwood
+pools. A light client MUST verify that the proxy supports ``poolTypes`` before it uses that
+field. ``GetBlock`` has no such field, and returns
+data for all pools, including transparent inputs and outputs.
+
+In this ZIP, a *PQ address* is a Revision 2 Unified Address [#zip-0316]_ whose only receiver
+is a PQ receiver as defined in ZIP 273 [#zip-0273]_.
+
+The ``GetLightdInfo`` method returns information about the proxy, including two fields that
+describe its support for PQ transparent data:
+
+- ``pqCompactSupport`` is true if the proxy provides ``pqVin`` and ``pqVout``. A light
+  client MUST check this field before it requests the ``PQ_TRANSPARENT`` pool type, and
+  before it treats empty ``pqVin`` and ``pqVout`` fields as evidence that a transaction has
+  no PQ inputs or outputs. If this field is false, the proxy returns the gRPC status
+  ``UNIMPLEMENTED`` for ``GetBlockRange`` and ``GetMempoolTx`` requests that include
+  ``PQ_TRANSPARENT``.
+- ``pqTransparentSupport`` is true if the methods that query by transparent address accept
+  PQ addresses. A light client MUST check this field before it sends a PQ address to the
+  proxy.
+
+The ``GetStandardFee`` method returns a marginal fee, in zatoshis per logical action as
+defined in ZIP 317 [#zip-0317]_. The proxy's full node recommends this fee for a transaction
+to be mined in the next block. A proxy whose full node does not provide this information returns the gRPC
+status ``UNIMPLEMENTED``.
 
 Client operation
 ================
@@ -348,8 +415,8 @@ compact outputs being sent to them are indeed from valid blocks that have been m
 The strongest-possible assurance is achieved when all block headers are synchronised; this
 comes at the cost of bandwidth and storage.
 
-By default, ``CompactBlocks`` only contain ``CompactTxs`` for transactions that contain
-shielded spends or outputs. Thus they do not contain sufficient information to validate
+By default, the ``CompactBlocks`` returned by ``GetBlockRange`` only contain ``CompactTxs``
+for transactions that contain shielded spends or outputs. Thus they do not contain sufficient information to validate
 that the received transaction IDs correspond to the transaction tree root in the block
 header. This does not have a significant effect on light client security: light clients
 only directly depend on compact outputs, which can be authenticated via block header
@@ -451,7 +518,10 @@ However, other API methods reveal more specific interests to the proxy server:
   Transaction submission SHOULD be performed over a privacy-preserving network connection
   such as Tor [#tor]_ or the Nym mixnet [#nym]_.
 - Transparent address queries (``GetTaddressTransactions``, ``GetTaddressBalance``,
-  ``GetAddressUtxos``) reveal the transparent addresses held by the light client. These
+  ``GetAddressUtxos``, and the streaming variants of the latter two) reveal the transparent
+  addresses, including PQ addresses, held by the light client. A light client can avoid this
+  disclosure by requesting the ``TRANSPARENT`` pool type, and the ``PQ_TRANSPARENT`` pool type
+  if the proxy supports it, via ``GetBlockRange`` instead. These
   queries SHOULD be performed over a privacy-preserving network connection such as
   Tor [#tor]_ or the Nym mixnet [#nym]_.
 - If a client queries for transactions related to multiple transparent addresses in
@@ -491,7 +561,11 @@ References
 .. [#zip-0205] `ZIP 205: Deployment of the Sapling Network Upgrade <zip-0205.rst>`_
 .. [#zip-0224] `ZIP 224: Orchard Shielded Protocol <zip-0224.rst>`_
 .. [#zip-0229] `ZIP 229: Version 6 Transaction Format <zip-0229.md>`_
+.. [#zip-0248] `ZIP 248: Extensible Transaction Format <zip-0248.rst>`_
 .. [#zip-0258] `ZIP 258: Deployment of the NU6.3 Network Upgrade <zip-0258.md>`_
+.. [#zip-0273] `ZIP 273: Post-Quantum Transparent Protocol <zip-0273.md>`_
+.. [#zip-0316] `ZIP 316: Unified Addresses and Unified Viewing Keys <zip-0316.rst>`_
+.. [#zip-0317] `ZIP 317: Proportional Transfer Fee Mechanism <zip-0317.rst>`_
 .. [#zip-0326] `ZIP 326: NU6.3 Consequences for Wallets <zip-0326.md>`_
 .. [#lightwallet-protocol] `Zcash Light Client Protocol <https://github.com/zcash/lightwallet-protocol>`_
 .. [#protocolbuffers] `Protocol Buffers documentation <https://developers.google.com/protocol-buffers/>`_
