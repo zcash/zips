@@ -241,8 +241,15 @@ pools for which the proxy returns data: any of ``TRANSPARENT``, ``SAPLING``, ``O
 ``IRONWOOD``, and ``PQ_TRANSPARENT``. ``TRANSPARENT`` does not select PQ inputs and outputs.
 If ``poolTypes`` is empty, the proxy returns data only for the Sapling, Orchard, and Ironwood
 pools. A light client MUST verify that the proxy supports ``poolTypes`` before it uses that
-field. ``GetBlock`` has no such field, and returns
-data for all pools, including transparent inputs and outputs.
+field. ``GetBlock`` has no such field, and returns data for all pools, including transparent
+inputs and outputs. It includes PQ inputs and outputs only if ``pqCompactSupport``, described
+below, is true.
+
+If a request omits a shielded pool, the returned blocks do not contain the nullifiers or note
+commitments of that pool. This requirement therefore applies to a light client that holds notes
+in a pool, that can receive notes in the pool, or that maintains the pool's note commitment
+tree. In every ``GetBlockRange`` request that it uses for synchronisation, the light client MUST
+either include that pool in ``poolTypes`` or leave ``poolTypes`` empty.
 
 In this ZIP, a *PQ address* is a Revision 2 Unified Address [#zip-0316]_ whose only receiver
 is a PQ receiver as defined in ZIP 273 [#zip-0273]_.
@@ -282,9 +289,9 @@ Scanning for relevant transactions
 ``````````````````````````````````
 
 For every ``CompactSaplingOutput`` and ``CompactOrchardAction`` in the ``CompactBlock``,
-the light client attempts trial decryption against its set of incoming viewing keys. The
-following subsection describes the compact trial decryption procedure for Sapling,
-Orchard, and Ironwood.
+the light client attempts trial decryption with each of its incoming viewing keys that
+applies to that output. The following subsection specifies which keys apply,
+and describes the compact trial decryption procedure for Sapling, Orchard, and Ironwood.
 
 Sapling, Orchard, and Ironwood compact trial decryption
 '''''''''''''''''''''''''''''''''''''''''''''''''''''''
@@ -376,6 +383,19 @@ completed subtrees of the note commitment trees, which can be combined with
 locally-scanned commitments to produce valid witnesses even when portions of
 the chain have not been scanned.
 
+Starting from an intermediate height
+''''''''''''''''''''''''''''''''''''
+
+A light client that starts scanning at height ``X`` has not observed the note commitments in
+earlier blocks. ``GetSubtreeRoots`` does not provide the missing information for a subtree that
+is only partially filled at the end of block ``X-1``. For each pool whose note commitment tree
+is not empty at that point, the light client therefore also needs the state of the tree as of
+the end of block ``X-1``. It can obtain this state for all of the shielded pools by calling
+``GetTreeState`` for block ``X-1``. The light client MUST check that the block hash in the
+returned ``TreeState`` identifies the same block as the ``prevHash`` field of block ``X``. If it
+does not, the chain changed between the two requests, and the light client MUST discard both
+results and request them again.
+
 Detecting spends
 ````````````````
 
@@ -430,8 +450,11 @@ Client-server interaction
 A light client MUST perform the following operations as part of synchronisation:
 
 - **Trial decryption**: For each ``CompactSaplingOutput`` and ``CompactOrchardAction`` in
-  the scanned ``CompactBlocks``, the light client attempts trial decryption against its
-  set of incoming viewing keys. Successfully decrypted outputs represent received notes.
+  the scanned ``CompactBlocks``, the light client attempts trial decryption with each of
+  its incoming viewing keys that applies to that output. Successfully decrypted outputs
+  represent received notes. ZIP 326 [#zip-0326]_ recommends that a wallet not trial-decrypt
+  some Orchard-pool outputs with any key. The light client still performs the other
+  operations in this list on the Actions that contain those outputs.
   See `Scanning for relevant transactions`_ for details.
 
 - **Nullifier matching**: For each ``CompactSaplingSpend`` nullifier and
@@ -471,8 +494,10 @@ Importing a pre-existing key
 The light client's scanning start height (often called the "wallet birthday")
 determines how far back the light client must scan to detect all relevant
 transactions. When a light client is initialized with a newly generated key, it
-can use the current chain tip as its wallet birthday, since no prior
-transactions can be relevant.
+can use a recent block height as its wallet birthday, since no earlier
+transactions can be relevant. This height SHOULD be at least 100 blocks below the
+current chain tip, because a chain reorganisation could cause a payment to the new
+key to be mined at a height below the current tip.
 
 When initialized with a pre-existing key —whether a seed, a full viewing key,
 or an incoming viewing key— the light client MUST scan from the key's
