@@ -114,7 +114,7 @@ are specified in the ``compact_formats.proto`` file of the Zcash Light Client Pr
 [#lightwallet-protocol]_.
 
 This ZIP describes version 0.7.0 of that protocol. The protocol has evolved through
-several major versions:
+several versions:
 
 - **v0.2.x** (2020–2021): Added note commitment tree state queries (``GetTreeState``),
   and balance and unspent output queries by transparent address.
@@ -162,15 +162,17 @@ extracted note commitment and ephemeral public key.
 For **Sapling**, a ``CompactSaplingOutput`` contains the 32-byte extracted note
 commitment ($\mathtt{cmu}$), the 32-byte ephemeral public key, and the first 52
 bytes of the ciphertext, for a total of 116 bytes per output. A full Sapling
-Output description [#protocol-outputencodingandconsensus]_ is 948 bytes in v4
-transactions (756 bytes in v5), so the compact representation provides an 85–88%
-reduction in bandwidth.
+Output description [#protocol-outputencodingandconsensus]_ is 948 bytes. (In v5 and
+later transactions, 192 of these bytes are the proof, which is encoded separately
+from the rest of the description.) The compact representation therefore provides
+an 88% reduction in bandwidth.
 
 For **Orchard**, a ``CompactOrchardAction`` contains the 32-byte nullifier, the
 32-byte extracted note commitment ($\mathtt{cmx}$), the 32-byte ephemeral public
 key, and the first 52 bytes of the ciphertext, for a total of 148 bytes per
 action. A full Orchard Action description [#protocol-actionencodingandconsensus]_
-is 820 bytes, so the compact representation provides an 82% reduction in
+is 820 bytes, not including its spend authorization signature or its share of the
+proof, so the compact representation provides at least an 82% reduction in
 bandwidth. Note that the Orchard compact representation includes the nullifier
 because the Orchard Action structure combines a spend and an output into a
 single description.
@@ -189,7 +191,7 @@ signature over the entire transaction.
 Spend Compression
 -----------------
 
-For **Sapling**, a full Spend description is 384 bytes long
+For **Sapling**, a full Spend description is 384 bytes long in v4 transactions
 [#protocol-spendencodingandconsensus]_. The only part necessary for spend
 detection is the 32-byte nullifier, which allows a light client to detect when
 one of its own notes has been spent. A ``CompactSaplingSpend`` therefore
@@ -215,12 +217,12 @@ The PQ inputs and outputs of a version 7 transaction [#zip-0248]_ [#zip-0273]_ a
 the separate fields ``pqVin`` and ``pqVout``, which a light client requests with the
 ``PQ_TRANSPARENT`` pool type. Each ``pqVin`` entry is a ``CompactTxIn``. Each ``pqVout`` entry
 is a ``CompactPqTxOut``, which contains the output's value, format, scheme, and commitment
-as defined in ZIP 273. The light client compares the format, scheme, and commitment with
-those of its own PQ addresses. PQ outputs share a single sequence of output
-indices with the other transparent outputs of the same transaction, and come after them in
-that sequence. Each ``CompactPqTxOut`` therefore also includes its output index, so
-that a light client can recognize a later spend of the output even if ``vout`` was not
-requested.
+as defined in ZIP 273. A PQ output belongs to the light client if its format is 0, and its
+scheme and commitment are equal to those of one of the client's own PQ receivers. PQ outputs
+share a single sequence of output indices with the other transparent outputs of the same
+transaction, and come after them in that sequence. Each ``CompactPqTxOut`` therefore also
+includes its output index, so that a light client can recognize a later spend of the output
+even if ``vout`` was not requested.
 
 Proxy operation
 ===============
@@ -291,6 +293,17 @@ Local processing
 Given a ``CompactBlock`` at block height $\mathsf{height}$ received from a proxy server, a
 light client processes it in the following ways:
 
+Checking field lengths
+``````````````````````
+
+Protocol Buffers does not limit the length of a ``bytes`` field. In a ``CompactSaplingOutput``
+or ``CompactOrchardAction``, the ``ciphertext`` field MUST be 52 bytes long, and every other
+field MUST be 32 bytes long. The ``nf`` field of a ``CompactSaplingSpend`` MUST be 32 bytes
+long. A light client MUST reject a ``CompactBlock`` or a mempool ``CompactTx`` that does not
+satisfy these requirements. The deprecated ``GetBlockNullifiers`` and
+``GetBlockRangeNullifiers`` methods omit some of these fields. For the responses of those
+methods, only the requirements on nullifier fields apply.
+
 Scanning for relevant transactions
 ``````````````````````````````````
 
@@ -308,7 +321,7 @@ Orchard and Ironwood pools use the same type of incoming viewing key. ZIP 326
 [#zip-0326]_ specifies which of a wallet's Orchard-protocol incoming viewing keys the
 wallet needs to use for each of these two pools, and in which block ranges.
 
-Let $\ell_{\mathsf{d}}$ be as defined in § 5.3 ‘Constants’. [#protocol-constants]_
+Let $\ell_{\mathsf{d}}$ and $\ell_{\mathsf{value}}$ be as defined in § 5.3 ‘Constants’. [#protocol-constants]_
 
 Let $\mathsf{ChaCha20.Decrypt_K}(\mathsf{C})$ be the unauthenticated decryption of
 ciphertext $\mathsf{C} \;{\small ⦂}\; \mathbb{B}^{{\kern-0.05em\tiny\mathbb{Y}}[\mathbb{N}]}$
@@ -329,10 +342,10 @@ same ``CompactOrchardAction``. The procedure outputs a note in the given pool, o
 
 The set of allowed note plaintext lead bytes, given by the function
 $\mathsf{allowedLeadBytes}$ [#protocol-noteptconcept]_, depends on the pool. The light
-client therefore needs to
-keep track of whether each ``CompactOrchardAction`` came from the ``actions`` field or the
-``ironwoodActions`` field. A ``CompactTx`` does not include the transaction version number,
-but the result of $\mathsf{allowedLeadBytes}$ does not currently depend on that number.
+client therefore needs to keep track of whether each ``CompactOrchardAction`` came from the
+``actions`` field or the ``ironwoodActions`` field. A ``CompactTx`` does not include the
+transaction version number, but the result of $\mathsf{allowedLeadBytes}$ does not currently
+depend on that number.
 
 This procedure deviates from the standard note decryption using an Incoming Viewing Key, as specified in
 § 4.20.2 ‘Decryption using an Incoming Viewing Key (Sapling and Orchard)’ [#protocol-decryptivk]_,
@@ -364,8 +377,8 @@ decryption procedure (for Sapling) rather than specifying the differences from
 Maintaining note commitment tree witnesses
 ``````````````````````````````````````````
 In order to spend a shielded note, the spender must produce a Merkle path
-(witness) from the note's commitment to an anchor (a root of the note commitment 
-tree at some block height). [#protocol-merkletree]_ [#protocol-merklepath]_ 
+(witness) from the note's commitment to an anchor (a root of the note commitment
+tree at some block height). [#protocol-merkletree]_ [#protocol-merklepath]_
 A light client MUST therefore maintain sufficient note commitment tree state to
 produce witnesses for its unspent notes.
 
@@ -493,8 +506,8 @@ server in a fashion that links the client's interest in that transaction to
 other operations that the client may be performing in the clear. For example,
 if a client uses an unprotected connection for compact block download, that
 client SHOULD NOT retrieve full transaction data immediately upon transaction
-discovery, but SHOULD defer it until a later time when the download will 
-not be identifiably related to the download of the compact block range in 
+discovery, but SHOULD defer it until a later time when the download will
+not be identifiably related to the download of the compact block range in
 which the transaction was discovered.
 
 Importing a pre-existing key
@@ -561,7 +574,7 @@ However, other API methods reveal more specific interests to the proxy server:
   including ``PQ_TRANSPARENT``, but only if ``pqCompactSupport`` is true.
 - If a client queries for transactions related to multiple transparent addresses in
   a single request, this will leak the fact that those addresses are controlled by
-  the same client. If the ``GetTaddressTransactions``, ``GetTaddressBalance`` 
+  the same client. If the ``GetTaddressTransactions``, ``GetTaddressBalance``
   or ``GetAddressUtxos`` methods are used, even over a privacy-preserving network
   connection, the client SHOULD NOT request data for more than one address at a time
   and SHOULD make such requests in a fashion that is not temporally linkable to
@@ -602,7 +615,7 @@ References
 .. [#zip-0316] `ZIP 316: Unified Addresses and Unified Viewing Keys <zip-0316.rst>`_
 .. [#zip-0317] `ZIP 317: Proportional Transfer Fee Mechanism <zip-0317.rst>`_
 .. [#zip-0326] `ZIP 326: NU6.3 Consequences for Wallets <zip-0326.md>`_
-.. [#lightwallet-protocol] `Zcash Light Client Protocol <https://github.com/zcash/lightwallet-protocol>`_
+.. [#lightwallet-protocol] `Zcash Light Client Protocol, version 0.7.0 <https://github.com/zcash/lightwallet-protocol/tree/v0.7.0>`_
 .. [#protocolbuffers] `Protocol Buffers documentation <https://developers.google.com/protocol-buffers/>`_
 .. [#tor] `Tor Project <https://www.torproject.org/>`_
 .. [#nym] `Nym mixnet <https://nymtech.net/>`_
