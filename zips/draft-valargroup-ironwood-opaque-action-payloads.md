@@ -38,7 +38,7 @@ requirements and may evolve independently. The proposed encoding accommodates bo
 Xiphos-768 and ML-KEM-768, as well as protocols that require additional discovery
 information alongside their ciphertexts.
 
-Each Action carries exactly 1,600 bytes of payload data, including when the recipient
+Each Action carries exactly 1,952 bytes of payload data, including when the recipient
 uses an existing address or the output has zero value.
 
 Consensus enforces the encoding, payload size, cryptographic commitments and
@@ -63,9 +63,9 @@ Post-quantum key exchange introduces additional data that the sender must make a
 an offline recipient. The amount of data depends on the choice of key exchange and payment
 discovery protocol.
 
-For example, ML-KEM-1024 produces a 1,568-byte ciphertext [^fips203]. A payment
-discovery protocol that attaches a 16-byte discovery tag would require 1,584 bytes
-per Action, with 16 bytes of buffer.
+For example, ML-KEM-1024 produces a 1,568-byte ciphertext [^fips203]. A wallet
+can encode it with Kemeleon [^kemeleon] so that the encoded ciphertext looks
+like random bytes. The 1,920-byte encoding leaves 32 bytes for payment discovery.
 
 We propose defining a common encoding for this data while leaving the choice of protocol to
 wallet standards. This lets wallets adopt new payment protocols without requiring a network
@@ -169,16 +169,16 @@ the same index as the Action. This preserves the existing Action encoding.
 | `vActionsOrchard[i].ephemeralKey`  | Ephemeral ECDH public key                    | 32 B    |
 | `vActionsOrchard[i].encCiphertext` | Encrypted note and memo                      | 580 B   |
 | `vActionsOrchard[i].outCiphertext` | Encrypted sender recovery data, when enabled | 80 B    |
-| `vOpaquePayloads[i]`               | Payload containing the ML-KEM-768 ciphertext | 1,600 B |
+| `vOpaquePayloads[i]`               | Payload containing the ML-KEM-768 ciphertext | 1,952 B |
 
-A 1,088-byte ciphertext leaves 512 bytes for discovery metadata and any other
-data required by the wallet encoding. Three Actions occupy 4,800 payload bytes.
+A 1,088-byte ciphertext leaves 864 bytes for discovery metadata and any other
+data required by the wallet encoding. Three Actions occupy 5,856 payload bytes.
 
 ```
 vOpaquePayloads
-├── [0]    bytes 0–1599
-├── [1]    bytes 1600–3199
-└── [2]    bytes 3200–4799
+├── [0]    bytes 0–1951
+├── [1]    bytes 1952–3903
+└── [2]    bytes 3904–5855
 ```
 
 ## Where payloads appear in the bundle
@@ -190,7 +190,7 @@ Ironwood bundle (new variant)
 │   ├── nActionsOrchard
 │   ├── vActionsOrchard
 │   ├── flagsOrchard
-│   └── vOpaquePayloads        ← 1,600 B per Action
+│   └── vOpaquePayloads        ← 1,952 B per Action
 └── Authorizing data
     ├── anchorOrchard
     ├── sizeProofsOrchard
@@ -227,20 +227,20 @@ of variant 2 consists of the following fields, in order.
 | varies    | `nActionsOrchard`  | `compactSize` encoding of `n`             |
 | `820 × n` | `vActionsOrchard`  | `OrchardActionEffecting[n]`               |
 | 1         | `flagsOrchard`     | `byte`                                    |
-| `n × 1600` | `vOpaquePayloads`  | `n` consecutive strings of 1,600 bytes each |
+| `n × 1952` | `vOpaquePayloads`  | `n` consecutive strings of 1,952 bytes each |
 
 The first three fields retain their ZIP 248 encodings and constraints. The
 bundle MUST contain at least one Action. Each Action MUST have exactly one
-1,600-byte opaque payload, including Actions with zero-valued outputs.
+1,952-byte opaque payload, including Actions with zero-valued outputs.
 
 `vOpaquePayloads` immediately follows `flagsOrchard`. It has no count, length
 prefixes or indices. For each zero-based index `i` from 0 through `n − 1`,
-the 1,600 bytes starting at offset `1600 × i` from the start of the vector
+the 1,952 bytes starting at offset `1952 × i` from the start of the vector
 belong to `vActionsOrchard[i]`.
 
 A parser that decodes variant 2 MUST reject the transaction if the number of
 bytes remaining in the effecting data after `flagsOrchard` differs from
-`1600 × n`. It MUST check this equality without integer overflow.
+`1952 × n`. It MUST check this equality without integer overflow.
 The enclosing `nBundleDataLen` counts all fields in the table.
 
 Full validators MUST enforce these structural rules and the commitments
@@ -339,7 +339,7 @@ From activation of this ZIP, calculate the Ironwood contribution to the
 ZIP 317 conventional fee [^zip-0317] as follows.
 
 Each variant 2 Action contributes five logical actions. One accounts for the
-Action itself and four account for the 1,600-byte payload at one additional
+Action itself and four account for the 1,952-byte payload at one additional
 logical action per 500 bytes or fraction thereof, rounded up per Action.
 Two variant 2 Actions therefore contribute ten logical actions.
 
@@ -367,12 +367,13 @@ parameter sets, including space for payment discovery metadata.
 
 The following table assumes a 16-byte discovery tag.
 
-| Key exchange | Ciphertext | Discovery tag | Buffer |
-|--------------|-----------:|--------------:|-------:|
-| ML-KEM-768   |    1,088 B |          16 B |  496 B |
-| Xiphos-768   |    1,088 B |          16 B |  496 B |
-| ML-KEM-1024  |    1,568 B |          16 B |   16 B |
-| Xiphos-1024  |    1,472 B |          16 B |  112 B |
+| Key exchange and encoding | Ciphertext | Discovery tag | Remaining |
+|---------------------------|-----------:|--------------:|----------:|
+| ML-KEM-768                |    1,088 B |          16 B |     848 B |
+| Xiphos-768                |    1,088 B |          16 B |     848 B |
+| ML-KEM-1024               |    1,568 B |          16 B |     368 B |
+| ML-KEM-1024 with Kemeleon |    1,920 B |          16 B |      16 B |
+| Xiphos-1024               |    1,472 B |          16 B |     464 B |
 
 Wallet standards define how to construct the complete payload. Accommodating multiple
 key exchange mechanisms within the same payload length does not establish that their
@@ -388,12 +389,12 @@ therefore result in a valid transaction whose recipient cannot recover the note.
 
 At the ZIP 218 [^zip-0218] limit of 330 Ironwood Actions per block and a target block
 spacing of 25 seconds, the network can accommodate up to 1,140,480 Actions per day.
-At full utilization, variant 2 adds 1.82 GB per day or about 666 GB per year.
+At full utilization, variant 2 adds 2.23 GB per day or about 813 GB per year.
 
 | Format | Additional chain data per day | Light wallet bandwidth per day | Conventional fees per day |
 |--------|-------------------------------|--------------------------------|---------------------------|
 | Variant 0 | 0 | 169 MB | \$7,983 |
-| Variant 2 | 1.82 GB | 1.99 GB | \$39,917 |
+| Variant 2 | 2.23 GB | 2.40 GB | \$39,917 |
 
 These estimates assume 148 compact bytes per Action, a wallet that downloads every
 payload, 1,000 zats per logical action [^zip-2009] and an illustrative exchange rate
@@ -408,9 +409,9 @@ of the recipient's address or the wallet's use of the payload.
 ### Cost of on-chain spam
 
 An ordinary Ironwood Action can already carry 660 bytes of arbitrary data through
-`encCiphertext` and `outCiphertext`. Variant 2 increases that capacity to 2,260 bytes.
+`encCiphertext` and `outCiphertext`. Variant 2 increases that capacity to 2,612 bytes.
 Under the assumptions above, conventional fees per MB of arbitrary data rise from
-\$10.61 to \$15.49. A wallet downloading every payload would receive 2.36 times as
+\$10.61 to \$13.40. A wallet downloading every payload would receive 2.84 times as
 many bytes per dollar spent on spam.
 
 ### Light wallet synchronization
@@ -438,11 +439,11 @@ We hash each opaque payload individually before combining the resulting hashes i
 bundle digest. This allows a light wallet to authenticate an individual payload against a
 trusted transaction identifier without downloading the remaining payloads in the bundle.
 
-For example, consider a transaction containing 20 Ironwood Actions with 1,600-byte opaque
+For example, consider a transaction containing 20 Ironwood Actions with 1,952-byte opaque
 payloads. A wallet interested in a single Action can retrieve its payload and the 19
 remaining 32-byte payload hashes, along with the other digests required to reconstruct the
 transaction identifier. This reduces the opaque payload data required for verification from
-32,000 bytes to 2,208 bytes.
+39,040 bytes to 2,560 bytes.
 
 A single hash over the concatenated payloads would require downloading all 20 payloads to
 perform the same verification.
@@ -519,13 +520,14 @@ necessarily satisfy this requirement.
 
 ## Fixed payload length
 
-We provisionally select 1,600 bytes to accommodate the largest ciphertext under
-consideration, ML-KEM-1024 at 1,568 bytes [^fips203], while leaving 32 bytes for
-payment discovery and other wallet protocol requirements.
+We propose 1,952 bytes per Action to accommodate a 1,920-byte Kemeleon encoding
+of an ML-KEM-1024 ciphertext [^kemeleon] and up to 32 bytes of payment discovery
+metadata. For example, a 16-byte discovery tag would leave 16 bytes available.
 
-A proposed PIR-based payment discovery protocol requires a 16-byte discovery tag,
-leaving 16 bytes of buffer. The allocation of these bytes within the payload is left
-to wallet standards.
+Consensus fixes only the total payload length. Wallet standards define the
+encoding of the entire payload, including any discovery metadata and padding.
+This ZIP does not reserve a fixed region for metadata or require a particular
+key exchange or discovery protocol.
 
 If payments to existing addresses used shorter payloads than hybrid payments,
 observers could distinguish them by length. A fixed length removes this distinction
@@ -635,11 +637,10 @@ already included in its fee calculation.
 
 # Open Questions
 
-**Is 1,600 bytes sufficient for the intended payment protocols?** The proposed length
-accommodates ML-KEM-1024 and a 16-byte discovery tag, with 16 bytes of buffer.
-The final length depends on the requirements of the selected key exchange and
-discovery protocols, including the representation of payments to existing addresses
-and dummy outputs.
+**Can all intended wallet protocols fit within 1,952 bytes?** The 1,920-byte
+Kemeleon encoding leaves 32 bytes for all other payload data. Wallet specifications
+should account for any discovery metadata, framing and padding, including for
+payments to existing addresses and dummy outputs.
 
 **How should a recipient communicate support for hybrid key exchange?**
 
@@ -672,6 +673,8 @@ Proposed for NU9.
 [^zip-0317]: [ZIP 317. Proportional Transfer Fee Mechanism.](zip-0317.rst)
 
 [^fips203]: [NIST FIPS 203. Module-Lattice-Based Key-Encapsulation Mechanism Standard, Table 3.](https://doi.org/10.6028/NIST.FIPS.203)
+
+[^kemeleon]: [Kemeleon Encodings, draft-irtf-cfrg-kemeleon-02, 1,920-byte ML-KEM-1024 ciphertext encoding.](https://www.ietf.org/archive/id/draft-irtf-cfrg-kemeleon-02.html)
 
 [^xiphos]: [Xiphos: Diversifiable Kopis (draft).](https://github.com/zcash/zips/blob/draft-str4d-full-pq-privacy/zips/draft-str4d-xiphos.md)
 
