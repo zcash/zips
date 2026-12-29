@@ -355,10 +355,13 @@ limits, which are unchanged.
 **Rationale:** ZIP 218 charges one unit for an Action, which has one input and
 one output and takes 148 bytes in a compact block. Charging the larger count
 keeps every part at or below 148 compact bytes per unit, so the bound of 48,840
-compact bytes per block still holds. Without this rule only the block size would
-limit these parts, and a block could add them to 330 Actions. The bound would
-also weaken if proofs became smaller. The budget does not cover opaque payloads,
-which wallets download separately.
+compact bytes per block still holds. This is a safeguard, and is not expected to
+restrict any block at current proof sizes. Under the planned recovery rules,
+these parts are valid only once the pools are closed to ordinary Actions, so a
+block never contains both. A block of only these parts reaches the block size
+limit at about 240 units. The rule keeps the bound if proofs become smaller,
+blocks become larger, or a later upgrade allows both kinds in one block. The
+budget does not cover opaque payloads, which wallets download separately.
 
 ## Changes to ZIP 317
 
