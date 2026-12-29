@@ -32,13 +32,18 @@ Light client
   and (if it holds the required spending keys) send payments, but does not store or
   validate a full copy of the block chain.
 
+Orchard protocol, Orchard pool, Ironwood pool
+  These terms are to be interpreted as described in ZIP 229 [#zip-0229]_. The Orchard pool
+  and the Ironwood pool are distinct value pools that both use the Orchard protocol. Each
+  pool has its own note commitment tree and its own nullifier set.
+
 Abstract
 ========
 
 This ZIP defines a protocol for Zcash light clients that enables detection of incoming
 payments, identification of spent notes, and maintenance of note commitment tree witnesses
-and nullifier sets for Sapling [#zip-0205]_ and Orchard [#zip-0224]_ shielded transactions,
-as well as transparent input and output tracing.
+and nullifier sets for the Sapling [#zip-0205]_, Orchard [#zip-0224]_, and Ironwood
+[#zip-0229]_ shielded pools, as well as transparent input and output tracing.
 
 Motivation
 ==========
@@ -97,7 +102,7 @@ shielded transaction processing.
 
 A **compact block** is a packaging of ONLY the data from a block needed to:
 
-1. Detect a payment to your shielded address (Sapling or Orchard).
+1. Detect a payment to your shielded address (in the Sapling, Orchard, or Ironwood pool).
 2. Detect a spend of your shielded notes.
 3. Update note commitment tree witnesses.
 
@@ -124,7 +129,7 @@ Output Compression
 ------------------
 
 In the Zcash protocol, each shielded output contains an AEAD-encrypted *note
-plaintext* [#protocol-notept]_. For both Sapling and Orchard, this ciphertext
+plaintext* [#protocol-notept]_. For Sapling, Orchard, and Ironwood, this ciphertext
 (``encCiphertext``) is 580 bytes long and includes the memo field and an
 authentication tag.
 
@@ -156,6 +161,11 @@ bandwidth. Note that the Orchard compact representation includes the nullifier
 because the Orchard Action structure combines a spend and an output into a
 single description.
 
+For **Ironwood**, Actions have the same encoding as Orchard Actions [#zip-0229]_,
+so each Ironwood Action is also represented by a ``CompactOrchardAction``. A
+``CompactTx`` holds the Orchard Actions of the transaction in its ``actions``
+field, and the Ironwood Actions in its ``ironwoodActions`` field.
+
 Since the compact representation omits the authentication tag, the integrity of
 the decrypted note plaintext is instead validated by recalculating the note
 commitment from the decrypted plaintext and checking it against the note
@@ -171,7 +181,7 @@ detection is the 32-byte nullifier, which allows a light client to detect when
 one of its own notes has been spent. A ``CompactSaplingSpend`` therefore
 contains only the nullifier, for a 92% reduction in bandwidth.
 
-For **Orchard**, spend detection is handled by checking the nullifier included
+For **Orchard** and **Ironwood**, spend detection is handled by checking the nullifier included
 in each ``CompactOrchardAction`` (as described in `Output Compression`_ above),
 since the Orchard Action structure combines a spend and an output.
 
@@ -206,14 +216,17 @@ Scanning for relevant transactions
 
 For every ``CompactSaplingOutput`` and ``CompactOrchardAction`` in the ``CompactBlock``,
 the light client attempts trial decryption against its set of incoming viewing keys. The
-following subsection describes the compact trial decryption procedure for Sapling and
-Orchard.
+following subsection describes the compact trial decryption procedure for Sapling,
+Orchard, and Ironwood.
 
-Sapling and Orchard compact trial decryption
-''''''''''''''''''''''''''''''''''''''''''''
+Sapling, Orchard, and Ironwood compact trial decryption
+'''''''''''''''''''''''''''''''''''''''''''''''''''''''
 
-For each Sapling or Orchard compact output, the light client trial-decrypts with each
-incoming viewing key $\mathsf{ivk}$ for that output's shielded protocol.
+For each Sapling, Orchard, or Ironwood compact output, the light client trial-decrypts
+with each incoming viewing key $\mathsf{ivk}$ that applies to that output's pool. The
+Orchard and Ironwood pools use the same type of incoming viewing key. ZIP 326
+[#zip-0326]_ specifies which of a wallet's Orchard-protocol incoming viewing keys the
+wallet needs to use for each of these two pools, and in which block ranges.
 
 Let $\ell_{\mathsf{d}}$ be as defined in § 5.3 ‘Constants’. [#protocol-constants]_
 
@@ -229,9 +242,17 @@ The procedure to trial-decrypt a compact output takes as input $\mathtt{cm*}$ (t
 $\mathtt{cmu}$ or $\mathtt{cmx}$ field of the Output description or Action description
 respectively), $\mathtt{ephemeralKey}$, the truncated ``encCiphertext``
 $\mathsf{C^{compact}} \;{\small ⦂}\; \mathbb{B}^{{\kern-0.05em\tiny\mathbb{Y}}[52]}$,
-the shielded protocol ($\mathsf{Sapling}$ or $\mathsf{Orchard}$), block height, and
-transaction version number, and an incoming viewing key $\mathsf{ivk}$, and outputs a
-note for that shielded protocol.
+the pool ($\mathsf{Sapling}$, $\mathsf{Orchard}$, or $\mathsf{Ironwood}$), the block height,
+the transaction version number, and an incoming viewing key $\mathsf{ivk}$. For an Orchard
+or Ironwood output, the procedure also takes as input the $\mathtt{nullifier}$ field of the
+same ``CompactOrchardAction``. The procedure outputs a note in the given pool, or $\bot$.
+
+The set of allowed note plaintext lead bytes, given by the function
+$\mathsf{allowedLeadBytes}$ [#protocol-noteptconcept]_, depends on the pool. The light
+client therefore needs to
+keep track of whether each ``CompactOrchardAction`` came from the ``actions`` field or the
+``ironwoodActions`` field. A ``CompactTx`` does not include the transaction version number,
+but the result of $\mathsf{allowedLeadBytes}$ does not currently depend on that number.
 
 This procedure deviates from the standard note decryption using an Incoming Viewing Key, as specified in
 § 4.20.2 ‘Decryption using an Incoming Viewing Key (Sapling and Orchard)’ [#protocol-decryptivk]_,
@@ -270,8 +291,15 @@ produce witnesses for its unspent notes.
 
 The note commitments in each ``CompactBlock`` (the $\mathsf{cmu}$ values from
 ``CompactSaplingOutput`` entries and the $\mathsf{cmx}$ values from
-``CompactOrchardAction`` entries) are inserted into the respective Sapling or
-Orchard note commitment trees in the order they appear in the block.
+``CompactOrchardAction`` entries) are inserted into the note commitment tree of
+the corresponding pool in the order they appear in the block. The Orchard and
+Ironwood note commitment trees are separate: values from ``actions`` are inserted
+into the Orchard tree, and values from ``ironwoodActions`` into the Ironwood tree.
+
+The ``chainMetadata`` field of a ``CompactBlock`` gives the size of the Sapling,
+Orchard, and Ironwood note commitment trees as of the end of that block. A light
+client can use these sizes to determine the position of each note commitment in
+its tree without scanning all earlier blocks.
 
 A light client that has scanned a contiguous range of blocks can construct
 witnesses from the note commitments it has observed. However, a light client
@@ -287,6 +315,9 @@ Detecting spends
 The ``CompactSaplingSpend`` nullifier entries and the nullifier fields of
 ``CompactOrchardAction`` entries can be checked against the nullifiers
 of notes known to the client to determine when those notes have been spent.
+The Orchard and Ironwood pools have separate nullifier sets, so a nullifier from
+``actions`` is checked against the client's Orchard-pool notes, and a nullifier
+from ``ironwoodActions`` against its Ironwood-pool notes.
 
 Block header validation
 ```````````````````````
@@ -382,7 +413,9 @@ birthday height, which is the earliest block height at which the key could have
 been used. If the birthday height is unknown and cannot be estimated by the
 user, the light client SHOULD scan from the activation height of the earliest
 shielded protocol supported by the key (Sapling activation at block 419200 on
-Mainnet, or Orchard activation at block 1687104 on Mainnet).
+Mainnet, or Orchard activation at block 1687104 on Mainnet). The Ironwood pool,
+which activated at block 3428143 on Mainnet [#zip-0258]_, uses the Orchard
+protocol, so scanning from Orchard activation also covers the Ironwood pool.
 
 Block privacy via bucketing
 ---------------------------
@@ -445,6 +478,7 @@ References
 .. [#BCP14] `Information on BCP 14 — "RFC 2119: Key words for use in RFCs to Indicate Requirement Levels" and "RFC 8174: Ambiguity of Uppercase vs Lowercase in RFC 2119 Key Words" <https://www.rfc-editor.org/info/bcp14>`_
 .. [#RFC7539-ChaCha20] `RFC 7539: ChaCha20 and Poly1305 for IETF Protocols. Sections 2.1 to 2.4 inclusive. <https://www.rfc-editor.org/rfc/rfc7539.html#section-2.1>`_
 .. [#protocol] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3] or later <protocol/protocol.pdf>`_
+.. [#protocol-noteptconcept] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 3.2.1: Note Plaintexts and Memo Fields <protocol/protocol.pdf#noteptconcept>`_
 .. [#protocol-merkletree] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 3.8: Note Commitment Trees <protocol/protocol.pdf#merkletree>`_
 .. [#protocol-networks] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 3.12: Mainnet and Testnet <protocol/protocol.pdf#networks>`_
 .. [#protocol-merklepath] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 4.9: Merkle Path Validity <protocol/protocol.pdf#merklepath>`_
@@ -456,6 +490,9 @@ References
 .. [#protocol-actionencodingandconsensus] `Zcash Protocol Specification, Version 2026.8.0 [NU6.3]. Section 7.5: Action Description Encoding and Consensus <protocol/protocol.pdf#actionencodingandconsensus>`_
 .. [#zip-0205] `ZIP 205: Deployment of the Sapling Network Upgrade <zip-0205.rst>`_
 .. [#zip-0224] `ZIP 224: Orchard Shielded Protocol <zip-0224.rst>`_
+.. [#zip-0229] `ZIP 229: Version 6 Transaction Format <zip-0229.md>`_
+.. [#zip-0258] `ZIP 258: Deployment of the NU6.3 Network Upgrade <zip-0258.md>`_
+.. [#zip-0326] `ZIP 326: NU6.3 Consequences for Wallets <zip-0326.md>`_
 .. [#lightwallet-protocol] `Zcash Light Client Protocol <https://github.com/zcash/lightwallet-protocol>`_
 .. [#protocolbuffers] `Protocol Buffers documentation <https://developers.google.com/protocol-buffers/>`_
 .. [#spv-clients] `Bitcoin Wiki: Scalability — Simplified payment verification <https://en.bitcoin.it/wiki/Scalability#Simplified_payment_verification>`_
