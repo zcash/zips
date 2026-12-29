@@ -15,8 +15,8 @@
 Terminology
 ===========
 
-The key words "MUST", "SHOULD", "SHOULD NOT", and "MAY" in this document are to be
-interpreted as described in BCP 14 [#BCP14]_ when, and only when, they appear in all
+The key words "MUST", "MUST NOT", "SHOULD", "SHOULD NOT", and "MAY" in this document are
+to be interpreted as described in BCP 14 [#BCP14]_ when, and only when, they appear in all
 capitals.
 
 The character § is used when referring to sections of the Zcash Protocol Specification.
@@ -406,43 +406,40 @@ The Orchard and Ironwood pools have separate nullifier sets, so a nullifier from
 ``actions`` is checked against the client's Orchard-pool notes, and a nullifier
 from ``ironwoodActions`` against its Ironwood-pool notes.
 
-Block header validation
-```````````````````````
+Handling chain reorganisations
+``````````````````````````````
 
-*This section describes a proposed enhancement that has been only partially implemented:
-currently only* ``prevHash`` *is checked.*
+Whenever a light client has processed the blocks at two consecutive heights, or is about to do
+so, it MUST check that the ``prevHash`` field of the higher block is equal to the ``hash`` field
+of the lower block. This requirement applies whether the proxy server returns the blocks in
+increasing or decreasing height order. A light client MUST reject a block whose ``hash`` or
+``prevHash`` field is not 32 bytes long.
 
-If the ``CompactBlock`` for height ``X`` contains a block header, the light client can
-validate it in a similar way to SPV clients [#spv-clients]_ by performing the following
-checks:
+A mismatch means that the light client and the proxy server have different views of the best
+chain, usually because of a chain reorganisation. The light client MUST NOT combine the state
+that it derives from the two blocks. Instead, it MUST:
 
-- ``version >= MIN_BLOCK_VERSION``
-- ``prevHash == prevBlock.id.blockHash`` where ``prevBlock`` is the previous
-  ``CompactBlock`` received (at height ``X-1``).
-- ``finalSaplingRoot`` is equal to the root of the Sapling note commitment tree after
-  appending every ``cmu`` in the ``CompactBlock`` in-order.
-- The Equihash solution is valid.
-- ``targetFromBits(bits) != 0 && targetFromBits(bits) <= powLimit``.
-- If the last 27 ``CompactBlocks`` all have block headers, ``bits`` is set correctly
-  according to the difficulty adjustment algorithm.
-- ``toLittleEndian(blockHash) <= targetFromBits(bits)``.
+1. Find the greatest height at which the hash of the block it processed is equal to the hash
+   of the proxy server's block at the same height. The light client can do this by requesting
+   blocks at successively lower heights.
+2. Discard all of the state that it derived from blocks above that height. This state includes
+   the note commitment tree state for each pool, received notes and transparent outputs, and
+   the record of which notes and transparent outputs have been spent. It also includes each
+   subtree root whose ``completingBlockHeight`` is above that height. A transaction mined only
+   in a discarded block is no longer considered to be mined.
+3. Resume scanning from the block after that height.
 
-A ``CompactBlock`` that fails any of these checks MUST be discarded. If it was received as
-part of a ``GetBlockRange`` call, the call MUST be aborted.
+A light client SHOULD retain enough information to roll back its state by at least 100
+blocks. If it did not retain enough information to perform the steps above, it MUST instead
+discard all of the state that it derived from blocks, and restart scanning from its wallet
+birthday, as described in `Starting from an intermediate height`_.
 
-Block header validation provides light clients with some assurance that the
-compact outputs being sent to them are indeed from valid blocks that have been mined.
-The strongest-possible assurance is achieved when all block headers are synchronised; this
-comes at the cost of bandwidth and storage.
+As an exception to step 2, a light client MAY keep what it learned from a discarded block about
+the value of $\mathsf{use\_qsk}$ for an account, because ZIP 326 [#zip-0326]_ specifies that
+this evidence remains valid after a chain reorganisation.
 
-By default, the ``CompactBlocks`` returned by ``GetBlockRange`` only contain ``CompactTxs``
-for transactions that contain shielded spends or outputs. Thus they do not contain sufficient information to validate
-that the received transaction IDs correspond to the transaction tree root in the block
-header. This does not have a significant effect on light client security: light clients
-only directly depend on compact outputs, which can be authenticated via block header
-validation. If a txid is used in a ``GetTransaction`` call, the returned transaction
-SHOULD be checked against the corresponding compact outputs, in addition to verifying
-the transaction signatures.
+A light client does not validate block headers. It relies on the proxy server to provide a
+correct view of the best chain, as described in `Security Model`_.
 
 Client-server interaction
 -------------------------
@@ -472,7 +469,9 @@ The compact block stream provides sufficient information for payment detection
 and balance tracking, but does not include memo fields or other transaction
 details. When a light client needs to access the memo field of a received note,
 the outgoing ciphertexts for spend recovery, or other transaction components,
-it retrieves the full transaction via the ``GetTransaction`` RPC method.
+it retrieves the full transaction via the ``GetTransaction`` RPC method. The light
+client SHOULD check that the returned transaction has the requested transaction ID,
+and that its shielded inputs and outputs match the corresponding compact data.
 
 Since a ``GetTransaction`` request reveals to the proxy server that the light
 client is interested in a specific transaction, full transaction retrieval
@@ -525,7 +524,8 @@ bucket size ``N``. Instead of requesting blocks starting from the light client's
 synchronised height ``X``, the light client requests blocks starting from ``⌊X⌋``. Blocks
 between ``⌊X⌋`` and ``X`` are checked against the light client's cached chain view for
 consistency and then discarded without further processing. This also helps detect chain
-reorganisations that occurred within the bucket window.
+reorganisations that occurred within the bucket window, which the light client handles as
+described in `Handling chain reorganisations`_.
 
 Transaction privacy
 -------------------
@@ -594,6 +594,5 @@ References
 .. [#zip-0326] `ZIP 326: NU6.3 Consequences for Wallets <zip-0326.md>`_
 .. [#lightwallet-protocol] `Zcash Light Client Protocol <https://github.com/zcash/lightwallet-protocol>`_
 .. [#protocolbuffers] `Protocol Buffers documentation <https://developers.google.com/protocol-buffers/>`_
-.. [#spv-clients] `Bitcoin Wiki: Scalability — Simplified payment verification <https://en.bitcoin.it/wiki/Scalability#Simplified_payment_verification>`_
 .. [#tor] `Tor Project <https://www.torproject.org/>`_
 .. [#nym] `Nym mixnet <https://nymtech.net/>`_
