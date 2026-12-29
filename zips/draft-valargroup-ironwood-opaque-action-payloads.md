@@ -5,7 +5,7 @@
             Ryan Ford <ryan@zcashlabs.com>
     Status: Draft
     Category: Consensus
-    Updates: ZIP 248, ZIP 317
+    Updates: ZIP 218, ZIP 248, ZIP 317
     Created: 2026-12-19
     License: MIT
 
@@ -332,6 +332,33 @@ For Ironwood variant 2, `spendAuthSig` and `bindingSig` MUST use sighash
 variant 0 with empty `associatedData`. The signature digest commits to the
 payloads through `txid_digest` (S.2). S.5 and S.6 encode the bundle type
 and variant as `04` and `02`, respectively. The signature contexts are unchanged.
+
+## Changes to ZIP 218
+
+From NU9 activation, the shielded cost of a block, as defined by ZIP 218
+[^zip-0218], also includes the post-quantum shielded bundles below. Every input
+and output counts, including padding.
+
+| Bundle part | Inputs | Outputs | Cost |
+|-------------|--------|---------|------|
+| Ironwood payment JoinSplit, 2×2 | 2 | 2 | 2 |
+| Ironwood payment JoinSplit, 5×5 | 5 | 5 | 5 |
+| Ironwood key switch JoinSplit | 10 | 2 | 10 |
+| Orchard key switch proof | 10 | 0 | 10 |
+| Sapling withdrawal | 2 | 0 | 2 |
+
+The cost of each part is the larger of its input and output counts. The total
+shielded cost of a block, including these parts, MUST NOT exceed
+`GlobalShieldedBudget` (330). These parts do not count toward the per-pool
+limits, which are unchanged.
+
+**Rationale:** ZIP 218 charges one unit for an Action, which has one input and
+one output and takes 148 bytes in a compact block. Charging the larger count
+keeps every part at or below 148 compact bytes per unit, so the bound of 48,840
+compact bytes per block still holds. Without this rule only the block size would
+limit these parts, and a block could add them to 330 Actions. The bound would
+also weaken if proofs became smaller. The budget does not cover opaque payloads,
+which wallets download separately.
 
 ## Changes to ZIP 317
 
