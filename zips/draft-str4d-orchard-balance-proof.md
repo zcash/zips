@@ -130,11 +130,10 @@ permutation.
 > TODO: security analysis, in particular for collision attacks and for linkability across domains.
 
 
-<details>
-<summary>
-
 ### Rationale for not using a similar nullifier derivation to ZSA split notes
-</summary>
+
+<details>
+<summary>Click to show/hide</summary>
 
 The nullifier derivation in draft ZIP 226 for ZSA split notes is:
 $$

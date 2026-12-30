@@ -57,6 +57,18 @@ Before contributing please see the [CONTRIBUTING.md] file.
   conformance requirements.
 - See also the license requirements in ZIP 0.
 
+### Source Repository for Pull Requests
+
+A pull request that introduces a new standard SHOULD be opened from a branch in a fork owned
+by the author's personal account or by the author's organization, not from a branch in the
+`zcash/zips` repository. Only strictly editorial pull requests (for example, typo, formatting,
+or reference fixes) are exempt.
+
+This rule applies to ZIP Editors as well. ZIP Editors hold write permission on this
+repository strictly for use in their editorial role, not for use in their personal capacity.
+An agent that prepares such a pull request for a ZIP Editor pushes the branch to that
+editor's fork, even though the editor's account can push to `zcash/zips`.
+
 ### AI Disclosure
 
 If AI tools were used in the preparation of a commit, the contributor MUST

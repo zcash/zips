@@ -41,12 +41,12 @@ the Zcash protocol specification [^protocol-blockchain].
 The terms below are to be interpreted as follows:
 
 {Term to be defined}
-
-: {Definition.}
+:   {Definition. The line that starts with the colon follows the term's line
+    directly, with no blank line between them. Otherwise the two are rendered
+    as separate paragraphs, and not as a definition list.}
 
 {Another term}
-
-: {Definition.}
+:   {Definition.}
 
 
 # Abstract
