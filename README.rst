@@ -174,7 +174,9 @@ written.
     <tr> <td><span class="reserved">240</span></td> <td class="left"><a class="reserved" href="zips/zip-0240.md">Standard Transaction Rules</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/648">zips#648</a></td>
     <tr> <td>245</td> <td class="left"><a href="zips/zip-0245.rst">Transaction Identifier Digests & Signature Validation for Transparent Zcash Extensions</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/384">zips#384</a></td>
     <tr> <td><span class="reserved">260</span></td> <td class="left"><a class="reserved" href="zips/zip-0260.md">Extending Block Messages with Additional Authentication Data</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/522">zips#522</a></td>
+    <tr> <td>261</td> <td class="left"><a href="zips/zip-0261.md">Emergency Freeze of Shielded Pools</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1539">zips#1539</a></td>
     <tr> <td><span class="reserved">270</span></td> <td class="left"><a class="reserved" href="zips/zip-0270.md">Key Rotation for Tracked Signing Keys</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/1047">zips#1047</a></td>
+    <tr> <td>281</td> <td class="left"><a href="zips/zip-0281.md">Deployment of the Sapling Pool Freeze</a></td> <td>Draft</td> <td class="left"></td>
     <tr> <td>302</td> <td class="left"><a href="zips/zip-0302.rst">Standardized Memo Field Format</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/366">zips#366</a></td>
     <tr> <td>304</td> <td class="left"><a href="zips/zip-0304.rst">Sapling Address Signatures</a></td> <td>Draft</td> <td class="left"><a href="https://github.com/zcash/zips/issues/345">zips#345</a></td>
     <tr> <td><span class="reserved">305</span></td> <td class="left"><a class="reserved" href="zips/zip-0305.rst">Best Practices for Hardware Wallets supporting Sapling</a></td> <td>Reserved</td> <td class="left"><a href="https://github.com/zcash/zips/issues/346">zips#346</a></td>
@@ -222,7 +224,6 @@ be deleted.
 
   <embed><table>
     <tr> <th>Draft name</th> <th>Title</th> <th>Discussions-To</th> </tr>
-    <tr> <td class="left">draft-alchemydc-emergency-shielded-pool-freeze</td> <td class="left"><a href="zips/draft-alchemydc-emergency-shielded-pool-freeze.md">Emergency Freeze of Shielded Pools</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1539">zips#1539</a></td>
     <tr> <td class="left">draft-arya-dairaemma-disable-addition-of-transparent-chain-value</td> <td class="left"><a href="zips/draft-arya-dairaemma-disable-addition-of-transparent-chain-value.md">Disabling Addition of New Value to the Transparent Chain Value Pool</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1115">zips#1115</a></td>
     <tr> <td class="left">draft-arya-jvff-p2p-quic-transport</td> <td class="left"><a href="zips/draft-arya-jvff-p2p-quic-transport.md">Version 2 Zcash P2P Network Protocol</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/352">zips#352</a></td>
     <tr> <td class="left">draft-ecc-authenticated-reply-addrs</td> <td class="left"><a href="zips/draft-ecc-authenticated-reply-addrs.md">Authenticated Reply Addresses</a></td> <td class="left"><a href="https://github.com/zcash/zips/issues/1230">zips#1230</a></td>
@@ -342,11 +343,13 @@ Index of ZIPs
     <tr> <td>258</td> <td class="left"><a href="zips/zip-0258.md">Deployment of the NU6.3 Network Upgrade</a></td> <td>Final</td>
     <tr> <td>259</td> <td class="left"><a href="zips/zip-0259.md">Deployment of the NU7 Network Upgrade</a></td> <td>Final</td>
     <tr> <td><span class="reserved">260</span></td> <td class="left"><a class="reserved" href="zips/zip-0260.md">Extending Block Messages with Additional Authentication Data</a></td> <td>Reserved</td>
+    <tr> <td>261</td> <td class="left"><a href="zips/zip-0261.md">Emergency Freeze of Shielded Pools</a></td> <td>Draft</td>
     <tr> <td><span class="reserved">270</span></td> <td class="left"><a class="reserved" href="zips/zip-0270.md">Key Rotation for Tracked Signing Keys</a></td> <td>Reserved</td>
     <tr> <td>271</td> <td class="left"><a href="zips/zip-0271.md">Dev Fund Extension and One-Time Disbursement</a></td> <td>Final</td>
     <tr> <td>273</td> <td class="left"><a href="zips/zip-0273.md">Post-Quantum Transparent Protocol</a></td> <td>Final</td>
     <tr> <td>274</td> <td class="left"><a href="zips/zip-0274.md">Bonsai: A Post-Quantum Transparent Signature Scheme</a></td> <td>Final</td>
     <tr> <td>280</td> <td class="left"><a href="zips/zip-0280.md">Deployment of the NU8 Network Upgrade</a></td> <td>Final</td>
+    <tr> <td>281</td> <td class="left"><a href="zips/zip-0281.md">Deployment of the Sapling Pool Freeze</a></td> <td>Draft</td>
     <tr> <td>300</td> <td class="left"><a href="zips/zip-0300.rst">Cross-chain Atomic Transactions</a></td> <td>Proposed</td>
     <tr> <td>301</td> <td class="left"><a href="zips/zip-0301.rst">Zcash Stratum Protocol</a></td> <td>Active</td>
     <tr> <td>302</td> <td class="left"><a href="zips/zip-0302.rst">Standardized Memo Field Format</a></td> <td>Draft</td>
