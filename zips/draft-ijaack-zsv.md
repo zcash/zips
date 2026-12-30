@@ -1,5 +1,5 @@
     ZIP: Unassigned
-    Title: Zcash Stablecoin Vaults
+    Title: ZEC Vaults for Dollar-Denominated Debt
     Owners: Giacomo Barbieri <hey@jaack.me>
     Status: Draft
     Category: Consensus
@@ -17,36 +17,34 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHOULD" and "MAY" in this documen
 interpreted as described in BCP 14 [^BCP14] when, and only when, they appear in all capitals.
 Conformance requirements appear in the Specification section.
 
-- **ZSV** means Zcash Stablecoin Vaults.
-- **zUSD** is the provisional name of the single dollar-targeting stable asset defined here.
+- **ZSV** is the identifier for this vault protocol, retained from the original draft.
+- **zUSD** is the transferable unit used to repay debt. Collateral tests value one zUSD
+  of principal at one US dollar, whatever the token's market price.
 - **Principal** is debt attached to an active vault.
-- **Bad debt** is stablecoin liability remaining after a vault closes without burning all its principal.
-- **Stable supply** includes all unspent zUSD, including coins whose spending keys have been lost.
+- **Bad debt** is principal left unpaid after liquidation, less any subsequent retirement.
+- **Stable supply** counts all unspent zUSD, including coins whose spending keys have been
+  lost. The word “stable” in field names implies no price guarantee.
 - A **report certificate** is one price report with the required matching reporter signatures.
 - A **current vault reference** identifies the transaction that created its latest state.
 
 # Abstract
 
-This proposal adds native ZEC vaults and one protocol-defined stablecoin to Zcash. Borrowing
-against sufficient collateral creates zUSD; repayment and liquidation destroy existing zUSD and
-reduce the corresponding liability. Zcash consensus enforces ownership, collateral release,
-issuance, burns and independent conservation of both assets.
+This proposal lets a borrower lock ZEC in a vault and issue transferable zUSD against it.
+A borrower who draws 100 zUSD owes 100 zUSD, even if buying them back costs more or less
+than USD 100. The protocol uses the dollar price of ZEC to value collateral. It neither
+observes the market price of zUSD nor gives holders a right to redeem at one dollar.
 
-The protocol provides no arbitrary asset registration, issuer authority, governance token or
-general execution environment. It uses a dedicated transaction format, a separate ZEC vault
-value pool and public zUSD outputs. Existing ZEC transaction formats remain available under
-their applicable consensus rules. Public vaults and payments expose balances, amounts and
-financial relationships; shielded zUSD requires a subsequent specified and reviewed protocol.
+Zcash nodes enforce the vault rules and account separately for locked ZEC and outstanding
+zUSD. A dedicated transaction format makes vaults, payments and liquidations public. The
+amounts and keys can reveal financial relationships. There is no general issuance authority.
 
-A fixed reporter quorum supplies ZEC/USD observations. Consensus verifies their authentication
-and deterministic validity conditions, but cannot establish their economic truth. Full
-liquidation records any uncovered principal as bad debt. Further borrowing stops while bad debt
-remains; holders can retire that debt by burning existing zUSD without compensation. No
-dollar-redemption claim or guaranteed market peg is created.
+Liquidation becomes possible below 200% collateral coverage. Below 105%, the liquidation
+bonus leaves some principal unpaid. Any bad debt stops new borrowing until holders burn
+enough zUSD to cover it without compensation.
 
-The proposal is independent of a Dev Fund allocation or reserve. Those mechanisms may be
-considered separately. Research code and economic tests support selected design choices; native
-format, authorization and deployment rules require implementation and independent review.
+The supply limit is 100,000 zUSD. Five of seven reporters can certify a false ZEC price
+that puts the entire collateral pool at risk. The proposal requires independent review
+before deployment.
 
 # Motivation
 
@@ -55,19 +53,16 @@ collateral. A native vault would let them borrow under rules checked by Zcash no
 liquidation risk when collateral loses value. Holders of the issued asset would bear collateral,
 oracle, liquidity and protocol risk.
 
-A data commitment alone cannot lock ZEC or create a native stablecoin. General-purpose Zcash
-Shielded Assets would support unrelated tokens and issuers. ZSV instead proposes one monetary
-use case with a closed issuance path. The smaller asset domain reduces issuance cases, but the
-financial and consensus complexity remains substantial.
-
-
-The intended benefit is native borrowing and a transferable dollar-targeting asset without an
-arbitrary token-launch interface. Whether that benefit justifies the oracle dependency, privacy
-cost and additional consensus rules is a question for community review.
+A data commitment alone cannot prevent a borrower from spending pledged ZEC. Nodes also
+need to check that each new zUSD corresponds to a valid increase in debt and that each
+release of collateral follows the vault rules. Limiting issuance to this one use case
+avoids giving an issuer discretion to create unrelated assets. Whether the ability to
+borrow on these terms justifies the oracle dependency, public exposure and additional
+consensus rules is a question for community review.
 
 # Privacy Implications
 
-This first version has public vaults and public stablecoin payments. It reveals collateral,
+This first version has public vaults and public zUSD payments. It reveals collateral,
 principal, owner keys, payment amounts and liquidation events. Creating a vault from previously
 shielded ZEC requires exposing value to the permitted transparent input path. Key reuse and
 transaction graph analysis can link borrowing, payments and repayment. Liquidation can reveal
@@ -85,7 +80,7 @@ The design goals are:
 
 - Enforcement of collateral, debt, issuance and liquidation by Zcash consensus, with no bridge, external execution chain or custody committee.
 - Exactly one additional native asset, issued only through valid collateralized borrowing.
-- Atomic value accounting, with no alternative ordinary spend of locked collateral and no hidden erasure of stablecoin liabilities.
+- Atomic value accounting, with no alternative ordinary spend of locked collateral and no hidden erasure of zUSD liabilities.
 - Repayment, collateral additions, debt-free exit and payment transfers during an oracle outage.
 - Deterministic branch-specific validation, bounded work and equivalent behavior across implementations.
 - Continued ordinary ZEC activity without requiring unrelated users to submit ZSV operations.
@@ -828,34 +823,113 @@ instead of the prototype's permanent mapping between two key schemes.
 Veylor is one example of dollar access alongside shielded ZEC: its swaps deliver USDC held in
 Railgun on Ethereum. [^veylor]
 
-## Economic policy
+## A registered bundle under ZIP 248
 
-The 250% borrowing ratio, 200% liquidation ratio, 5% bonus, 100-zUSD minimum debt and
-100,000-zUSD liability ceiling are concrete proposed initial values taken from the research
-model. They are not calibrated safety guarantees. A 20% collateral-price decline moves a vault
-from 250% to 200% before oracle delay, execution costs or market gaps. Full liquidation can
-create bad debt despite valid accounting.
+The dedicated format accepts only P2PK inputs for ZEC and has no provision for other
+bundles. A single registered ZSV bundle under ZIP 248 could let a vault operation share a
+transaction with other bundle types. [^zip-0248]
 
-The ceiling limits initial nominal exposure; it does not bound ZEC value lost to a false price,
-guarantee liquidation depth or ensure a market peg. Repayment supplies a source of demand, but
-holders receive no unconditional one-dollar redemption right. A reserve held in ZEC shares the
-collateral's drawdown risk.
+In the current ZIP 248, a value pool delta identifies a bundle type and variant and carries
+a nonzero amount in zatoshi. The earlier asset identifier was removed. For the vault rules
+above, the ZSV bundle would contribute `C_old - C_new` to the transparent value pool,
+omitting a zero delta. Depositing ZEC gives a negative delta and releasing it gives a
+positive one. The ZEC balance check cannot detect the creation of extra zUSD. The bundle
+would still need to enforce `I_s + M = O_s + R` and authorize every mint and burn.
 
-Retiring bad debt requires burning actual tokens. It transfers no collateral and creates no
-privileged reset authority. A holder may nevertheless have no incentive to absorb the loss, so
-borrowing can remain stopped indefinitely. Small shortfalls can trigger the freeze. Adding an
-incentivized recapitalization or redemption system would change the economic proposal and needs
-separate specification and review.
+The dedicated format makes it possible to test the vault rules in isolation. Before
+allocating a version, the bundle alternative warrants a comparison using the same operations.
+That requires specifying the effecting and authorizing data, signature coverage, payout
+references and cross-bundle checks, then producing corresponding wire vectors.
+
+For shielded payments, one option is to use the transfer protocol in draft ZIP 226 while
+keeping vaults and mint and burn amounts public. That requires an asset identity that no
+issuer under draft ZIP 227 can derive, and a way to enforce the vault rules on all changes
+in supply. Whether the existing action circuit can be used unchanged remains open.
+[^zip-0226] [^zip-0227]
+
+## Who would buy zUSD?
+
+A holder with no debt and no eligible vault to liquidate cannot exchange zUSD for ZEC
+through this protocol. The supply and collateral accounting identities hold at any market
+price for zUSD.
+
+Above USD 1, a borrower with sufficient collateral can issue zUSD and sell it. To profit
+from buying it back later, the price must fall enough to cover trading costs and the cost
+of tying up ZEC. The trade also risks liquidation. Issuance stops at the supply cap, while
+bad debt remains or when there is no fresh price.
+
+Below USD 1, a borrower can buy zUSD to repay debt at a discount. A liquidator can buy it
+to obtain ZEC only while an eligible vault exists. Debt accrues no interest and has no
+maturity, so neither action has a deadline that forces the price back to USD 1.
+
+When ZEC falls, borrowers reducing debt and liquidators may compete for the same zUSD.
+The one-operation rule prevents minting and liquidating in a single transaction. If a
+first liquidation leaves bad debt, even a separate borrowing transaction cannot supply
+the next liquidator. A premium on scarce zUSD can make liquidation unprofitable despite
+the bonus.
+
+## Who bears a liquidation shortfall?
+
+The initial ratios and limits come from the research model and still need calibration.
+A 20% fall in the price of ZEC takes a vault from 250% coverage to exactly 200%, where
+liquidation is still forbidden. Below 200%, the rules preserve the 5% bonus on each unit
+burned to give liquidators a reason to act. This gives the bonus priority over full debt
+coverage. A liquidation leaves a shortfall exactly when `100 * C * P < 105 * D * q`.
+
+Consider a vault opened with 1.05 ZEC and 100 zUSD of debt at USD 250 per ZEC. These are
+independent liquidations of that vault at different reported prices. Each starts with
+zero bad debt.
+
+| USD per ZEC | zUSD burned | ZEC to liquidator | New bad debt in zUSD |
+|---|---|---|---|
+| 100.000000 | 100.000000 | 1.05 | 0.000000 |
+| 99.999999 | 99.999999 | 1.05 | 0.000001 |
+| 99.000000 | 99.000000 | 1.05 | 1.000000 |
+
+In the second row the collateral is still worth more than USD 100, yet one micro-zUSD
+of bad debt stops borrowing across the entire system. Only `RETIRE_BAD_DEBT` can clear
+it. A prospective borrower might pay to reopen borrowing, but others can wait for someone
+else to bear the cost. The protocol pays no compensation. The freeze can last indefinitely.
+
+## Rates, redemption and settlement
+
+A rate that responds to the market price of zUSD would need a second price feed. Even
+public transfers need not reveal what a buyer paid, and shielded payments would reveal
+less. The draft limits the reporters' role to pricing ZEC.
+
+A separate simulation tests redemption against the least collateralized eligible vault.
+It leaves a 0.5% spread in the vault. A holder can then buy below face value and redeem
+for ZEC, but the spread, costs and price movement before sale can absorb the discount.
+Redemption also lets a holder decide when a borrower gives up collateral. [^zsv-study]
+
+The simulation also tests a common maturity after 34,560 blocks. At a valid settlement
+price it sets aside ZEC for outstanding tokens and returns excess collateral to borrowers.
+This lets a borrower exit even if a holder has lost the keys to the last tokens needed
+for repayment. Holders bear subsequent changes in the price of the ZEC set aside for them.
+If valid reports never resume, settlement can wait forever. Both redemption and settlement
+would give holders new claims on collateral and require rules for allocating losses.
+Neither is part of the Specification.
 
 ## Oracle and governance
 
-Using the parent observation prevents a certificate included in the same block from invalidating
-already-signed operations, even when reports arrive every block. Wallets can sign for the next
-block using the current tip's committed oracle state. Transactions delayed beyond that block or
-affected by a reorganization may still need re-signing. The cost is one block of additional
-price delay: even a fresh crash report cannot change borrowing or liquidation prices in its
-inclusion block. This tradeoff requires economic calibration; no history of user-selectable
-prices or extra reporter authority is introduced.
+The parent selects one observation for the entire block. A new certificate cannot change
+the price of an already signed operation in its inclusion block. This also delays the
+response to a sudden fall by at least one block.
+
+Suppose a price observed at height 100 enters the chain in block 101. It first prices
+operations in block 102. With no replacement it can price them through block 112,
+subject to transaction expiry. If block 102 includes a newer observation, block 103
+requires the new identifier even if the price is unchanged.
+
+There is no required reporting cadence. With a new certificate every block, a wallet
+that starts from the latest tip has only the next block for inclusion. For a multi-party
+transaction, the parties have to collect all signatures in time for that block. Missing
+it or encountering a reorganization can require rebuilding and signing again.
+
+The study considers signing a price interval, minimum proceeds and up to three consecutive
+inclusion heights. A variable payout would need a way to credit the signed recipient
+without changing signed outputs, plus rules for spending and rolling back that credit.
+The draft retains the exact observation and fixed outputs. [^zsv-study]
 
 The reporter quorum is an explicit external trust dependency. Signature thresholds do not prove
 independent organizations, independent market sources or truthful prices. Fixed upgrade-selected
@@ -874,18 +948,52 @@ withdrawal. A companion proposal could add native reserve cash and already-issue
 inventory, but would need explicit funding, trade, allowance, closure and final-disposition
 rules.
 
-The research studies identify remaining risks: stale-price trading, limited market response,
-losses occurring after a one-time reserve burn, and cheap terminal auctions under weak
-competition. Accounting tests do not resolve these incentives. A proposed reduction in another
-funding recipient's allocation does not itself allocate the difference to ZSV.
+The study tests a reserve funded by a 1% fee on each new loan. Before admitting a loan it
+checks whether the existing reserve can retire all debt that would fall below 200% coverage
+after a 70% fall in ZEC. The test includes the proposed loan and excludes its pending fee.
+The reserve can retire distressed debt without paying the liquidation bonus. [^zsv-study]
+
+In the example starting with an empty reserve, borrowers lock 1,405 ZEC worth USD 140,500
+to put 19,998 zUSD outside the reserve. A direct fall from USD 100 to USD 14 per ZEC still
+leaves a USD 328 shortfall at settlement. The example measures the collateral cost under
+one set of assumptions. Demand for loans on those terms remains unknown.
 
 ## Community discussion
 
 The [forum discussion](https://forum.zcashcommunity.com/t/zip-draft-zsv-one-zec-backed-stablecoin-on-zcash/58909) opened on 5 November 2026.
-No community endorsement, editor approval or public review outcome is claimed. Objections, alternatives and responses will be
-recorded here when they exist. The mathematical studies and coding-agent adversarial reviews are
-preliminary evidence, not the qualified independent expert review required for release of a
-security-sensitive ZIP. [^zip-0000]
+Review of the original draft identified the distinction between debt denomination and
+market price, the 105% shortfall threshold, competition for zUSD during liquidations,
+oracle exposure and the signing window. It also suggested a registered bundle and a route
+to shielded payments. [^zsv-review] The alternatives above remain open for discussion.
+The simulations do not replace qualified independent review. [^zip-0000]
+
+# Security considerations
+
+## What the supply cap leaves exposed
+
+**The 100,000 zUSD cap limits outstanding zUSD. The entire ZEC collateral pool can be at
+risk from a false price.** A vault can hold more collateral than the minimum. The cap
+therefore gives no corresponding bound on the market value of ZEC exposed to reporters.
+
+Five of seven reporters can certify a false low price. Take the same vault with 1.05 ZEC
+and 100 zUSD of debt. At one micro-USD per ZEC, the liquidation formula gives `x = 1`
+micro-zUSD and `z = 105,000,000` zatoshi. The liquidator receives all 1.05 ZEC and the
+system records 99.999999 zUSD of bad debt. The borrowing freeze does not stop liquidation
+of other vaults. A pool of such vaults can lose all its collateral, subject to transaction
+fees, inclusion and block limits.
+
+Rounding matters. With just 1 ZEC in the vault at that same reported price, `x = 0` and
+`z = 0`. The owner receives the ZEC and the full debt becomes bad debt. A false high price
+can also permit borrowing or collateral withdrawal against an overstated valuation.
+
+## Loss of price reports
+
+When the last observation expires, borrowers can still add collateral, repay and close.
+Holders can transfer zUSD or retire bad debt. Liquidations stop along with new borrowing
+and withdrawals that leave debt outstanding. A borrower unable to obtain enough zUSD to
+repay can remain locked in indefinitely. At the first usable price after reporting resumes,
+a vault may already have less than 105% coverage. Signatures establish who approved a
+price and provide no assurance that any reporter will publish the next one.
 
 # Backward compatibility
 
@@ -935,29 +1043,46 @@ This candidate introduces rules beyond that code: a dedicated transaction and va
 normalized single-operation transitions, a different oracle policy, native signature domains and
 permissionless retirement of bad debt. Passing the earlier tests is not evidence that those new
 rules are implemented. The accompanying [conformance
-material](https://github.com/iJaack/zsv/tree/main/zips/draft-ijaack-zsv) contains 54 financial
+material](https://github.com/iJaack/zsv/tree/18897023e917f6e4e96622cb4ae0927fdd6bf33c/zips/draft-ijaack-zsv) contains 54 financial
 cases, seven unsigned wire/context/hash examples covering all operation tags and oracle framing,
 and a canonical-signature oracle fixture. These are not a complete signed native transaction or
 full-block consensus suite.
 
+The separate economic study includes the simulation code, assumptions and data.
+At the cited revision, running `python3 -B study/verify.py` from the research repository
+root with Python 3.11 or later reproduces all five tables offline. The experiments change
+the loan terms and payout rules. Their results apply only to those variants. [^zsv-study]
+
 # Outstanding allocations and review
 
-The protocol choices in Specification are proposed rules, subject to public review. The
-remaining work before calling this a deployment-ready specification is:
+The following questions and implementation work remain open before deployment.
 
-1. Allocate the new transaction/group identifiers and upgrade context; select Mainnet/Testnet activation and the public reporter roster through the deployment process.
-2. Independently review and implement the byte, digest, authorization and branch-state rules, and produce signed transaction and full-block conformance vectors.
-3. Obtain qualified consensus/cryptographic/privacy review and resource benchmarks, and justify the economic parameters, oracle operations and loss policy against adversarial conditions.
-4. Incorporate forum feedback and rerun upstream rendering after metadata changes. This draft has been rendered with the ZIP repository's `render.sh --pandoc` path.
-
-The public-first scope and Owners contact are confirmed. No editor-assigned number, named
-reviewer, oracle operator or activation approval has been invented to fill these entries.
+1. Establish who can supply zUSD during stressed markets. Justify the economic parameters,
+   reporter operations and loss policy, including recovery after false prices or permanent
+   loss of quorum.
+2. Compare the dedicated format with a registered ZIP 248 bundle and measure the time
+   needed for multi-party signing under different reporting schedules.
+3. Implement and independently review the encoding, digest, authorization and branch-state
+   rules. Produce signed transaction and full-block vectors and resource benchmarks.
+   Obtain qualified consensus, cryptographic and privacy review.
+4. Allocate identifiers for the chosen format and upgrade context. Select Mainnet and
+   Testnet activation heights and the public reporter roster through the deployment process.
 
 # References
 
 [^BCP14]: [BCP 14: Key words for requirement levels](https://www.rfc-editor.org/info/bcp14).
 
-[^zip-0000]: [ZIP 0: ZIP Process](https://github.com/zcash/zips/blob/ff594de6e95bb9e9e7d2ace09510281531c30447/zips/zip-0000.rst), reviewed 30 October 2026. The [Markdown template](https://github.com/zcash/zips/blob/ff594de6e95bb9e9e7d2ace09510281531c30447/zips/zip-template.md) provides the document structure.
+[^zip-0000]: [ZIP 0: ZIP Process](https://github.com/zcash/zips/blob/bf9cffbe27eabd35c03b4531d01780c9ec398d71/zips/zip-0000.rst) and [Markdown guide](https://github.com/zcash/zips/blob/bf9cffbe27eabd35c03b4531d01780c9ec398d71/zips/zip-guide-markdown.md).
+
+[^zsv-review]: [Review of the original ZSV draft, Zcash ZIPs pull request 1438](https://github.com/zcash/zips/pull/1438#issuecomment-6799926089).
+
+[^zsv-study]: [Can ZEC-backed debt settle without a buyer of last resort?](https://github.com/iJaack/zsv/blob/18897023e917f6e4e96622cb4ae0927fdd6bf33c/study/README.md) and [model assumptions, transaction construction and settlement rules](https://github.com/iJaack/zsv/blob/18897023e917f6e4e96622cb4ae0927fdd6bf33c/docs/settlement.md).
+
+[^zip-0248]: [ZIP 248: Extensible Transaction Format, ValuePoolDelta](https://github.com/zcash/zips/blob/bf9cffbe27eabd35c03b4531d01780c9ec398d71/zips/zip-0248.rst#L544-L578).
+
+[^zip-0226]: [ZIP 226: Transfer and Burn of Zcash Shielded Assets](https://github.com/zcash/zips/blob/bf9cffbe27eabd35c03b4531d01780c9ec398d71/zips/zip-0226.rst).
+
+[^zip-0227]: [ZIP 227: Issuance of Zcash Shielded Assets](https://github.com/zcash/zips/blob/bf9cffbe27eabd35c03b4531d01780c9ec398d71/zips/zip-0227.rst).
 
 [^verification]: [ZSV verification receipt at the collateral milestone](https://github.com/iJaack/zsv/blob/d0f8529f08653744b7702670bc628b20b7d17b00/docs/verification.md).
 
