@@ -355,6 +355,35 @@ Wallet standards define how to construct the complete payload. Accommodating mul
 key exchange mechanisms within the same payload length does not establish that their
 on-chain representations are indistinguishable.
 
+## Intended wallet interoperability
+
+The recipient selects the key exchange mechanism through their payment address.
+Wallets may choose different schemes for generating receiving addresses, provided
+they can construct payments to each other's receivers.
+
+For example, a wallet standard could define a single Unified Address receiver
+typecode with a scheme identifier distinguishing the following constructions.
+
+| Typecode | Scheme | Key exchange |
+|----------|--------|--------------|
+| `0x05` | `0x00` | ECDH + ML-KEM-1024 with compact Kemeleon |
+| `0x05` | `0x01` | ECDH + Xiphos-1024 |
+
+Wallets could initially adopt ML-KEM-1024 and introduce Xiphos later, should it
+reach sufficient maturity, without requiring a network upgrade. The scheme
+identifier remains off-chain.
+
+This model allows wallets to make independent trade-offs between standardization
+maturity, address diversification and trial decryption performance. Wallets
+supporting account portability across schemes should also continue discovering
+payments to previously issued addresses.
+
+**Payment discovery can evolve independently of the key exchange mechanism.**
+A common discovery tag format across schemes would allow PIR services to support
+additional key exchange mechanisms without changing their indexing or retrieval
+protocols. Wallets could adopt PIR at a later date while retaining the ability to
+discover payments through local trial decryption.
+
 ## Limits of consensus validation
 
 As with existing Ironwood note encryption, consensus does not establish that the intended
